@@ -262,3 +262,23 @@ Then('I see the delete log link', () => {
 Then('I do not see the delete log link', () => {
   cy.get('[data-cy=delete-log-link]').should('not.exist');
 });
+
+Then(
+  'I fill out the feedback date range with the date {int} day(s) ago',
+  (days) => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() - days);
+    const parts = {
+      day: String(date.getUTCDate()).padStart(2, '0'),
+      month: String(date.getUTCMonth() + 1).padStart(2, '0'),
+      year: String(date.getUTCFullYear()),
+    };
+    ['start', 'end'].forEach((which) => {
+      ['day', 'month', 'year'].forEach((part) => {
+        cy.get(`#${part}-${which}-date`)
+          .clear({ force: true })
+          .type(parts[part], { force: true });
+      });
+    });
+  },
+);
