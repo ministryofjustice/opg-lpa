@@ -12,9 +12,19 @@ import {
   sayWhetherIKeepMyLpas,
 } from '../../support/onboarding';
 
-function oneLoginMockUrl() {
+export function oneLoginMockUrl() {
   return Cypress.env('oneLoginMockUrl') || 'http://localhost:4549';
 }
+
+Before({ tags: '@RequiresMockOneLogin' }, function () {
+  // One Login integration is on preproduction, and mock is everywhere else. It
+  // would be nice to do something more dynamic here, but cy.request fails the
+  // whole test if the network connection fails, so it would need to be a
+  // fancier check than is necessary right now.
+  if (oneLoginMockUrl().includes('preproduction')) {
+    this.skip();
+  }
+});
 
 // These scenarios drive the mock One Login, so they only run where the mock is deployed.
 Before({ tags: '@RequiresOneLogin' }, function () {
