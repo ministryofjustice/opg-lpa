@@ -124,9 +124,10 @@ class Service extends AbstractService
         $results = [];
 
         $pool = new Pool($this->httpClient, $requests, [
-            'concurrency' => 50,
+            'concurrency' => 10,
             'options' => [
                 'http_errors' => false,
+                'timeout' => 10,
             ],
             'fulfilled' => function ($response, $id) use (&$results) {
                 // Each successful response

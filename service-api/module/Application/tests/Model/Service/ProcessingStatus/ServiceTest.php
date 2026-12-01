@@ -4,6 +4,7 @@ namespace Application\Model\Service\ProcessingStatus;
 
 use Application\Library\ApiProblem\ApiProblemException;
 use GuzzleHttp\Client;
+use GuzzleHttp\Promise\FulfilledPromise;
 use GuzzleHttp\Promise\RejectedPromise;
 use GuzzleHttp\Promise\Promise;
 use Aws\Credentials\CredentialsInterface;
@@ -384,6 +385,49 @@ class ServiceTest extends MockeryTestCase
         $expectedResult = [];
 
         $this->assertEquals($expectedResult, $statusResult);
+    }
+
+    public function testGetStatusesGivesUpOnEachRequestAfterTenSeconds(): void
+    {
+        $this->setUpSigning();
+        $response = Mockery::mock(ResponseInterface::class);
+        $response->shouldReceive('getStatusCode')->andReturn(404);
+
+        $this->httpClient->shouldReceive('sendAsync')
+            ->once()
+            ->with(Mockery::any(), Mockery::on(fn (array $options) => ($options['timeout'] ?? null) === 10))
+            ->andReturn(new FulfilledPromise($response));
+
+        $this->service->getStatuses([2000000000]);
+    }
+
+    public function testGetStatusesSendsNoMoreThanTenRequestsAtOnce(): void
+    {
+        $this->setUpSigning(25);
+        $response = Mockery::mock(ResponseInterface::class);
+        $response->shouldReceive('getStatusCode')->andReturn(404);
+
+        $inFlight = 0;
+        $peakInFlight = 0;
+
+        // Each request stays open until the pool waits on it, so the peak shows how many it runs at once
+        $this->httpClient->shouldReceive('sendAsync')
+            ->times(25)
+            ->andReturnUsing(function () use ($response, &$inFlight, &$peakInFlight) {
+                $peakInFlight = max($peakInFlight, ++$inFlight);
+
+                $promise = new Promise(function () use (&$promise, $response, &$inFlight) {
+                    $inFlight--;
+                    $promise->resolve($response);
+                });
+
+                return $promise;
+            });
+
+        $statusResult = $this->service->getStatuses(range(3000000000, 3000000024));
+
+        $this->assertCount(25, $statusResult);
+        $this->assertSame(10, $peakInFlight);
     }
 
     public function testGetStatusesBadResponseJSONUnparseable()
