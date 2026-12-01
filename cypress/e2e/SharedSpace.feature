@@ -88,6 +88,7 @@ Feature: Shared Space
     Then I should be on "/shared-space"
     And I see a success notification with content "An invite has been sent to John Smith"
 
+  @RequiresOneLogin
   Scenario: Can not invite a member to a shared space when already invited or already a member
     Given I create a new One Login user stored as "addedMember" with 1 LPA
     Given I create a new One Login user with 1 LPA that belongs to a shared space called "Example Organisation"
