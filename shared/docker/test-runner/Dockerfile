@@ -4,7 +4,7 @@ FROM php:8.4-fpm-alpine3.23@sha256:c83f71367cd5c109727a8b544a0a8450e5c58eb87b1f7
 
 RUN adduser -D -g '' appuser && chown appuser:appuser /tmp
 COPY --chown=root:root shared/docker/php-mitigations.ini /usr/local/etc/php/conf.d/
-RUN apk add --upgrade --no-cache apk-tools
+RUN apk add --upgrade --no-cache apk-tools "libxml2=2.13.9-r2"
 RUN apk upgrade --no-cache
 
 COPY --from=ghcr.io/php/pie:bin@sha256:65d91cecb73cb1fd03ae2a892d8ec76b25d34468532c0c2032afa9c412cf8b43 /pie /usr/bin/pie
