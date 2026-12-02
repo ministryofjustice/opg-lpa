@@ -131,10 +131,14 @@ class Lpa extends AbstractData
     protected $document;
 
     /**
-     * User who last updated the Lpa. Set for all LPAs, but only of value for
-     * those in a Shared space.
+     * ID of the user who last updated the LPA.
      */
     protected ?string $updatedBy = null;
+
+    /**
+     * Name of the user who last updated the LPA.
+     */
+    protected ?string $updatedByName = null;
 
     /**
      * Version of the application used to prevent concurrent updates, incremented on each write.
@@ -1158,6 +1162,18 @@ class Lpa extends AbstractData
     public function setUpdatedBy(string $userId): static
     {
         $this->updatedBy = $userId;
+
+        return $this;
+    }
+
+    public function getUpdatedByName(): ?string
+    {
+        return $this->updatedByName;
+    }
+
+    public function setUpdatedByName(string $name): static
+    {
+        $this->updatedByName = $name;
 
         return $this;
     }
