@@ -12,9 +12,15 @@ import {
   sayWhetherIKeepMyLpas,
 } from '../../support/onboarding';
 
-function oneLoginMockUrl() {
+export function oneLoginMockUrl() {
   return Cypress.env('oneLoginMockUrl') || 'http://localhost:4549';
 }
+
+Before({ tags: '@RequiresMockOneLogin' }, function () {
+  if (oneLoginMockUrl().includes('signin.integration.account.gov.uk')) {
+    this.skip();
+  }
+});
 
 // These scenarios drive the mock One Login, so they only run where the mock is deployed.
 Before({ tags: '@RequiresOneLogin' }, function () {
