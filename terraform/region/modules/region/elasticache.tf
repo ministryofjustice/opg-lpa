@@ -1,5 +1,5 @@
-resource "aws_security_group" "front_cache" {
-  name_prefix = "${local.account_name_short}-${local.region_name}-front-cache"
+resource "aws_security_group" "new_front_cache" {
+  name_prefix = "${local.account_name_short}-${local.region_name}-new-front-cache"
   description = "Cache network access"
   vpc_id      = module.network.vpc.id
   tags        = local.front_component_tag
