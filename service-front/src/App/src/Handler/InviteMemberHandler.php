@@ -14,6 +14,7 @@ use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Form\Element\Checkbox;
 use Laminas\Form\FormElementManager;
+use Laminas\Form\FormInterface;
 use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Template\TemplateRendererInterface;
@@ -54,7 +55,7 @@ class InviteMemberHandler implements RequestHandlerInterface
             if ($form->isValid()) {
                 /** @var Checkbox */
                 $permissions = $form->get('permissions');
-                $formData = $form->getData();
+                $formData = $form->getData(FormInterface::VALUES_AS_ARRAY);
 
                 try {
                     $ok = $this->sharedSpaceService->invite(
