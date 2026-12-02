@@ -13,6 +13,7 @@ use Fig\Http\Message\RequestMethodInterface;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Form\FormElementManager;
+use Laminas\Form\FormInterface;
 use MakeShared\OneLogin\LinkReason;
 use Mezzio\Template\TemplateRendererInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -66,10 +67,12 @@ class LinkAccountHandler implements RequestHandlerInterface
             $form->setData(is_array($postData) ? $postData : []);
 
             if ($form->isValid()) {
+                $formData = $form->getData(FormInterface::VALUES_AS_ARRAY);
+
                 try {
                     $result = $this->oneLoginService->linkExistingAccount(
-                        (string) $form->get('email')->getValue(),
-                        (string) $form->get('password')->getValue(),
+                        (string) $formData['email'],
+                        (string) $formData['password'],
                         $pendingLink->sub,
                         $pendingLink->email,
                         $onboarding->userType,
