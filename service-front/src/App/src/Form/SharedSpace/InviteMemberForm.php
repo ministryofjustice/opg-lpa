@@ -110,6 +110,11 @@ class InviteMemberForm extends AbstractForm
         $this->addToInputFilter([
             'name' => 'email',
             'required' => true,
+            'filters' => [
+                [
+                    'name' => 'StringToLower',
+                ],
+            ],
             'validators' => [
                 [
                     'name'                   => NotEmpty::class,

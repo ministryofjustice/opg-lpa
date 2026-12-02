@@ -66,10 +66,12 @@ class LinkAccountHandler implements RequestHandlerInterface
             $form->setData(is_array($postData) ? $postData : []);
 
             if ($form->isValid()) {
+                $formData = $form->getData();
+
                 try {
                     $result = $this->oneLoginService->linkExistingAccount(
-                        (string) $form->get('email')->getValue(),
-                        (string) $form->get('password')->getValue(),
+                        (string) $formData['email'],
+                        (string) $formData['password'],
                         $pendingLink->sub,
                         $pendingLink->email,
                         $onboarding->userType,

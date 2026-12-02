@@ -129,6 +129,26 @@ class InviteMemberHandlerTest extends TestCase
         $this->assertEquals('/shared-space', $location);
     }
 
+    public function testPostWithUppercaseEmailIsLowercasedBeforeInvite(): void
+    {
+        // Regression test: the handler must use the form's filtered data (which lowercases
+        // the email), not the raw element value, so invites are not case-sensitive.
+        $this->sharedSpaceService->expects($this->once())
+            ->method('invite')
+            ->with($this->user, 'a', 'b', 'me@example.com', true)
+            ->willReturn(true);
+
+        $response = $this->handler->handle(
+            $this->createRequest('POST', [
+                'firstName' => 'a',
+                'lastName' => 'b',
+                'email' => 'ME@EXAMPLE.COM',
+                'permissions' => '1',
+            ])
+        );
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+    }
 
     public static function sharedServiceErrorProvider(): array
     {

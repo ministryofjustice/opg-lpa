@@ -54,13 +54,14 @@ class InviteMemberHandler implements RequestHandlerInterface
             if ($form->isValid()) {
                 /** @var Checkbox */
                 $permissions = $form->get('permissions');
+                $formData = $form->getData();
 
                 try {
                     $ok = $this->sharedSpaceService->invite(
                         $userDetails,
-                        $form->get('firstName')->getValue(),
-                        $form->get('lastName')->getValue(),
-                        $form->get('email')->getValue(),
+                        $formData['firstName'],
+                        $formData['lastName'],
+                        $formData['email'],
                         $permissions->isChecked(),
                     );
 
