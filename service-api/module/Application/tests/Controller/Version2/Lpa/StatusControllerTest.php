@@ -942,4 +942,84 @@ class StatusControllerTest extends AbstractControllerTestCase
                 'returnUnpaid' => null,
             ]]), $result);
     }
+
+    public function testGetKeepsProcessedWhenSiriusSendsStatusThatKeepsProcessed()
+    {
+        $lpa = new Lpa([
+            'id' => 98765,
+            'version' => self::IF_MATCH_VALUE,
+            'completedAt' => new MillisecondDateTime('2019-02-01'),
+            'metadata' => [Lpa::SIRIUS_PROCESSING_STATUS => 'Processed'],
+        ]);
+
+        $this->applicationsService->shouldReceive('filterByIdsAndUser')
+            ->with(['98765'], '12345')
+            ->once()
+            ->andReturn([$lpa]);
+
+        $this->processingStatusService->shouldReceive('getStatuses')
+            ->once()
+            ->andReturn([
+                '98765' => [
+                    'deleted'  => false,
+                    'response' => ['status' => 'Checking', 'keepProcessed' => true],
+                ]
+            ]);
+
+        $this->applicationsService->shouldNotReceive('patch');
+
+        $result = $this->statusController->get('98765');
+
+        $this->assertEquals(new Json([
+            '98765' => [
+                'found' => true,
+                'status' => 'Processed',
+            ]]), $result);
+    }
+
+    public function testGetMovesToCheckingWhenSiriusSendsStatusThatKeepsProcessedForUnprocessedLpa()
+    {
+        $lpa = new Lpa([
+            'id' => 98765,
+            'version' => self::IF_MATCH_VALUE,
+            'completedAt' => new MillisecondDateTime('2019-02-01'),
+            'metadata' => [Lpa::SIRIUS_PROCESSING_STATUS => 'Received'],
+        ]);
+
+        $this->applicationsService->shouldReceive('filterByIdsAndUser')
+            ->with(['98765'], '12345')
+            ->once()
+            ->andReturn([$lpa]);
+
+        $this->processingStatusService->shouldReceive('getStatuses')
+            ->once()
+            ->andReturn([
+                '98765' => [
+                    'deleted'  => false,
+                    'response' => ['status' => 'Checking', 'keepProcessed' => true],
+                ]
+            ]);
+
+        $this->applicationsService->shouldReceive('patch')
+            ->with(['metadata' => [
+                'sirius-processing-status' => 'Checking',
+                'application-registration-date' => null,
+                'application-receipt-date' => null,
+                'application-rejected-date' => null,
+                'application-invalid-date' => null,
+                'application-withdrawn-date' => null,
+                'application-dispatch-date' => null,
+                'application-return-unpaid' => null,
+            ]], '98765', self::IF_MATCH_VALUE, '12345')
+            ->once();
+
+        $result = $this->statusController->get('98765');
+
+        $this->assertEquals(new Json([
+            '98765' => [
+                'found' => true,
+                'status' => 'Checking',
+                'returnUnpaid' => null,
+            ]]), $result);
+    }
 }

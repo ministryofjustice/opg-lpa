@@ -213,6 +213,14 @@ class StatusController extends AbstractRestfulController implements LoggerAwareI
                 $dbResult = $dbResults[$lpaId];
                 $dbProcessingStatus = $this->getValue($dbResult, 'status');
 
+                if ($dbProcessingStatus === 'Processed' && $this->getValue($lpaDetail['response'], 'keepProcessed')) {
+                    $results[$lpaId] = [
+                        'found' => true,
+                        'status' => $dbProcessingStatus,
+                    ];
+                    continue;
+                }
+
                 // Common data, whether the status is set or not
                 $data = [
                     'deleted' => $lpaDetail['deleted'],
