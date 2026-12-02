@@ -1,5 +1,5 @@
-resource "aws_security_group" "front_cache" {
-  name_prefix = "${local.account_name_short}-${local.region_name}-front-cache"
+resource "aws_security_group" "new_front_cache" {
+  name_prefix = "${local.account_name_short}-${local.region_name}-new-front-cache"
   description = "Cache network access"
   vpc_id      = module.network.vpc.id
   tags        = local.front_component_tag
@@ -25,7 +25,34 @@ resource "aws_elasticache_subnet_group" "application_subnets" {
   subnet_ids = module.network.application_subnets[*].id
 }
 
-# new elasticache replication group so that we can rotate the auth token without downtime
+#TODO - Remove once app is re-routed to using front_cache as primary
+resource "aws_elasticache_replication_group" "new_front_cache" {
+  replication_group_id = "${local.account_name_short}-${local.region_name}-new-front-cache-rg"
+  description          = "front cache replication group"
+  parameter_group_name = "default.redis6.x"
+  engine               = "redis"
+  engine_version       = "6.2"
+  # Hardcoded to cache.t2.micro for redis6 cluster
+  node_type                  = "cache.t2.micro"
+  num_cache_clusters         = local.cache_cluster_count
+  at_rest_encryption_enabled = true
+  automatic_failover_enabled = true
+  transit_encryption_enabled = true
+  maintenance_window         = "wed:05:00-wed:09:00"
+  snapshot_window            = "02:00-04:50"
+  notification_topic_arn     = aws_sns_topic.cloudwatch_to_slack_elasticache_alerts.arn
+  subnet_group_name          = aws_elasticache_subnet_group.application_subnets.name
+  security_group_ids         = [aws_security_group.new_front_cache.id]
+
+  tags = local.front_component_tag
+  lifecycle {
+    ignore_changes = [
+      engine_version
+    ]
+  }
+}
+
+# new elasticache replication group with token authentication enabled
 resource "aws_elasticache_replication_group" "front_cache" {
   replication_group_id       = "${local.account_name_short}-${local.region_name}-front-cache-rg"
   description                = "front cache replication group"
@@ -57,5 +84,5 @@ resource "aws_elasticache_replication_group" "front_cache" {
 
 locals {
   cache_cluster_count   = 2
-  cache_member_clusters = tolist(aws_elasticache_replication_group.front_cache.member_clusters)
+  cache_member_clusters = tolist(aws_elasticache_replication_group.new_front_cache.member_clusters)
 }
