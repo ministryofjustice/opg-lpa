@@ -834,7 +834,7 @@ class SharedSpaceDataTest extends MockeryTestCase
 
     public function testGetInvite(): void
     {
-        $sharedSpaceName = 'My Space';
+        $sharedSpaceName = 'My \'\'\'""" Space';
         $invite = new MemberInvite(
             1,
             'my user',
@@ -859,7 +859,7 @@ class SharedSpaceDataTest extends MockeryTestCase
             'id' => 1,
             'invitedBy' => $invite->userId,
             'sharedSpaceId' => $invite->sharedSpaceId,
-            'name' => $sharedSpaceName,
+            'name' => 'My ‘\'’“"” Space',
             'firstNames' => $invite->firstNames,
             'lastName' => $invite->lastName,
             'email' => $invite->email,
