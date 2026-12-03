@@ -33,8 +33,8 @@ resource "aws_elasticache_replication_group" "new_front_cache" {
   parameter_group_name = "default.redis6.x"
   engine               = "redis"
   engine_version       = "6.2"
-  # cache.t2.micro is an invalid node type for the london eu-west-2 region
-  node_type                  = local.account.regions[data.aws_region.current.region].elasticache_node_type
+  # Hardcoded to cache.t2.micro for redis6 cluster
+  node_type                  = "cache.t2.micro"
   num_cache_clusters         = local.cache_cluster_count
   at_rest_encryption_enabled = true
   automatic_failover_enabled = true
