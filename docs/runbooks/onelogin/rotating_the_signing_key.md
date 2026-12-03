@@ -24,7 +24,8 @@ The keys are in one Secrets Manager secret per account, `<account>/onelogin-sign
 Why rotation is done in steps:
 
 - One Login caches our public keys for up to 24 hours, but "will only call your JWKS endpoint if its cache does not contain a key that relates to a kid in a received JWT" ([How GOV.UK One Login works](https://docs.sign-in.service.gov.uk/how-gov-uk-one-login-works/)). So it picks up a new key ID as soon as we sign with it.
-- The old key must stay published for at least 24 hours after we stop signing with it, while One Login may still hold requests or a cache that refer to it.
+- The steps are needed because of our own cache, not One Login's. While API containers pick up a change, some have the new secret and some the old one, and One Login may fetch our JWKS from either. So a key must be published everywhere before any container signs with it, and the old key stays published until no container signs with it any more.
+- One Login's 24-hour cache only matters for a leaked key: removing a key from our JWKS does not stop One Login trusting it straight away.
 
 The API reads the secret itself and keeps it in memory for up to an hour. Each container has its own copy, so after changing the secret, force a new deployment of the API to pick it up straight away. Waiting an hour also works.
 
@@ -120,7 +121,7 @@ redeploy_api
 
 Check that the JWKS still shows two key IDs, with the new one first, and sign in to confirm it works.
 
-### 3. After at least 24 hours, remove the old key
+### 3. Once every environment signs with the new key, remove the old key
 
 ```bash
 fetch_keys

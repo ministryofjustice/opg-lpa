@@ -29,7 +29,7 @@ class KeyPairManager
      *
      * @param string      $current  the key we sign with
      * @param string|null $next     published, ready to become the current key
-     * @param string|null $previous published until One Login can no longer have it cached
+     * @param string|null $previous published until no container signs with it any more
      */
     public function __construct(
         #[\SensitiveParameter] string $current,
