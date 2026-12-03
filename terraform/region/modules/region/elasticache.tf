@@ -59,7 +59,7 @@ resource "aws_elasticache_replication_group" "front_cache" {
   engine               = "redis"
   engine_version       = "7.1"
   # cache.t2.micro is an invalid node type for the london eu-west-2 region
-  node_type                  = local.account.regions[data.aws_region.current.region].elasticache_node_type
+  node_type                  = "cache.t3.micro"
   num_cache_clusters         = local.cache_cluster_count
   at_rest_encryption_enabled = true
   automatic_failover_enabled = true
