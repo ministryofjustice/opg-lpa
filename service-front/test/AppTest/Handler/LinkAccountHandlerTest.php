@@ -248,6 +248,20 @@ class LinkAccountHandlerTest extends TestCase
         );
     }
 
+    public function testLinksWithTheEmailAddressInLowerCase(): void
+    {
+        $word = 'guessable';
+
+        $this->oneLoginService->expects($this->once())
+            ->method('linkExistingAccount')
+            ->with('my.email@example.com', $word, self::PENDING_SUB, 'newuser@example.com', UserType::Lay)
+            ->willReturn(['linked' => false, 'reason' => LinkReason::ALREADY_LINKED]);
+
+        $this->handler->handle(
+            $this->createRequest('POST', ['email' => 'My.Email@Example.com', 'password' => $word])
+        );
+    }
+
     public function testAlreadyLinkedRedirectsToCannotLinkPage(): void
     {
         $email = 'my.email@example.com';

@@ -186,10 +186,10 @@ Feature: Admin
     # date fields for feedback range
     When I force fill out "#day-start-date" element with "28"
     And I force fill out "#month-start-date" element with "11"
-    And I force fill out "#year-start-date" element with "2024"
+    And I force fill out "#year-start-date" element with "2025"
     And I force fill out "#day-end-date" element with "28"
     And I force fill out "#month-end-date" element with "11"
-    And I force fill out "#year-end-date" element with "2024"
+    And I force fill out "#year-end-date" element with "2025"
     And I click "submit-button"
 
     Then very long feedback details from user "longwindeduser@test.com" displays correctly in the page
@@ -203,10 +203,10 @@ Feature: Admin
     # date fields for feedback range
     When I force fill out "#day-start-date" element with "02"
     And I force fill out "#month-start-date" element with "12"
-    And I force fill out "#year-start-date" element with "2024"
+    And I force fill out "#year-start-date" element with "2025"
     And I force fill out "#day-end-date" element with "02"
     And I force fill out "#month-end-date" element with "12"
-    And I force fill out "#year-end-date" element with "2024"
+    And I force fill out "#year-end-date" element with "2025"
     And I click "submit-button"
 
     Then I see "<script>alert(\"hello email\");</script>test@test.com" in the page text
