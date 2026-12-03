@@ -25,8 +25,7 @@ resource "aws_elasticache_subnet_group" "application_subnets" {
   subnet_ids = module.network.application_subnets[*].id
 }
 
-#TODO - older elasticache replication group for redis6
-# Remove once app is re-routed to using front_cache as primary
+#TODO - Remove once app is re-routed to using front_cache as primary
 resource "aws_elasticache_replication_group" "new_front_cache" {
   replication_group_id = "${local.account_name_short}-${local.region_name}-new-front-cache-rg"
   description          = "front cache replication group"
@@ -53,7 +52,7 @@ resource "aws_elasticache_replication_group" "new_front_cache" {
   }
 }
 
-# new elasticache replication group so that we can rotate the auth token without downtime  - will become primary once migration is complete
+# new elasticache replication group with token authentication enabled
 resource "aws_elasticache_replication_group" "front_cache" {
   replication_group_id       = "${local.account_name_short}-${local.region_name}-front-cache-rg"
   description                = "front cache replication group"
