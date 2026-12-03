@@ -35,13 +35,6 @@ class Service extends AbstractService
         'Return - unpaid' => Lpa::SIRIUS_PROCESSING_STATUS_RETURNED
     ];
 
-    // Show as Checking, but must not move an LPA that has already been Processed back to Checking
-    private const STATUSES_THAT_KEEP_PROCESSED = [
-        'Reduced Fees Pending',
-        'With COP',
-        'Suspended',
-    ];
-
     /* @var $httpClient HttpClient */
     private $httpClient;
 
@@ -228,7 +221,7 @@ class Service extends AbstractService
     /**
      * @return (mixed|null|string|true)[]|null
      *
-     * @psalm-return array{registrationDate?: mixed, receiptDate?: mixed, rejectedDate?: mixed, invalidDate?: mixed, withdrawnDate?: mixed, dispatchDate?: mixed|null, returnUnpaid?: true, keepProcessed?: true, status?: 'Checking'|'Processed'|'Received'}|null
+     * @psalm-return array{registrationDate?: mixed, receiptDate?: mixed, rejectedDate?: mixed, invalidDate?: mixed, withdrawnDate?: mixed, dispatchDate?: mixed|null, returnUnpaid?: true, status?: 'Checking'|'Processed'|'Received'}|null
      */
     private function handleResponse(string $responseBodyString): array|null
     {
@@ -266,10 +259,6 @@ class Service extends AbstractService
             ]);
         } elseif (isset($responseBody['status'])) {
             $status = self::SIRIUS_STATUS_TO_LPA[$responseBody['status']];
-
-            if (in_array($responseBody['status'], self::STATUSES_THAT_KEEP_PROCESSED, true)) {
-                $return['keepProcessed'] = true;
-            }
 
             // We change the status manually to "checking" if the LPA
             // is registered but has no dispatch date set yet; the logic

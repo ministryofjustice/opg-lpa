@@ -420,7 +420,7 @@ class ServiceTest extends MockeryTestCase
         $this->assertEquals($expectedResult, $statusResult);
     }
 
-    public static function statusesThatKeepProcessedProvider(): array
+    public static function newSiriusStatusProvider(): array
     {
         return [
             'Reduced Fees Pending' => ['Reduced Fees Pending'],
@@ -429,8 +429,8 @@ class ServiceTest extends MockeryTestCase
         ];
     }
 
-    #[DataProvider('statusesThatKeepProcessedProvider')]
-    public function testGetStatusesMapsStatusesThatKeepProcessedToChecking(string $siriusStatus): void
+    #[DataProvider('newSiriusStatusProvider')]
+    public function testGetStatusesMapsNewSiriusStatusesToChecking(string $siriusStatus): void
     {
         $this->setUpSigning();
         $this->setUpRequest(200, json_encode(['status' => $siriusStatus]));
@@ -438,7 +438,7 @@ class ServiceTest extends MockeryTestCase
         $statusResult = $this->service->getStatuses(['1000000000']);
 
         $this->assertEquals(
-            ['deleted' => false, 'response' => ['status' => 'Checking', 'keepProcessed' => true]],
+            ['deleted' => false, 'response' => ['status' => 'Checking']],
             $statusResult[1000000000],
         );
     }
