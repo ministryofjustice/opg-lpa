@@ -158,13 +158,7 @@ Feature: Admin
     Then I am taken to the feedback page
 
     # date fields for feedback range
-    Then I force fill out "#day-start-date" element with "11"
-    And I force fill out "#month-start-date" element with "05"
-    And I force fill out "#year-start-date" element with "2025"
-
-    Then I force fill out "#day-end-date" element with "12"
-    And I force fill out "#month-end-date" element with "05"
-    And I force fill out "#year-end-date" element with "2025"
+    Then I fill out the feedback date range with the date 1 day ago
 
     # we have expected feedback displayed
     Then I click "submit-button"
@@ -177,19 +171,13 @@ Feature: Admin
     # LPAL-1053: check feedback export to CSV works correctly
     And I can export feedback and download it as a CSV file
 
-  # LPAL-1049: long feedback wraps correctly and is visible
   Scenario: View feedback with long details
     Given I visit the admin sign-in page
     And I click "feedback-link"
     Then I am taken to the feedback page
 
     # date fields for feedback range
-    When I force fill out "#day-start-date" element with "28"
-    And I force fill out "#month-start-date" element with "11"
-    And I force fill out "#year-start-date" element with "2025"
-    And I force fill out "#day-end-date" element with "28"
-    And I force fill out "#month-end-date" element with "11"
-    And I force fill out "#year-end-date" element with "2025"
+    When I fill out the feedback date range with the date 3 days ago
     And I click "submit-button"
 
     Then very long feedback details from user "longwindeduser@test.com" displays correctly in the page
@@ -201,12 +189,7 @@ Feature: Admin
     Then I am taken to the feedback page
 
     # date fields for feedback range
-    When I force fill out "#day-start-date" element with "02"
-    And I force fill out "#month-start-date" element with "12"
-    And I force fill out "#year-start-date" element with "2025"
-    And I force fill out "#day-end-date" element with "02"
-    And I force fill out "#month-end-date" element with "12"
-    And I force fill out "#year-end-date" element with "2025"
+    When I fill out the feedback date range with the date 2 days ago
     And I click "submit-button"
 
     Then I see "<script>alert(\"hello email\");</script>test@test.com" in the page text
