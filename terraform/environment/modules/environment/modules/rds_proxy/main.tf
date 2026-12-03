@@ -121,7 +121,7 @@ resource "aws_security_group_rule" "rds_proxy_secrets_manager" {
 # RDS Proxy read-only endpoint for routing read requests
 resource "aws_db_proxy_endpoint" "rds_read_only" {
   db_proxy_name          = aws_db_proxy.rds_proxy.name
-  db_proxy_endpoint_name = "rds-read-only"
+  db_proxy_endpoint_name = "rds-read-only-${var.environment_name}"
   target_role            = "READ_ONLY"
   vpc_subnet_ids         = var.vpc_subnet_ids
   vpc_security_group_ids = [
