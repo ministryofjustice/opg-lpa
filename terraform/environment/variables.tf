@@ -82,6 +82,7 @@ variable "environments" {
         skip_final_snapshot                   = bool
         database_insights_mode                = string
         monitoring_interval                   = number
+        monitoring_role_arn                   = string
         performance_insights_enabled          = bool
         performance_insights_retention_period = number
       })
