@@ -12,6 +12,7 @@ use Http\Client\Exception;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
@@ -23,20 +24,21 @@ class ServiceTest extends MockeryTestCase
     private MockInterface|CredentialsInterface $credentials;
     private MockInterface|SignatureV4 $awsSignature;
     private Service $service;
+    private MockInterface|LoggerInterface $logger;
 
     public function setUp(): void
     {
         $this->httpClient = Mockery::mock(Client::class);
         $this->credentials = Mockery::mock(CredentialsInterface::class);
         $this->awsSignature = Mockery::mock(SignatureV4::class);
-        $logger = Mockery::spy(LoggerInterface::class);
+        $this->logger = Mockery::spy(LoggerInterface::class);
 
         $this->service = new Service();
         $this->service->setAwsSignatureV4($this->awsSignature);
         $this->service->setClient($this->httpClient);
         $this->service->setCredentials($this->credentials);
         $this->service->setConfig(['processing-status' => ['endpoint' => 'http://thing/processing-status/']]);
-        $this->service->setLogger($logger);
+        $this->service->setLogger($this->logger);
     }
 
     public function setUpSigning($timesCalled = 1)
@@ -416,5 +418,44 @@ class ServiceTest extends MockeryTestCase
         ];
 
         $this->assertEquals($expectedResult, $statusResult);
+    }
+
+    public static function newSiriusStatusProvider(): array
+    {
+        return [
+            'Reduced Fees Pending' => ['Reduced Fees Pending'],
+            'With COP'             => ['With COP'],
+            'Suspended'            => ['Suspended'],
+        ];
+    }
+
+    #[DataProvider('newSiriusStatusProvider')]
+    public function testGetStatusesMapsNewSiriusStatusesToChecking(string $siriusStatus): void
+    {
+        $this->setUpSigning();
+        $this->setUpRequest(200, json_encode(['status' => $siriusStatus]));
+
+        $statusResult = $this->service->getStatuses(['1000000000']);
+
+        $this->assertEquals(
+            ['deleted' => false, 'response' => ['status' => 'Checking']],
+            $statusResult[1000000000],
+        );
+    }
+
+    public function testGetStatusesLeavesOutUnknownSiriusStatusAndLogsIt(): void
+    {
+        $this->setUpSigning();
+        $this->setUpRequest(200, '{"status": "Some New Status", "receiptDate": "2026-11-01"}');
+
+        $statusResult = $this->service->getStatuses(['1000000000']);
+
+        $this->assertEquals(
+            ['deleted' => false, 'response' => ['receiptDate' => '2026-11-01']],
+            $statusResult[1000000000],
+        );
+        $this->logger->shouldHaveReceived('warning')
+            ->with('Unknown processing status from Sirius', ['sirius_status' => 'Some New Status'])
+            ->once();
     }
 }
