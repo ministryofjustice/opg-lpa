@@ -55,12 +55,11 @@ resource "aws_elasticache_replication_group" "new_front_cache" {
 
 # new elasticache replication group so that we can rotate the auth token without downtime  - will become primary once migration is complete
 resource "aws_elasticache_replication_group" "front_cache" {
-  replication_group_id = "${local.account_name_short}-${local.region_name}-front-cache-rg"
-  description          = "front cache replication group"
-  parameter_group_name = "default.redis7"
-  engine               = "redis"
-  engine_version       = "7.1"
-  # Hardcoded to cache.t3.micro for new redis7 cluster
+  replication_group_id       = "${local.account_name_short}-${local.region_name}-front-cache-rg"
+  description                = "front cache replication group"
+  parameter_group_name       = "default.redis7"
+  engine                     = "redis"
+  engine_version             = "7.1"
   node_type                  = local.account.regions[data.aws_region.current.region].elasticache_node_type
   num_cache_clusters         = local.cache_cluster_count
   at_rest_encryption_enabled = true
