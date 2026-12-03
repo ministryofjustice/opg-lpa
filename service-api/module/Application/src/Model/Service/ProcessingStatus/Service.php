@@ -23,6 +23,9 @@ class Service extends AbstractService
         'Payment Pending' => Lpa::SIRIUS_PROCESSING_STATUS_RECEIVED,
         'Perfect' => Lpa::SIRIUS_PROCESSING_STATUS_CHECKING,
         'Imperfect' => Lpa::SIRIUS_PROCESSING_STATUS_CHECKING,
+        'Reduced Fees Pending' => Lpa::SIRIUS_PROCESSING_STATUS_CHECKING,
+        'With COP' => Lpa::SIRIUS_PROCESSING_STATUS_CHECKING,
+        'Suspended' => Lpa::SIRIUS_PROCESSING_STATUS_CHECKING,
         'Invalid' => Lpa::SIRIUS_PROCESSING_STATUS_RETURNED,
         'Rejected' => Lpa::SIRIUS_PROCESSING_STATUS_RETURNED,
         'Withdrawn' => Lpa::SIRIUS_PROCESSING_STATUS_RETURNED,
@@ -249,7 +252,12 @@ class Service extends AbstractService
         if (isset($responseBody['dispatchDate'])) {
             $return['dispatchDate'] = $responseBody['dispatchDate'];
         }
-        if (isset($responseBody['status'])) {
+        if (isset($responseBody['status']) && !isset(self::SIRIUS_STATUS_TO_LPA[$responseBody['status']])) {
+            // Leave the status out so the caller falls back to the one stored in the db
+            $this->getLogger()->warning('Unknown processing status from Sirius', [
+                'sirius_status' => $responseBody['status'],
+            ]);
+        } elseif (isset($responseBody['status'])) {
             $status = self::SIRIUS_STATUS_TO_LPA[$responseBody['status']];
 
             // We change the status manually to "checking" if the LPA
