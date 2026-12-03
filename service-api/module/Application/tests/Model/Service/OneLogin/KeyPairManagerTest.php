@@ -142,6 +142,39 @@ class KeyPairManagerTest extends TestCase
         }
     }
 
+    public function testWithALegacyKeyIdSignsUnderItAndPublishesTheCurrentKeyUnderBothIds(): void
+    {
+        $manager = new KeyPairManager(self::rsaPrivateKey('current'), legacyKeyId: 'production-onelogin');
+        $jwks    = $manager->publicJwks();
+
+        $this->assertSame('production-onelogin', $manager->jwk()->get('kid'));
+        $this->assertSame(
+            ['production-onelogin', self::expectedKeyId(self::rsaPrivateKey('current'))],
+            array_column($jwks['keys'], 'kid'),
+        );
+        $this->assertSame($jwks['keys'][0]['n'], $jwks['keys'][1]['n']);
+    }
+
+    public function testWithALegacyKeyIdTheNextAndPreviousKeysAreStillPublished(): void
+    {
+        $jwks = (new KeyPairManager(
+            self::rsaPrivateKey('current'),
+            self::rsaPrivateKey('next'),
+            self::rsaPrivateKey('previous'),
+            'production-onelogin',
+        ))->publicJwks();
+
+        $this->assertSame(
+            [
+                'production-onelogin',
+                self::expectedKeyId(self::rsaPrivateKey('current')),
+                self::expectedKeyId(self::rsaPrivateKey('next')),
+                self::expectedKeyId(self::rsaPrivateKey('previous')),
+            ],
+            array_column($jwks['keys'], 'kid'),
+        );
+    }
+
     public function testPublicJwksHoldsOnlyTheCurrentKeyWhenNoOthersAreSet(): void
     {
         $jwks = (new KeyPairManager(self::rsaPrivateKey()))->publicJwks();

@@ -30,15 +30,25 @@ class KeyPairManager
      * @param string      $current  the key we sign with
      * @param string|null $next     published, ready to become the current key
      * @param string|null $previous published until no container signs with it any more
+     * @param string|null $legacyKeyId the fixed key ID we used before key IDs were thumbprints. While
+     *                                 set, we sign with the current key under this ID and publish it
+     *                                 under both, so moving off it never leaves One Login unable to
+     *                                 find a key ID.
      */
     public function __construct(
         #[\SensitiveParameter] string $current,
         #[\SensitiveParameter] ?string $next = null,
         #[\SensitiveParameter] ?string $previous = null,
+        ?string $legacyKeyId = null,
     ) {
-        $this->signingKey = $this->load($current);
+        $currentKey    = $this->load($current);
+        $publishedKeys = [$currentKey];
 
-        $publishedKeys = [$this->signingKey];
+        if ($legacyKeyId !== null) {
+            array_unshift($publishedKeys, new JWK(['kid' => $legacyKeyId] + $currentKey->all()));
+        }
+
+        $this->signingKey = $publishedKeys[0];
 
         foreach ([$next, $previous] as $key) {
             if ($key !== null) {
