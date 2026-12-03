@@ -56,7 +56,6 @@ variable "accounts" {
         object({
           region                         = string
           is_primary                     = string
-          elasticache_node_type          = optional(string)
           codecatalyst_endpoints_enabled = bool
       }))
     })
