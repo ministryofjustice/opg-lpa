@@ -142,14 +142,14 @@ class KeyPairManagerTest extends TestCase
         }
     }
 
-    public function testWithALegacyKeyIdSignsUnderItAndPublishesTheCurrentKeyUnderBothIds(): void
+    public function testWithALegacyKeyIdSignsUnderTheThumbprintAndPublishesTheCurrentKeyUnderBothIds(): void
     {
         $manager = new KeyPairManager(self::rsaPrivateKey('current'), legacyKeyId: 'production-onelogin');
         $jwks    = $manager->publicJwks();
 
-        $this->assertSame('production-onelogin', $manager->jwk()->get('kid'));
+        $this->assertSame(self::expectedKeyId(self::rsaPrivateKey('current')), $manager->jwk()->get('kid'));
         $this->assertSame(
-            ['production-onelogin', self::expectedKeyId(self::rsaPrivateKey('current'))],
+            [self::expectedKeyId(self::rsaPrivateKey('current')), 'production-onelogin'],
             array_column($jwks['keys'], 'kid'),
         );
         $this->assertSame($jwks['keys'][0]['n'], $jwks['keys'][1]['n']);
@@ -166,8 +166,8 @@ class KeyPairManagerTest extends TestCase
 
         $this->assertSame(
             [
-                'production-onelogin',
                 self::expectedKeyId(self::rsaPrivateKey('current')),
+                'production-onelogin',
                 self::expectedKeyId(self::rsaPrivateKey('next')),
                 self::expectedKeyId(self::rsaPrivateKey('previous')),
             ],
