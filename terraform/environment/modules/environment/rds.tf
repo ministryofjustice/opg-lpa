@@ -43,6 +43,7 @@ module "api_aurora" {
   copy_tags_to_snapshot                 = true
   database_insights_mode                = var.environment.database.database_insights_mode
   monitoring_interval                   = var.environment.database.monitoring_interval
+  monitoring_role_arn                   = var.environment.database.monitoring_role_arn
   performance_insights_enabled          = var.environment.database.performance_insights_enabled
   performance_insights_retention_period = var.environment.database.performance_insights_retention_period
 }

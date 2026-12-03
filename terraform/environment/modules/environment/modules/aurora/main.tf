@@ -77,6 +77,7 @@ resource "aws_rds_cluster" "cluster_serverless" {
   db_subnet_group_name                  = var.db_subnet_group_name
   deletion_protection                   = var.deletion_protection
   monitoring_interval                   = var.monitoring_interval
+  monitoring_role_arn                   = var.monitoring_role_arn
   performance_insights_enabled          = var.performance_insights_enabled
   performance_insights_kms_key_id       = var.performance_insights_enabled ? var.kms_key_id : null
   performance_insights_retention_period = var.performance_insights_retention_period
