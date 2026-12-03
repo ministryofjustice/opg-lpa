@@ -61,7 +61,7 @@ resource "aws_elasticache_replication_group" "front_cache" {
   engine               = "redis"
   engine_version       = "7.1"
   # Hardcoded to cache.t3.micro for new redis7 cluster
-  node_type                  = "cache.t3.micro"
+  node_type                  = local.account.regions[data.aws_region.current.region].elasticache_node_type
   num_cache_clusters         = local.cache_cluster_count
   at_rest_encryption_enabled = true
   automatic_failover_enabled = true

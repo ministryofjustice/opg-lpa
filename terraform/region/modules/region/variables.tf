@@ -12,6 +12,7 @@ variable "account" {
       object({
         region                         = string
         is_primary                     = string
+        elasticache_node_type          = string
         codecatalyst_endpoints_enabled = bool
     }))
     cloudwatch_alarms = object({
