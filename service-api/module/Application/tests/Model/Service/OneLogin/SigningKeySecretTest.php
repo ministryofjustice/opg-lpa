@@ -76,13 +76,14 @@ class SigningKeySecretTest extends MockeryTestCase
         $this->assertCount(3, $jwks['keys']);
     }
 
-    public function testSignsUnderTheLegacyKeyIdWhenOneIsSet(): void
+    public function testAlsoPublishesUnderTheLegacyKeyIdWhenOneIsSet(): void
     {
         $this->secretReturns(['current' => KeyPairManagerTest::rsaPrivateKey('current')]);
 
         $secret = new SigningKeySecret($this->client, $this->cache, self::SECRET_NAME, 'production-onelogin');
+        $jwks   = $secret->keyPairManager()->publicJwks();
 
-        $this->assertSame('production-onelogin', $secret->keyPairManager()->jwk()->get('kid'));
+        $this->assertContains('production-onelogin', array_column($jwks['keys'], 'kid'));
     }
 
     public function testAcceptsNullForAnEmptySlot(): void
