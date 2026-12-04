@@ -835,10 +835,10 @@ return [
             OneLoginService\SigningKeySecret::class => static function (ServiceLocatorInterface $container): OneLoginService\SigningKeySecret {
                 $config = $container->get('config');
 
-                $secretName = $config['onelogin']['signing_keys_secret'] ?? null;
+                $secretName = $config['onelogin']['signing_keys_secret_name'] ?? null;
 
                 if (!is_string($secretName) || $secretName === '') {
-                    throw new \RuntimeException('Missing required config: onelogin.signing_keys_secret');
+                    throw new \RuntimeException('Missing required config: onelogin.signing_keys_secret_name');
                 }
 
                 return new OneLoginService\SigningKeySecret(

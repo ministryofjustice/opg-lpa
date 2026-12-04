@@ -289,7 +289,7 @@ services:
       ONELOGIN_CLIENT_ID: "theClientId"
       ONELOGIN_DISCOVERY_URL: "http://mock-onelogin:8080/.well-known/openid-configuration"
       # Our signing keys come from a ministack secret, created in ministack/ministack-init.sh
-      ONELOGIN_SIGNING_KEYS_SECRET: "local/onelogin-signing-keys" # pragma: allowlist secret
+      ONELOGIN_SIGNING_KEYS_SECRET_NAME: "local/onelogin-signing-keys" # pragma: allowlist secret
       OPG_LPA_COMMON_SECRETS_MANAGER_ENDPOINT: http://ministack:4566 # pragma: allowlist secret
       ONELOGIN_LEGACY_KEY_ID: "local-dev-key"
       SHARED_SPACES_ENABLED: true
