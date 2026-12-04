@@ -280,8 +280,8 @@ class Application implements ApiClientAwareInterface
                 'progress'     => $progress,
                 'rejectedDate' => $rejectedDate,
                 'refreshId'    => $refreshTracking ? $lpa->getId() : null,
-                'updatedBy'    => $lpa->getUpdatedBy(),
                 'lpa'          => $lpa,
+                'updatedBy'    => $lpa->getUpdatedByName(),
             ]);
         }
 

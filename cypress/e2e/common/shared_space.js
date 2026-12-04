@@ -430,3 +430,17 @@ Then('each LPA card shows the check signing dates link unless its status is Star
     });
   });
 });
+
+When('I edit the donor', () => {
+  cy.contains('a', 'Continue').click();
+  cy.contains('View/Change').click();
+  cy.contains('Save details').click();
+  cy.contains('Save and continue').click();
+  cy.contains('Shared LPAs').click();
+});
+
+Then('the LPA was saved by {string}', (name) => {
+  cy.contains('.govuk-summary-list__row', 'Saved by').within(() => {
+    cy.contains(name);
+  });
+});

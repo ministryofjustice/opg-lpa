@@ -59,17 +59,17 @@ class ApplicationData extends AbstractBase implements ApplicationRepository\Appl
      */
     private function mapPostgresToLpaCompatible(array $data): array
     {
-        $updatedBy = $data['updatedBy'];
+        $updatedByName = isset($data['updatedBy']) ? 'Removed member' : null;
         if (isset($data['profile'])) {
             $name = json_decode($data['profile'], true)['name'];
-            $updatedBy = $name['first'] . ' ' . $name['last'];
+            $updatedByName = $name['first'] . ' ' . $name['last'];
         }
 
         return array_merge($data, [
-            'document' => is_null($data['document']) ? null : json_decode($data['document'], true),
-            'payment' => is_null($data['payment']) ? null : json_decode($data['payment'], true),
-            'metadata' => is_null($data['metadata']) ? null : json_decode($data['metadata'], true),
-            'updatedBy' => $updatedBy,
+            'document'      => is_null($data['document']) ? null : json_decode($data['document'], true),
+            'payment'       => is_null($data['payment']) ? null : json_decode($data['payment'], true),
+            'metadata'      => is_null($data['metadata']) ? null : json_decode($data['metadata'], true),
+            'updatedByName' => $updatedByName,
         ]);
     }
 
@@ -129,7 +129,7 @@ class ApplicationData extends AbstractBase implements ApplicationRepository\Appl
         return $this->mapPostgresToLpaCompatible($result->current());
     }
 
-    private function getForUpdateById(int $id): ?array
+    private function getForUpdateById(int $id): ?Lpa
     {
         $sql = $this->dbWrapper->createSql();
         $select = $sql->select(self::APPLICATIONS_TABLE)
@@ -144,7 +144,7 @@ class ApplicationData extends AbstractBase implements ApplicationRepository\Appl
             return null;
         }
 
-        return $this->mapPostgresToLpaCompatible($result->current());
+        return new Lpa($this->mapPostgresToLpaCompatible($result->current()));
     }
 
     /**
@@ -276,7 +276,6 @@ class ApplicationData extends AbstractBase implements ApplicationRepository\Appl
         try {
             // Check to ensure the LPA isn't locked.
             $inDbLpa = $this->getForUpdateById($lpa->getId());
-            $inDbLpa = new Lpa($inDbLpa);
 
             $noDataChanged = $lpa->equalsIgnoreMetadata($inDbLpa);
 
@@ -290,12 +289,15 @@ class ApplicationData extends AbstractBase implements ApplicationRepository\Appl
                 $userResult = $this->dbWrapper->select(UserData::USERS_TABLE, ['id' => $inDbLpa->getUpdatedBy()], ['limit' => 1]);
                 if ($userResult->isQueryResult() && $userResult->count() === 1) {
                     $user = $userResult->current();
-                    $profile = json_decode($user['profile'], true);
 
-                    throw new ConflictException($profile['name']['first'] . ' ' . $profile['name']['last']);
+                    if (($user['profile'] ?? null) !== null) {
+                        $profile = json_decode($user['profile'], true);
+
+                        throw new ConflictException($profile['name']['first'] . ' ' . $profile['name']['last']);
+                    }
                 }
 
-                throw new ConflictException('Unknown user');
+                throw new ConflictException('Removed member');
             }
 
             //------------------------------------------
