@@ -7,16 +7,17 @@ use Aws\Credentials\CredentialsInterface;
 use Aws\Signature\SignatureV4;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\Request;
-use Http\Client\Exception as HttpException;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\Logging\LoggerTrait;
-use GuzzleHttp\Pool;
 use GuzzleHttp\Client as HttpClient;
+use GuzzleHttp\Exception\GuzzleException;
 use RuntimeException;
 
 class Service extends AbstractService
 {
     use LoggerTrait;
+
+    private const MAX_IDS_PER_REQUEST = 50;
 
     private const SIRIUS_STATUS_TO_LPA = [
         'Pending' => Lpa::SIRIUS_PROCESSING_STATUS_RECEIVED,
@@ -93,113 +94,93 @@ class Service extends AbstractService
     }
 
     /**
+     * Fetches the statuses for all the IDs in one request per batch of
+     * MAX_IDS_PER_REQUEST, rather than one request per LPA.
+     *
+     *
      * @param string[] $ids
      *
-     * @return mixed
-     *
-     * @throws HttpException
+     * @return array<array-key, array{deleted: bool, response: array|null}>
      *
      * @psalm-param non-empty-list<string> $ids
      */
-    public function getStatuses(array $ids)
+    public function getStatuses(array $ids): array
     {
-        // build request loop
-        $requests = [];
-        $siriusResponseArray = [];
-
+        // opg-data-lpa wants IDs as "A" + 11 digits, and answers keyed by them
+        $idsBySiriusId = [];
         foreach ($ids as $id) {
-            $prefixedId = $id;
-
             if (is_numeric($id)) {
-                $prefixedId = 'A' . sprintf("%011d", $id);
+                $idsBySiriusId['A' . sprintf("%011d", $id)] = $id;
             }
-
-            $url = new Uri($this->processingStatusServiceUri . $prefixedId);
-
-            $requests[$id] = new Request('GET', $url, $this->buildHeaders());
-            $requests[$id] = $this->awsSignature->signRequest($requests[$id], $this->credentials);
         }
 
-        // build pool
-        $results = [];
+        $siriusResponseArray = [];
+        foreach (array_chunk($idsBySiriusId, self::MAX_IDS_PER_REQUEST, true) as $batch) {
+            $siriusResponseArray += $this->getStatusesBatch($batch);
+        }
 
-        $pool = new Pool($this->httpClient, $requests, [
-            'concurrency' => 10,
-            'options' => [
+        return $siriusResponseArray;
+    }
+
+    /**
+     * @param array<string, string> $idsBySiriusId
+     *
+     * @return array<array-key, array{deleted: bool, response: array|null}>
+     */
+    private function getStatusesBatch(array $idsBySiriusId): array
+    {
+        $request = new Request(
+            'POST',
+            new Uri($this->processingStatusServiceUri . 'statuses'),
+            $this->buildHeaders() + ['Content-Type' => 'application/json'],
+            json_encode(['ids' => array_keys($idsBySiriusId)]),
+        );
+        $request = $this->awsSignature->signRequest($request, $this->credentials);
+
+        try {
+            $response = $this->httpClient->send($request, [
                 'http_errors' => false,
                 'timeout' => 10,
-            ],
-            'fulfilled' => function ($response, $id) use (&$results) {
-                // Each successful response
-                $this->getLogger()->debug('We have a get status', [
-                    'id' => $id
-                ]);
-                $results[$id] = $response;
-            },
-            'rejected' => function ($reason, $id) {
-                $this->getLogger()->warning('Failed to get status for LPA application', [
-                    'id' => $id ,
-                    'reason' => $reason
-                ]);
-            },
-        ]);
+            ]);
+        } catch (GuzzleException $e) {
+            $this->getLogger()->warning('Failed to get statuses for LPA applications', [
+                'request_count' => count($idsBySiriusId),
+                'reason' => $e->getMessage(),
+            ]);
+            return [];
+        }
 
-        // Initiate transfers and create a promise
-        $promise = $pool->promise();
+        // A failed request counts as a 503 for every ID in it
+        $entries = $response->getStatusCode() === 200
+            ? json_decode($response->getBody()->getContents(), true)
+            : null;
+        if (!is_array($entries)) {
+            $entries = [];
+        }
 
-        // Force the pool of requests to complete
-        $promise->wait();
-
-        // Handle all request response now
+        $siriusResponseArray = [];
         $failedStatuses = [];
 
-        foreach ($results as $lpaId => $result) {
-            $statusCode = $result->getStatusCode();
+        foreach ($idsBySiriusId as $siriusId => $lpaId) {
+            $code = $entries[$siriusId]['code'] ?? 503;
 
-            switch ($statusCode) {
-                case 200:
-                    $responseBodyString = $result->getBody()->getContents();
-                    $response = $this->handleResponse($responseBodyString);
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => false,
-                        'response'  => $response
-                    ];
-                    break;
+            // 404: Sirius doesn't know the ID; 410: deleted from Sirius
+            $siriusResponseArray[$lpaId] = [
+                'deleted' => $code === 410,
+                'response' => $code === 200 ? $this->handleResponse($entries[$siriusId]['lpa'] ?? null) : null,
+            ];
 
-                case 404:
-                    // A 404 represents that details for the passed ID could not be found
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => false,
-                        'response'  => null
-                    ];
-                    break;
-
-                case 410:
-                    // A 410 represents the LPA has recently been deleted from Sirius
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => true,
-                        'response'  => null
-                    ];
-                    break;
-
-                case 500:
-                case 503:
-                default:
-                    $failedStatuses[] = $statusCode;
-
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => false,
-                        'response'  => null
-                    ];
-                    break;
+            if (!in_array($code, [200, 404, 410], true)) {
+                $failedStatuses[] = $code;
             }
         }
 
         if (count($failedStatuses) > 0) {
             $this->getLogger()->error('Bad response from Sirius Gateway', [
-                'failed_count'  => count($failedStatuses),
-                'request_count' => count($results),
-                'statuses'     => array_count_values($failedStatuses),
+                'http_status' => $response->getStatusCode(),
+                'failed_count' => count($failedStatuses),
+                'request_count' => count($idsBySiriusId),
+                'statuses' => array_count_values($failedStatuses),
             ]);
         }
 
@@ -224,12 +205,9 @@ class Service extends AbstractService
      *
      * @psalm-return array{registrationDate?: mixed, receiptDate?: mixed, rejectedDate?: mixed, invalidDate?: mixed, withdrawnDate?: mixed, dispatchDate?: mixed|null, returnUnpaid?: true, status?: 'Checking'|'Processed'|'Received'}|null
      */
-    private function handleResponse(string $responseBodyString): array|null
+    private function handleResponse(mixed $responseBody): array|null
     {
-        $responseBody = json_decode($responseBodyString, true);
-
-        // Bad JSON from the server, or JSON which doesn't result in an array
-        if (is_null($responseBody) || !is_array($responseBody)) {
+        if (!is_array($responseBody)) {
             return null;
         }
 
