@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
-use App\Service\Payment\GovPay\Client as GovPayClient;
-use App\Service\Payment\GovPay\Response\Payment as GovPayPayment;
 use App\Handler\Lpa\CheckoutPayResponseHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -22,6 +20,8 @@ use MakeShared\DataModel\Common\EmailAddress;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Calculator;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\GovPay\Response\Payment as GovPayPayment;
 use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;

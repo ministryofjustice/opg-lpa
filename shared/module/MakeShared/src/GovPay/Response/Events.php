@@ -2,19 +2,24 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Payment\GovPay\Response;
+namespace MakeShared\GovPay\Response;
 
-use App\Service\Payment\GovPay\Exception;
+use ArrayObject;
+use MakeShared\GovPay\Exception\UnexpectedValueException;
 
-class Events extends AbstractData
+/**
+ * Properties are read by service-api and service-front, which Psalm can't see when analysing shared.
+ *
+ * @psalm-suppress PossiblyUnusedProperty
+ *
+ * @extends ArrayObject<int, Event>
+ */
+class Events extends ArrayObject
 {
     use IncludeResponseTrait;
 
     public string $payment_id = '';
 
-    /**
-     * @param array<mixed> $details
-     */
     public function __construct(array $details)
     {
         if (isset($details['payment_id'])) {
@@ -22,7 +27,7 @@ class Events extends AbstractData
         }
 
         if (!isset($details['events']) || !is_array($details['events'])) {
-            throw new Exception\UnexpectedValueException("Events response missing 'events' key");
+            throw new UnexpectedValueException("Events response missing 'events' key");
         }
 
         $events = array_map(

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Service\Payment;
 
 use App\Service\Lpa\Application as LpaApplicationService;
-use App\Service\Payment\GovPay\Client as GovPayClient;
-use App\Service\Payment\GovPay\Response\Payment as GovPayPayment;
 use DateTime;
 use MakeShared\DataModel\Common\EmailAddress;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\GovPay\Response\Payment as GovPayPayment;
 use MakeShared\Logging\MetricsLogger;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -23,8 +23,6 @@ use Throwable;
  * /checkout/pay/response. If the user never comes back — they close the tab as soon as
  * the payment completes, or the browser drops the redirect — the payment is taken but the
  * LPA is left unlocked and the user cannot proceed.
- *
- * @psalm-suppress UndefinedPropertyFetch  Lpa/Payment expose their fields via AbstractData
  */
 class CardPayments
 {
@@ -74,16 +72,16 @@ class CardPayments
                 $this->logger->info('Payment recovery: outstanding payment did not succeed', [
                     'lpa_id'            => $lpa->getId(),
                     'gateway_reference' => $gatewayReference,
-                    'status'           => $govPayPayment->state->status ?? null,
-                    'finished'         => $govPayPayment->state->finished ?? null,
+                    'status'           => $govPayPayment->state->status,
+                    'finished'         => $govPayPayment->state->finished,
                 ]);
 
                 return [$ifMatchVersion, false];
             }
 
-            $reference = $govPayPayment->reference ?? null;
+            $reference = $govPayPayment->reference;
 
-            if (!is_string($reference) || trim($reference) === '') {
+            if ($reference === null || trim($reference) === '') {
                 $this->logger->warning('Payment recovery: successful payment carries no reference, not recording', [
                     'lpa_id'            => $lpa->getId(),
                     'gateway_reference' => $gatewayReference,
@@ -126,9 +124,9 @@ class CardPayments
             $this->metricsLogger->paymentMismatchAmount($lpa->getId());
         }
 
-        $govPayEmail = $govPayPayment->email ?? null;
+        $govPayEmail = $govPayPayment->email;
 
-        $lpa->getPayment()->setEmail(is_string($govPayEmail) && trim($govPayEmail) !== ''
+        $lpa->getPayment()->setEmail($govPayEmail !== null && trim($govPayEmail) !== ''
             ? new EmailAddress(['address' => strtolower(trim($govPayEmail))])
             : null);
 
@@ -138,7 +136,7 @@ class CardPayments
             $this->logger->critical('PAYMENT RECORDING FAILED — payment taken but LPA not updated', [
                 'lpa_id'            => $lpa->getId(),
                 'gateway_reference' => $lpa->getPayment()->getGatewayReference(),
-                'govpay_status'    => $govPayPayment->state->status ?? 'unknown',
+                'govpay_status'    => $govPayPayment->state->status,
                 'has_email'        => $lpa->getPayment()->getEmail() !== null,
             ]);
 

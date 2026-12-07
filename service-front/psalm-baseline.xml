@@ -124,34 +124,6 @@
       <code><![CDATA[$lpa->document->replacementAttorneys]]></code>
     </InvalidOperand>
   </file>
-  <file src="src/App/src/Service/Payment/GovPay/Client.php">
-    <UndefinedPropertyFetch>
-      <code><![CDATA[$payment->payment_id]]></code>
-      <code><![CDATA[$payment->payment_id]]></code>
-      <code><![CDATA[$payment->payment_id]]></code>
-      <code><![CDATA[$payment->payment_id]]></code>
-      <code><![CDATA[$payment->payment_id]]></code>
-      <code><![CDATA[$payment->payment_id]]></code>
-      <code><![CDATA[$refund->refund_id]]></code>
-    </UndefinedPropertyFetch>
-  </file>
-  <file src="src/App/src/Service/Payment/GovPay/Response/AbstractData.php">
-    <MissingTemplateParam>
-      <code><![CDATA[AbstractData]]></code>
-    </MissingTemplateParam>
-  </file>
-  <file src="src/App/src/Service/Payment/GovPay/Response/Payment.php">
-    <UndefinedThisPropertyFetch>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-      <code><![CDATA[$this->state]]></code>
-    </UndefinedThisPropertyFetch>
-  </file>
   <file src="src/App/src/Storage/MezzioSessionStorage.php">
     <RedundantCondition>
       <code><![CDATA[$contents->lastLogin()?->format('c')]]></code>
@@ -266,15 +238,6 @@
       <code><![CDATA[assertNotNull]]></code>
       <code><![CDATA[assertNotNull]]></code>
     </RedundantCondition>
-  </file>
-  <file src="test/AppTest/Service/Payment/GovPay/ClientTest.php">
-    <RedundantCast>
-      <code><![CDATA[(string) $request->getUri()->getQuery()]]></code>
-      <code><![CDATA[(string) $request->getUri()->getQuery()]]></code>
-    </RedundantCast>
-    <UndefinedPropertyFetch>
-      <code><![CDATA[$payment->payment_id]]></code>
-    </UndefinedPropertyFetch>
   </file>
   <file src="test/AppTest/View/Twig/LegacyCompatExtensionTest.php">
     <InvalidArgument>

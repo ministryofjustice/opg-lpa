@@ -9,6 +9,12 @@ use Psr\Log\LogLevel;
 
 class MetricsLogger
 {
+    public const string PAYMENT_MISMATCH_AMOUNT = 'event.payment.mismatch_amount';
+    public const string PAYMENT_SUCCEEDED = 'event.payment.succeeded';
+    public const string PAYMENT_SUCCEEDED_MOP_UP = 'event.payment.succeeded.mop_up';
+    public const string PAYMENT_UNSUCCESSFUL = 'event.payment.unsuccessful';
+    public const string PAYMENT_UNSUCCESSFUL_MOP_UP = 'event.payment.unsuccessful.mop_up';
+
     public const string SHARED_SPACE_CREATED = 'event.shared_space.created';
     public const string SHARED_SPACE_DELETED = 'event.shared_space.deleted';
 
@@ -37,7 +43,6 @@ class MetricsLogger
     public const string USER_REFUSED_PASSWORD_RESET = 'event.user.refused_password_reset';
     public const string USER_RESET_LEGACY_ACCOUNT_PASSWORD = 'event.user.reset_legacy_account_password';
 
-    public const string PAYMENT_MISMATCH_AMOUNT = 'event.payment.mismatch_amount';
 
     public const string CONTEXT_DIMENSIONS_KEY = 'metric_dimensions';
 
@@ -317,6 +322,46 @@ class MetricsLogger
         $this->log('User joined shared space', self::SHARED_SPACE_MEMBER_JOINED, [
             'IsAdmin' => $isAdmin ? 'true' : 'false',
         ], $context);
+    }
+
+    public function paymentSucceededMopUp(string $lpaId, string $gatewayReference, string $payReference): void
+    {
+        $this->log('Payment succeeded during mop up', self::PAYMENT_SUCCEEDED_MOP_UP, [], [
+            'lpa_id' => $lpaId,
+            'gateway_reference' => $gatewayReference,
+            'pay_reference' => $payReference,
+        ]);
+    }
+
+    /**
+     * @param string $reason the status of the payment, one of "failed", "cancelled", "error" returned by GOVUK Pay
+     */
+    public function paymentUnsuccessfulMopUp(string $lpaId, string $gatewayReference, string $reason): void
+    {
+        $this->log('Payment unsuccessful during mop up', self::PAYMENT_UNSUCCESSFUL_MOP_UP, ['Reason' => $reason], [
+            'lpa_id' => $lpaId,
+            'gateway_reference' => $gatewayReference,
+        ]);
+    }
+
+    public function paymentSucceeded(string $lpaId, string $gatewayReference, string $payReference): void
+    {
+        $this->log('Payment succeeded', self::PAYMENT_SUCCEEDED, [], [
+            'lpa_id' => $lpaId,
+            'gateway_reference' => $gatewayReference,
+            'pay_reference' => $payReference,
+        ]);
+    }
+
+    /**
+     * @param string $reason the status of the payment, one of "failed", "cancelled", "error" returned by GOVUK Pay
+     */
+    public function paymentUnsuccessful(string $lpaId, string $gatewayReference, string $reason): void
+    {
+        $this->log('Payment unsuccessful', self::PAYMENT_UNSUCCESSFUL, ['Reason' => $reason], [
+            'lpa_id' => $lpaId,
+            'gateway_reference' => $gatewayReference,
+        ]);
     }
 
     public function paymentMismatchAmount(int $lpaId): void

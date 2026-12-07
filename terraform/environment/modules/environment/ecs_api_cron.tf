@@ -143,3 +143,42 @@ resource "aws_cloudwatch_event_target" "api_ecs_cron_event_generate_stats" {
       ]
   })
 }
+
+//------------------------------------------------
+// Mop up payments task
+
+resource "aws_cloudwatch_event_target" "api_ecs_cron_event_mop_up_payments" {
+  count = var.account_name == "preproduction" ? 0 : 1
+
+  target_id = "mop-up-payments"
+  arn       = aws_ecs_cluster.online-lpa.arn
+  rule      = aws_cloudwatch_event_rule.every_thirty_minutes.name
+  role_arn  = var.ecs_iam_task_roles.cloudwatch_events.arn
+
+  ecs_target {
+    task_count          = 1
+    task_definition_arn = aws_ecs_task_definition.api_cron.arn
+    launch_type         = "FARGATE"
+    platform_version    = "1.4.0"
+
+    network_configuration {
+      security_groups = [
+        aws_security_group.api_ecs_service.id,
+        aws_security_group.rds_client.id,
+      ]
+      subnets          = [for subnet in data.aws_subnet.application : subnet.id]
+      assign_public_ip = false
+    }
+  }
+
+  // TODO remove "--dry-run" when we are happy with how this is working on production
+  input = jsonencode(
+    {
+      containerOverrides = [
+        {
+          name    = "app",
+          command = ["php", "/app/vendor/bin/laminas", "service-api:mop-up-payments", "--dry-run"],
+        }
+      ]
+  })
+}

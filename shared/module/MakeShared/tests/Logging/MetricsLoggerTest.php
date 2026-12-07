@@ -409,6 +409,51 @@ class MetricsLoggerTest extends TestCase
         $this->metrics->paymentMismatchAmount(1234);
     }
 
+    public function testPaymentSucceeded()
+    {
+        $this->expectLog('info', 'Payment succeeded', 'event.payment.succeeded', [], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+            'pay_reference' => 'pay-1',
+        ]);
+
+        $this->metrics->paymentSucceeded('123', 'gw-1', 'pay-1');
+    }
+
+    public function testPaymentSucceededMopUp()
+    {
+        $this->expectLog('info', 'Payment succeeded during mop up', 'event.payment.succeeded.mop_up', [], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+            'pay_reference' => 'pay-1',
+        ]);
+
+        $this->metrics->paymentSucceededMopUp('123', 'gw-1', 'pay-1');
+    }
+
+    public function testPaymentUnsuccessful()
+    {
+        $this->expectLog('info', 'Payment unsuccessful', 'event.payment.unsuccessful', ['Reason' => 'failed'], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+        ]);
+
+        $this->metrics->paymentUnsuccessful('123', 'gw-1', 'failed');
+    }
+
+    public function testPaymentUnsuccessfulMopUp()
+    {
+        $this->expectLog(
+            'info',
+            'Payment unsuccessful during mop up',
+            'event.payment.unsuccessful.mop_up',
+            ['Reason' => 'cancelled'],
+            ['lpa_id' => '123', 'gateway_reference' => 'gw-1'],
+        );
+
+        $this->metrics->paymentUnsuccessfulMopUp('123', 'gw-1', 'cancelled');
+    }
+
     public static function isAdminProvider(): array
     {
         return [

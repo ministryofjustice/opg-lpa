@@ -14,6 +14,11 @@ return [
     ],
 
 
+    'pay' => [
+        'key' => getenv('OPG_LPA_API_GOV_PAY_KEY') ?: null,
+        'url' => getenv('OPG_LPA_API_GOV_PAY_URL') ?: 'https://publicapi.payments.service.gov.uk',
+    ],
+
     'admin' => [
         'dynamodb' => [
             'client' => [

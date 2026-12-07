@@ -2,11 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Payment\GovPay;
+namespace MakeShared\GovPay;
 
-use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\Request;
-use Http\Client\HttpClient as HttpClientInterface;
+use GuzzleHttp\Psr7\Uri;
+use MakeShared\GovPay\Exception\ApiException;
+use MakeShared\GovPay\Exception\InvalidArgumentException;
+use MakeShared\GovPay\Exception\PayException;
+use MakeShared\GovPay\Response\Events;
+use MakeShared\GovPay\Response\Payment;
+use MakeShared\GovPay\Response\Payments;
+use MakeShared\GovPay\Response\Refund;
+use MakeShared\GovPay\Response\Refunds;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
 
@@ -32,14 +41,14 @@ class Client
     private string $baseUrl;
     private string $apiKey;
 
-    public function __construct(private HttpClientInterface $httpClient, ?string $apiKey, string $baseUrl)
+    public function __construct(private ClientInterface $httpClient, ?string $apiKey, string $baseUrl)
     {
         if ($apiKey === null) {
-            throw new Exception\InvalidArgumentException("'apiKey' must be set");
+            throw new InvalidArgumentException("'apiKey' must be set");
         }
 
         if (filter_var($baseUrl, FILTER_VALIDATE_URL) === false) {
-            throw new Exception\InvalidArgumentException(
+            throw new InvalidArgumentException(
                 "Invalid 'baseUrl' set. This must be set to a valid URL."
             );
         }
@@ -64,7 +73,7 @@ class Client
         string $reference,
         string $description,
         UriInterface $returnUrl,
-    ): Response\Payment {
+    ): Payment {
         $response = $this->httpPost(self::PATH_PAYMENT_CREATE, [
             'amount'      => $amount,
             'reference'   => $reference,
@@ -76,7 +85,7 @@ class Client
             throw $this->createErrorException($response);
         }
 
-        return Response\Payment::buildFromResponse($response);
+        return Payment::buildFromResponse($response);
     }
 
     /**
@@ -84,16 +93,16 @@ class Client
      *
      * Returns null if the payment was not found.
      *
-     * @param string|Response\Payment $payment GOV.UK payment ID or a Payment response object.
+     * @param string|Payment $payment GOV.UK payment ID or a Payment response object.
      */
-    public function getPayment(string|Response\Payment $payment): ?Response\Payment
+    public function getPayment(string|Payment $payment): ?Payment
     {
-        $paymentId = $payment instanceof Response\Payment ? $payment->payment_id : $payment;
+        $paymentId = $payment instanceof Payment ? $payment->payment_id : $payment;
 
         $response = $this->httpGet(sprintf(self::PATH_PAYMENT_LOOKUP, $paymentId));
 
         return $response->getStatusCode() === 200
-            ? Response\Payment::buildFromResponse($response)
+            ? Payment::buildFromResponse($response)
             : null;
     }
 
@@ -102,65 +111,65 @@ class Client
      *
      * Returns an empty array if no events were found.
      *
-     * @param string|Response\Payment $payment GOV.UK payment ID or a Payment response object.
-     * @return array<mixed>|Response\Events
+     * @param string|Payment $payment GOV.UK payment ID or a Payment response object.
+     * @return array<mixed>|Events
      */
-    public function getPaymentEvents(string|Response\Payment $payment): array|Response\Events
+    public function getPaymentEvents(string|Payment $payment): array|Events
     {
-        $paymentId = $payment instanceof Response\Payment ? $payment->payment_id : $payment;
+        $paymentId = $payment instanceof Payment ? $payment->payment_id : $payment;
 
         $response = $this->httpGet(sprintf(self::PATH_PAYMENT_EVENTS, $paymentId));
 
         return $response->getStatusCode() === 200
-            ? Response\Events::buildFromResponse($response)
+            ? Events::buildFromResponse($response)
             : [];
     }
 
     /**
      * Return details of all previously requested refunds.
      *
-     * @param string|Response\Payment $payment GOV.UK payment ID or a Payment response object.
-     * @return array<mixed>|Response\Refunds
+     * @param string|Payment $payment GOV.UK payment ID or a Payment response object.
+     * @return array<mixed>|Refunds
      */
-    public function getPaymentRefunds(string|Response\Payment $payment): array|Response\Refunds
+    public function getPaymentRefunds(string|Payment $payment): array|Refunds
     {
-        $paymentId = $payment instanceof Response\Payment ? $payment->payment_id : $payment;
+        $paymentId = $payment instanceof Payment ? $payment->payment_id : $payment;
 
         $response = $this->httpGet(sprintf(self::PATH_PAYMENT_REFUNDS, $paymentId));
 
         return $response->getStatusCode() === 200
-            ? Response\Refunds::buildFromResponse($response)
+            ? Refunds::buildFromResponse($response)
             : [];
     }
 
     /**
      * Return details of a single refund. Returns null if not found.
      *
-     * @param string|Response\Payment $payment GOV.UK payment ID or a Payment response object.
-     * @param string|Response\Refund  $refund  GOV.UK refund ID or a Refund response object.
+     * @param string|Payment $payment GOV.UK payment ID or a Payment response object.
+     * @param string|Refund  $refund  GOV.UK refund ID or a Refund response object.
      */
     public function getPaymentRefund(
-        string|Response\Payment $payment,
-        string|Response\Refund $refund,
-    ): ?Response\Refund {
-        $paymentId = $payment instanceof Response\Payment ? $payment->payment_id : $payment;
-        $refundId  = $refund instanceof Response\Refund   ? $refund->refund_id   : $refund;
+        string|Payment $payment,
+        string|Refund $refund,
+    ): ?Refund {
+        $paymentId = $payment instanceof Payment ? $payment->payment_id : $payment;
+        $refundId  = $refund instanceof Refund   ? $refund->refund_id   : $refund;
 
         $response = $this->httpGet(sprintf(self::PATH_PAYMENT_REFUND, $paymentId, $refundId));
 
         return $response->getStatusCode() === 200
-            ? Response\Refund::buildFromResponse($response)
+            ? Refund::buildFromResponse($response)
             : null;
     }
 
     /**
      * Cancel an existing payment.
      *
-     * @param string|Response\Payment $payment GOV.UK payment ID or a Payment response object.
+     * @param string|Payment $payment GOV.UK payment ID or a Payment response object.
      */
-    public function cancelPayment(string|Response\Payment $payment): bool
+    public function cancelPayment(string|Payment $payment): bool
     {
-        $paymentId = $payment instanceof Response\Payment ? $payment->payment_id : $payment;
+        $paymentId = $payment instanceof Payment ? $payment->payment_id : $payment;
 
         $response = $this->httpPost(sprintf(self::PATH_PAYMENT_CANCEL, $paymentId));
 
@@ -174,16 +183,16 @@ class Client
     /**
      * Refund a payment, either in full or in part.
      *
-     * @param string|Response\Payment $payment              GOV.UK payment ID or a Payment response object.
+     * @param string|Payment $payment              GOV.UK payment ID or a Payment response object.
      * @param int                     $amount               Amount to refund in pence.
      * @param int|null                $refundAmountAvailable Expected amount available for refund in pence.
      */
     public function refundPayment(
-        string|Response\Payment $payment,
+        string|Payment $payment,
         int $amount,
         ?int $refundAmountAvailable = null,
-    ): Response\Refund {
-        $paymentId = $payment instanceof Response\Payment ? $payment->payment_id : $payment;
+    ): Refund {
+        $paymentId = $payment instanceof Payment ? $payment->payment_id : $payment;
 
         $payload = ['amount' => $amount];
 
@@ -197,7 +206,7 @@ class Client
             throw $this->createErrorException($response);
         }
 
-        return Response\Refund::buildFromResponse($response);
+        return Refund::buildFromResponse($response);
     }
 
     /**
@@ -207,9 +216,9 @@ class Client
      * Date values must be \DateTimeInterface instances.
      *
      * @param array<string, mixed> $filters
-     * @return array<mixed>|Response\Payments
+     * @return array<mixed>|Payments
      */
-    public function searchPayments(array $filters = []): array|Response\Payments
+    public function searchPayments(array $filters = []): array|Payments
     {
         $filters = array_intersect_key($filters, array_flip([
             'reference',
@@ -223,7 +232,7 @@ class Client
         foreach (['from_date', 'to_date'] as $dateField) {
             if (isset($filters[$dateField])) {
                 if (!($filters[$dateField] instanceof \DateTimeInterface)) {
-                    throw new Exception\InvalidArgumentException(
+                    throw new InvalidArgumentException(
                         "'{$dateField}' must be passed as a PHP DateTime object"
                     );
                 }
@@ -235,7 +244,7 @@ class Client
         $response = $this->httpGet(self::PATH_PAYMENT_LIST, $filters);
 
         return $response->getStatusCode() === 200
-            ? Response\Payments::buildFromResponse($response)
+            ? Payments::buildFromResponse($response)
             : [];
     }
 
@@ -257,8 +266,8 @@ class Client
 
     /**
      * @param array<string, mixed> $query
-     * @throws Exception\PayException
-     * @throws Exception\ApiException
+     * @throws PayException
+     * @throws ApiException
      */
     private function httpGet(string $path, array $query = []): ResponseInterface
     {
@@ -272,8 +281,8 @@ class Client
 
         try {
             $response = $this->httpClient->sendRequest($request);
-        } catch (\RuntimeException $e) {
-            throw new Exception\PayException($e->getMessage(), $e->getCode(), $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new PayException($e->getMessage(), $e->getCode(), $e);
         }
 
         if (!in_array($response->getStatusCode(), [200, 404], true)) {
@@ -285,8 +294,8 @@ class Client
 
     /**
      * @param array<string, mixed> $payload
-     * @throws Exception\PayException
-     * @throws Exception\ApiException
+     * @throws PayException
+     * @throws ApiException
      */
     private function httpPost(string $path, array $payload = []): ResponseInterface
     {
@@ -300,8 +309,8 @@ class Client
 
         try {
             $response = $this->httpClient->sendRequest($request);
-        } catch (\RuntimeException $e) {
-            throw new Exception\PayException($e->getMessage(), $e->getCode(), $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new PayException($e->getMessage(), $e->getCode(), $e);
         }
 
         if (!in_array($response->getStatusCode(), [201, 202, 204], true)) {
@@ -314,9 +323,9 @@ class Client
     // -------------------------------------------------------------------------
     // Response handling
 
-    private function createErrorException(ResponseInterface $response): Exception\ApiException
+    private function createErrorException(ResponseInterface $response): ApiException
     {
-        return new Exception\ApiException(
+        return new ApiException(
             "HTTP:{$response->getStatusCode()} - Unexpected response from server",
             $response->getStatusCode(),
             $response

@@ -7,12 +7,12 @@ namespace App\Service\Payment\Helper;
 use App\Service\Lpa\Application as LpaApplicationService;
 use App\Service\Lpa\PaymentCommunication;
 use App\Service\Payment\CardPayments;
-use App\Service\Payment\GovPay\Client as GovPayClient;
 use GuzzleHttp\Psr7\Uri;
 use Laminas\Diactoros\Response\RedirectResponse;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Calculator;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\GovPay\Client as GovPayClient;
 use Mezzio\Helper\UrlHelper;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -124,7 +124,6 @@ class CheckoutHelper
             new Uri($callback)
         );
 
-        /** @psalm-suppress UndefinedPropertyFetch */
         $lpa->getPayment()->setGatewayReference($payment->payment_id);
 
         $this->logger->info('payment created with GOV UK Pay', [

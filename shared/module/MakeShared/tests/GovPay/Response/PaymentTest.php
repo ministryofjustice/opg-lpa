@@ -2,19 +2,17 @@
 
 declare(strict_types=1);
 
-namespace AppTest\Service\Payment\GovPay\Response;
+namespace MakeSharedTest\GovPay\Response;
 
-use App\Service\Payment\GovPay\Exception\ApiException;
-use App\Service\Payment\GovPay\Response\AbstractData;
-use App\Service\Payment\GovPay\Response\IncludeResponseTrait;
-use App\Service\Payment\GovPay\Response\Payment;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use MakeShared\GovPay\Exception\ApiException;
+use MakeShared\GovPay\Response\IncludeResponseTrait;
+use MakeShared\GovPay\Response\Payment;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\UriInterface;
 
 #[CoversClass(Payment::class)]
-#[CoversClass(AbstractData::class)]
 #[CoversClass(IncludeResponseTrait::class)]
 class PaymentTest extends TestCase
 {
@@ -156,8 +154,37 @@ class PaymentTest extends TestCase
         Payment::buildFromResponse(new GuzzleResponse(200, [], 'not-json'));
     }
 
-    // -------------------------------------------------------------------------
-    // Status constants
+    public function testHydratesAllFields(): void
+    {
+        $payment = $this->makePayment([
+            'payment_id' => 'pay-1',
+            'reference'  => 'ref-1',
+            'amount'     => 8200,
+            'email'      => 'payer@example.org',
+            'state'      => ['status' => 'failed', 'finished' => true, 'code' => 'P0010'],
+        ]);
+
+        $this->assertSame('pay-1', $payment->payment_id);
+        $this->assertSame('ref-1', $payment->reference);
+        $this->assertSame(8200, $payment->amount);
+        $this->assertSame('payer@example.org', $payment->email);
+        $this->assertSame('failed', $payment->state->status);
+        $this->assertTrue($payment->state->finished);
+        $this->assertSame('P0010', $payment->state->code);
+    }
+
+    public function testDefaultsWhenFieldsMissing(): void
+    {
+        $payment = new Payment([]);
+
+        $this->assertSame('', $payment->payment_id);
+        $this->assertNull($payment->reference);
+        $this->assertNull($payment->amount);
+        $this->assertNull($payment->email);
+        $this->assertSame('', $payment->state->status);
+        $this->assertFalse($payment->state->finished);
+        $this->assertNull($payment->getPaymentPageUrl());
+    }
 
     public function testStatusConstantsHaveExpectedValues(): void
     {

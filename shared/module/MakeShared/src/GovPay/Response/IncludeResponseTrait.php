@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Payment\GovPay\Response;
+namespace MakeShared\GovPay\Response;
 
-use App\Service\Payment\GovPay\Exception;
+use MakeShared\GovPay\Exception\ApiException;
 use Psr\Http\Message\ResponseInterface;
 
 trait IncludeResponseTrait
@@ -16,7 +16,7 @@ trait IncludeResponseTrait
         try {
             $decoded = json_decode((string) $response->getBody(), flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw new Exception\ApiException(
+            throw new ApiException(
                 'Malformed JSON response from server',
                 $response->getStatusCode(),
                 $response
