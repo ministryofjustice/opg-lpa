@@ -323,3 +323,19 @@ Feature: Shared Space
     When I log in as the newly created fixture user
     Then I should be on "/shared-space/dashboard"
     And each LPA card shows the check signing dates link unless its status is Started
+
+  Scenario: Updated by shows 'Removed member' when deleted account
+    Given I create a new user with 1 LPA that belongs to a shared space called "Example Organisation"
+    And the shared space has a member called "Member 1" who is a "admin"
+    And I log in as the member added to the shared space
+    When I edit the donor
+    Then the LPA was saved by "Member 1"
+    Then I should be on "/shared-space/dashboard"
+    When I click link "Your details"
+    Then I should be on "/user/about-you"
+    When I go to delete my account
+    Then I should be on "/user/delete"
+    When I confirm deleting my account
+    Then I should be on "/deleted"
+    And I log in as the newly created fixture user
+    Then the LPA was saved by "Removed member"
