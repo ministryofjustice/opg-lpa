@@ -54,14 +54,16 @@ on:
         required: true
         type: string
     secrets:
-      test_onelogin_basic_auth:
+      TEST_ONELOGIN_BASIC_AUTH:
         description: 'Test OneLogin basic auth'
         required: false
-      test_onelogin_totp_key:
+      TEST_ONELOGIN_TOTP_KEY:
         description: 'Test OneLogin totp key'
         required: false
-      test_onelogin_password:
+      TEST_ONELOGIN_PASSWORD:
         description: 'Test OneLogin password'
+        required: false
+      SLACK_BOT_TOKEN:
         required: false
 
 permissions:
@@ -138,9 +140,9 @@ jobs:
           CYPRESS_visualRegressionEnabled: ${{ inputs.visual_regression_enabled }}
           CYPRESS_TAGS: ${{ inputs.cypress_tags }}
           CYPRESS_SPECS: ${{ inputs.cypress_specs }}
-          CYPRESS_TEST_ONELOGIN_BASIC_AUTH: ${{ secrets.test_onelogin_basic_auth }}
-          CYPRESS_TEST_ONELOGIN_TOTP_KEY: ${{ secrets.test_onelogin_totp_key }}
-          CYPRESS_TEST_ONELOGIN_PASSWORD: ${{ secrets.test_onelogin_password }}
+          CYPRESS_TEST_ONELOGIN_BASIC_AUTH: ${{ secrets.TEST_ONELOGIN_BASIC_AUTH }}
+          CYPRESS_TEST_ONELOGIN_TOTP_KEY: ${{ secrets.TEST_ONELOGIN_TOTP_KEY }}
+          CYPRESS_TEST_ONELOGIN_PASSWORD: ${{ secrets.TEST_ONELOGIN_PASSWORD }}
         run: |
           pushd cypress ; python3 stitch.py ; popd
           sed -i -e "s|https://front-ssl|${CYPRESS_baseUrl}|g" docker-compose.yml
