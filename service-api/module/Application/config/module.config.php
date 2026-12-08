@@ -845,7 +845,6 @@ return [
                     new SecretsManagerClient($config['onelogin']['secrets_manager']),
                     $container->get('OneLoginPsr16Cache'),
                     $secretName,
-                    $config['onelogin']['legacy_key_id'] ?? null,
                 );
             },
 

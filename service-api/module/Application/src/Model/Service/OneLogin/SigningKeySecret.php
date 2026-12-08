@@ -29,7 +29,6 @@ class SigningKeySecret
         private readonly SecretsManagerClient $client,
         private readonly CacheInterface $cache,
         private readonly string $secretName,
-        private readonly ?string $legacyKeyId = null,
     ) {
     }
 
@@ -103,11 +102,6 @@ class SigningKeySecret
         }
 
         /** @var array{current: string, next?: string|null, previous?: string|null} $keys */
-        return new KeyPairManager(
-            $keys['current'],
-            $keys['next'] ?? null,
-            $keys['previous'] ?? null,
-            $this->legacyKeyId,
-        );
+        return new KeyPairManager($keys['current'], $keys['next'] ?? null, $keys['previous'] ?? null);
     }
 }
