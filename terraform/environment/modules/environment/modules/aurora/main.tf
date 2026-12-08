@@ -77,6 +77,7 @@ resource "aws_rds_cluster" "cluster_serverless" {
   deletion_protection             = var.deletion_protection
   engine                          = var.engine
   engine_version                  = var.engine_version
+  enabled_cloudwatch_logs_exports = ["postgresql"]
   engine_mode                     = "provisioned"
   final_snapshot_identifier       = "${var.cluster_identifier}-${var.environment}-final-snapshot"
   kms_key_id                      = var.kms_key_id
