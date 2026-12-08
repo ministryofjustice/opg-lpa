@@ -95,7 +95,3 @@ data "aws_secretsmanager_secret" "onelogin_private_key" {
 data "aws_secretsmanager_secret" "onelogin_signing_keys" {
   name = "${var.account_name}/onelogin-signing-keys"
 }
-
-data "aws_secretsmanager_secret" "onelogin_signing_keys" {
-  name = "${var.account_name}/onelogin-signing-keys"
-}
