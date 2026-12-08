@@ -25,14 +25,15 @@ resource "aws_elasticache_subnet_group" "application_subnets" {
   subnet_ids = module.network.application_subnets[*].id
 }
 
+#TODO - Remove once app is re-routed to using front_cache as primary
 resource "aws_elasticache_replication_group" "new_front_cache" {
   replication_group_id = "${local.account_name_short}-${local.region_name}-new-front-cache-rg"
   description          = "front cache replication group"
   parameter_group_name = "default.redis6.x"
   engine               = "redis"
   engine_version       = "6.2"
-  # cache.t2.micro is an invalid node type for the london eu-west-2 region
-  node_type                  = local.account.regions[data.aws_region.current.region].elasticache_node_type
+  # Hardcoded to cache.t2.micro for redis6 cluster
+  node_type                  = "cache.t2.micro"
   num_cache_clusters         = local.cache_cluster_count
   at_rest_encryption_enabled = true
   automatic_failover_enabled = true
@@ -51,14 +52,13 @@ resource "aws_elasticache_replication_group" "new_front_cache" {
   }
 }
 
-# new elasticache replication group so that we can rotate the auth token without downtime
+# new elasticache replication group with token authentication enabled
 resource "aws_elasticache_replication_group" "front_cache" {
-  replication_group_id = "${local.account_name_short}-${local.region_name}-front-cache-rg"
-  description          = "front cache replication group"
-  parameter_group_name = "default.redis7"
-  engine               = "redis"
-  engine_version       = "7.1"
-  # cache.t2.micro is an invalid node type for the london eu-west-2 region
+  replication_group_id       = "${local.account_name_short}-${local.region_name}-front-cache-rg"
+  description                = "front cache replication group"
+  parameter_group_name       = "default.redis7"
+  engine                     = "redis"
+  engine_version             = "7.1"
   node_type                  = local.account.regions[data.aws_region.current.region].elasticache_node_type
   num_cache_clusters         = local.cache_cluster_count
   at_rest_encryption_enabled = true

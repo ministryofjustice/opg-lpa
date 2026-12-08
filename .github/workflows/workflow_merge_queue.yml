@@ -269,6 +269,23 @@ jobs:
       cypress_tags: "not @RequiresOneLogin"
       oidc_ingress_management_role: ${{ vars.OIDC_INGRESS_MANAGEMENT_PREPRODUCTION }}
 
+  cypress_smoke_test:
+    name: Run Cypress smoke test
+    uses: ./.github/workflows/cypress_tests.yml
+    needs:
+      - preprod_terraform_outputs
+    with:
+      admin_url: https://${{ needs.preprod_terraform_outputs.outputs.admin_fqdn }}
+      front_url: https://${{ needs.preprod_terraform_outputs.outputs.front_fqdn }}
+      account_id: "987830934591"
+      cypress_tags: "SMOKE"
+      oidc_ingress_management_role: ${{ vars.OIDC_INGRESS_MANAGEMENT_PREPRODUCTION }}
+    secrets:
+      TEST_ONELOGIN_BASIC_AUTH: ${{ secrets.TEST_ONELOGIN_BASIC_AUTH }}
+      TEST_ONELOGIN_TOTP_KEY: ${{ secrets.TEST_ONELOGIN_TOTP_KEY }}
+      TEST_ONELOGIN_PASSWORD: ${{ secrets.TEST_ONELOGIN_PASSWORD }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
   locust_tests:
     name: Run locust tests
     uses: ./.github/workflows/locust_tests.yml
@@ -290,6 +307,7 @@ jobs:
       - cypress_tests_Signup_StitchedHW
       - cypress_tests_SignupIncluded
       - cypress_tests_Remaining
+      - cypress_smoke_test
       - locust_tests
     environment:
       name: "preproduction"
