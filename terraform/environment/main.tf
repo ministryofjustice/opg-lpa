@@ -30,8 +30,9 @@ module "eu-west-1" {
     mock_onelogin     = aws_iam_role.mock_onelogin
     cloudwatch_events = aws_iam_role.cloudwatch_events_ecs_role
   }
-  rds_proxy_iam_role = aws_iam_role.rds_proxy
-  tags               = local.default_tags
+  rds_proxy_iam_role      = aws_iam_role.rds_proxy
+  rds_monitoring_role_arn = aws_iam_role.rds_monitoring.arn
+  tags                    = local.default_tags
   providers = {
     aws            = aws.eu_west_1
     aws.management = aws.management
@@ -71,8 +72,9 @@ module "eu-west-2" {
     mock_onelogin     = aws_iam_role.mock_onelogin
     cloudwatch_events = aws_iam_role.cloudwatch_events_ecs_role
   }
-  rds_proxy_iam_role = aws_iam_role.rds_proxy
-  tags               = local.default_tags
+  rds_proxy_iam_role      = aws_iam_role.rds_proxy
+  rds_monitoring_role_arn = aws_iam_role.rds_monitoring.arn
+  tags                    = local.default_tags
   providers = {
     aws            = aws.eu_west_2
     aws.management = aws.management
