@@ -153,7 +153,7 @@ jobs:
           chmod -R a+w cypress/screenshots cypress/regressions cypress/downloads
 
           if [[ "${CYPRESS_TAGS}" == "SMOKE" ]]; then
-            docker compose run --rm -e CYPRESS_userNumber=$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 cypress --headless --config video=false -e CI="True" --spec 'cypress/smoke/**/*.cy.js'
+            docker compose run --rm -e CYPRESS_userNumber=$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 -e CYPRESS_TEST_ONELOGIN_BASIC_AUTH -e CYPRESS_TEST_ONELOGIN_TOTP_KEY -e CYPRESS_TEST_ONELOGIN_PASSWORD cypress --headless --config video=false -e CI="True" --spec 'cypress/smoke/**/*.cy.js'
           else
             docker compose run --rm -e CYPRESS_userNumber=$CYPRESS_userNumber -e CYPRESS_govukPayUrl="${CYPRESS_govukPayUrl}" -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 cypress --headless --config video=false --expose visualRegressionEnabled="${CYPRESS_visualRegressionEnabled}" -e CI="True" -x stepDefinitions="/app/cypress/e2e/common/*.js",filterSpecs="true",GLOB="cypress/e2e/**/*.feature",tags="@Signup"
             if [ -n "${CYPRESS_SPECS}" ]; then
