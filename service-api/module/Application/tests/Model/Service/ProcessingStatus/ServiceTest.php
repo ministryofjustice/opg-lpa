@@ -309,8 +309,7 @@ class ServiceTest extends MockeryTestCase
     #[DataProvider('newSiriusStatusProvider')]
     public function testGetStatusesMapsNewSiriusStatusesToChecking(string $siriusStatus): void
     {
-        $this->setUpSigning();
-        $this->setUpRequest(200, json_encode(['status' => $siriusStatus]));
+        $this->setUpLpa(['status' => $siriusStatus]);
 
         $statusResult = $this->service->getStatuses(['1000000000']);
 
@@ -322,8 +321,7 @@ class ServiceTest extends MockeryTestCase
 
     public function testGetStatusesLeavesOutUnknownSiriusStatusAndLogsIt(): void
     {
-        $this->setUpSigning();
-        $this->setUpRequest(200, '{"status": "Some New Status", "receiptDate": "2026-11-01"}');
+        $this->setUpLpa(['status' => 'Some New Status', 'receiptDate' => '2026-11-01']);
 
         $statusResult = $this->service->getStatuses(['1000000000']);
 
