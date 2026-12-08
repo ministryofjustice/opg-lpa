@@ -340,7 +340,6 @@ locals {
         { name = "ONELOGIN_CLIENT_ID", value = var.environment.onelogin_client_id },
         { name = "ONELOGIN_DISCOVERY_URL", value = local.onelogin_discovery_url },
         { name = "ONELOGIN_SIGNING_KEYS_SECRET_NAME", value = data.aws_secretsmanager_secret.onelogin_signing_keys.name },
-        { name = "ONELOGIN_LEGACY_KEY_ID", value = "${var.account_name}-onelogin" },
         { name = "SHARED_SPACES_ENABLED", value = tostring(var.environment.feature_flags.shared_spaces_enabled) }
       ]
     }

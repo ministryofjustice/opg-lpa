@@ -31,28 +31,41 @@ The API reads the secret itself and keeps it in memory for up to an hour. Each c
 
 The secret is per account, not per environment, so every environment in that account (for example all the development environments) uses the same keys. Redeploy the API in each of them.
 
-| Account | aws-vault profile | One Login environment |
-| --- | --- | --- |
-| development | `moj-lpa-dev` | integration |
-| preproduction | `moj-lpa-preprod` | integration |
-| production | `moj-lpa-prod` | production |
+| Account | Account ID | aws-vault profile | One Login environment |
+| --- | --- | --- | --- |
+| development | 050256574573 | `moj-lpa-dev` | integration |
+| preproduction | 987830934591 | `lpa-preprod-breakglass` | integration |
+| production | 980242665824 | `lpa-prod-breakglass` | production |
+
+The everyday role can't read this secret in preproduction or production, so those use breakglass, which alerts the team every time it is used. Tell the team before you start.
+
+Don't rotate production while it is in maintenance mode. Maintenance mode redirects `www…/.well-known/jwks.json`, so One Login can't fetch a new key.
 
 ## Before you start
 
 Work in a temporary directory, and delete it at the end. It will hold private keys.
 
 ```bash
-PROFILE=moj-lpa-dev        # or moj-lpa-preprod, moj-lpa-prod
-ACCOUNT=development        # or preproduction, production
-SECRET="${ACCOUNT}/onelogin-signing-keys"
-
 WORKDIR=$(mktemp -d) && cd "$WORKDIR"
 ```
 
+Save the account you're working in and these helpers to `helpers.sh`:
+
 ```bash
+cat > helpers.sh <<'HELPERS'
+ACCOUNT=development        # or preproduction, production
+ACCOUNT_ID=050256574573    # from the table above
+SECRET="${ACCOUNT}/onelogin-signing-keys"
+
+# Stop if this session is in a different account
+check_account() {
+  [ "$(aws sts get-caller-identity --query Account --output text)" = "$ACCOUNT_ID" ] \
+    && echo "In $ACCOUNT" || { echo "WRONG ACCOUNT - stop" >&2; return 1; }
+}
+
 # Save the secret's current value to keys.json
 fetch_keys() {
-  aws-vault exec "$PROFILE" -- aws secretsmanager get-secret-value \
+  aws secretsmanager get-secret-value \
     --secret-id "$SECRET" --query SecretString --output text > keys.json
 }
 
@@ -68,14 +81,15 @@ check_keys() {
 
 # Save a new value
 put_keys() {
-  aws-vault exec "$PROFILE" -- aws secretsmanager put-secret-value \
-    --secret-id "$SECRET" --secret-string "file://$1"
+  check_account && aws secretsmanager put-secret-value \
+    --secret-id "$SECRET" --secret-string "file://$1" --query VersionId --output text
 }
 
 # Force a new deployment of the API in every environment in the account
 redeploy_api() {
-  for cluster in $(aws-vault exec "$PROFILE" -- aws ecs list-clusters --query 'clusterArns[]' --output text); do
-    aws-vault exec "$PROFILE" -- aws ecs update-service --cluster "$cluster" \
+  check_account || return 1
+  for cluster in $(aws ecs list-clusters --query 'clusterArns[]' --output text); do
+    aws ecs update-service --cluster "$cluster" \
       --service api --force-new-deployment --query 'service.serviceName' --output text
   done
 }
@@ -84,6 +98,16 @@ redeploy_api() {
 published_kids() {
   curl -s "$1/.well-known/jwks.json" | jq -r '.keys[].kid'
 }
+HELPERS
+```
+
+Run each step below in its own `aws-vault` session, so each step signs in, and alerts for breakglass, only once:
+
+```bash
+aws-vault exec moj-lpa-dev -- bash    # or lpa-preprod-breakglass, lpa-prod-breakglass
+source helpers.sh && check_account
+# ... the step's commands ...
+exit
 ```
 
 `redeploy_api` prints an error for any cluster without an `api` service. That's fine. Wait for the deployments to finish before checking the JWKS. Use the front URL of an environment with One Login enabled. For environments that aren't public, use the JWKS proxy URL that One Login is registered with.
@@ -160,25 +184,11 @@ Removing a key from our JWKS does not stop One Login trusting it straight away, 
 Secrets Manager keeps the previous value as the `AWSPREVIOUS` version. To go back to it:
 
 ```bash
-aws-vault exec "$PROFILE" -- aws secretsmanager list-secret-version-ids --secret-id "$SECRET" \
+aws secretsmanager list-secret-version-ids --secret-id "$SECRET" \
   --query 'Versions[].[VersionId, join(`,`, VersionStages)]' --output text
 
-aws-vault exec "$PROFILE" -- aws secretsmanager update-secret-version-stage --secret-id "$SECRET" \
+check_account && aws secretsmanager update-secret-version-stage --secret-id "$SECRET" \
   --version-stage AWSCURRENT --move-to-version-id <AWSPREVIOUS id> --remove-from-version-id <AWSCURRENT id>
 
 redeploy_api
 ```
-
-## One-off: moving to this secret
-
-This was needed once per account when the API moved from the `<account>/onelogin-private-key` secret (a bare PEM passed in as an environment variable) to this one. The new secret was added in its own release first, because the pipeline deploys the API straight after the region Terraform and an empty secret would break One Login sign-in. Once that release had created the secret, this was run in development, preproduction and production, and only then was the API change merged.
-
-```bash
-aws-vault exec "$PROFILE" -- aws secretsmanager get-secret-value \
-  --secret-id "${ACCOUNT}/onelogin-private-key" --query SecretString --output text > current.pem
-jq -n --rawfile current current.pem '{current: $current}' > keys.json
-check_keys keys.json && put_keys keys.json
-cd - && rm -rf "$WORKDIR"
-```
-
-The key stays the same, but its key ID changes from `<account>-onelogin` to its thumbprint. One Login fetches our JWKS when it sees the new ID, so no wait is needed.

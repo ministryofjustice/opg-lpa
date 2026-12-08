@@ -171,7 +171,6 @@ return [
         'client_id'                => getenv('ONELOGIN_CLIENT_ID') ?: null,
         'discovery_url'            => getenv('ONELOGIN_DISCOVERY_URL') ?: null,
         'signing_keys_secret_name' => getenv('ONELOGIN_SIGNING_KEYS_SECRET_NAME') ?: null,
-        'legacy_key_id'            => getenv('ONELOGIN_LEGACY_KEY_ID') ?: null,
         'secrets_manager'          => [
             'endpoint' => getenv('OPG_LPA_COMMON_SECRETS_MANAGER_ENDPOINT') ?: null,
             'region'   => getenv('AWS_REGION') ?: 'eu-west-1',
