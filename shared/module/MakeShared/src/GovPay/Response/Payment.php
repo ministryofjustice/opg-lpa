@@ -7,7 +7,6 @@ namespace MakeShared\GovPay\Response;
 use GuzzleHttp\Psr7\Uri;
 use Psr\Http\Message\UriInterface;
 
-
 /**
  * Properties are read by service-api and service-front, which Psalm can't see when analysing shared.
  *

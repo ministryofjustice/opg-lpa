@@ -25,8 +25,15 @@ resource "aws_cloudwatch_event_rule" "middle_of_the_night" {
 
 resource "aws_cloudwatch_event_rule" "mid_morning" {
   name                = "${var.environment_name}-mid-morning-cron"
-  description         = "10am UTC, every day. Used for Account Cleanup"
+  description         = "10am UTC, every day. Used for Account Cleanup and Deletion Log Cleanup"
   schedule_expression = "cron(0 10 * * ? *)"
+  tags                = local.api_component_tag
+}
+
+resource "aws_cloudwatch_event_rule" "every_thirty_minutes" {
+  name                = "${var.environment_name}-every-thirty-minutes-cron"
+  description         = "Every 30 minutes. Used for Mop Up Payments"
+  schedule_expression = "cron(0,30 * * * ? *)"
   tags                = local.api_component_tag
 }
 
@@ -35,7 +42,6 @@ resource "aws_cloudwatch_event_rule" "mid_morning" {
 
 resource "aws_cloudwatch_event_target" "api_ecs_cron_event_account_cleanup" {
   count = var.account_name == "preproduction" ? 0 : 1
-  # don't run crons on preprod
 
   target_id = "account-cleanup"
   arn       = aws_ecs_cluster.online-lpa.arn
@@ -74,7 +80,6 @@ resource "aws_cloudwatch_event_target" "api_ecs_cron_event_account_cleanup" {
 
 resource "aws_cloudwatch_event_target" "api_ecs_cron_event_deletion_log_cleanup" {
   count = var.account_name == "preproduction" ? 0 : 1
-  # don't run crons on preprod
 
   target_id = "deletion-log-cleanup"
   arn       = aws_ecs_cluster.online-lpa.arn
@@ -112,6 +117,8 @@ resource "aws_cloudwatch_event_target" "api_ecs_cron_event_deletion_log_cleanup"
 // Generate Stats Task
 
 resource "aws_cloudwatch_event_target" "api_ecs_cron_event_generate_stats" {
+  count = var.account_name == "preproduction" ? 0 : 1
+
   target_id = "generate-stats"
   arn       = aws_ecs_cluster.online-lpa.arn
   rule      = aws_cloudwatch_event_rule.middle_of_the_night.name

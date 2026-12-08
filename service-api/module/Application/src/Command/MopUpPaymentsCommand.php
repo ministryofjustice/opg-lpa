@@ -52,7 +52,10 @@ class MopUpPaymentsCommand extends Command
             new Expression('"createdAt" < ?', [gmdate(DbWrapper::TIME_FORMAT, strtotime('-3 hours'))]),
         ]);
 
+        $lpaCount = 0;
+
         foreach ($lpas as $lpaData) {
+            $lpaCount++;
             $lpa = new Lpa($lpaData);
             $payment = $this->payClient->getPayment($lpa->getPayment()->getGatewayReference());
             $gatewayReference = $lpa->getPayment()->getGatewayReference();
@@ -132,7 +135,7 @@ class MopUpPaymentsCommand extends Command
             }
         }
 
-        $this->logger->info('Payment mop up finished', ['lpa_count' => iterator_count($lpas)]);
+        $this->logger->info('Payment mop up finished', ['lpa_count' => $lpaCount]);
 
         return 0;
     }

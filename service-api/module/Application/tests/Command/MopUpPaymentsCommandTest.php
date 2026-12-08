@@ -67,7 +67,7 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
 
     private function givenAbandonedLpa(): void
     {
-        $this->applicationData->shouldReceive('fetch')->once()->andReturn(new ArrayIterator([$this->lpaData()]));
+        $this->applicationData->shouldReceive('fetch')->once()->andReturn((fn () => yield from [$this->lpaData()])());
     }
 
     /**
@@ -253,6 +253,16 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
             'status' => PaymentResponse::STATUS_STARTED,
             'finished' => false,
         ]);
+
+        $this->assertSame(0, $this->runCommand());
+    }
+
+    public function testCompletionLogReportsNumberOfLpasChecked(): void
+    {
+        $this->givenAbandonedLpa();
+        $this->payClient->shouldReceive('getPayment')->once()->andReturn(null);
+        $this->logger->shouldReceive('warning')->once();
+        $this->logger->shouldReceive('info')->once()->with('Payment mop up finished', ['lpa_count' => 1]);
 
         $this->assertSame(0, $this->runCommand());
     }
