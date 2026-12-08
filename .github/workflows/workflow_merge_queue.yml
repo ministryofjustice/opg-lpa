@@ -280,6 +280,11 @@ jobs:
       account_id: "987830934591"
       cypress_tags: "SMOKE"
       oidc_ingress_management_role: ${{ vars.OIDC_INGRESS_MANAGEMENT_PREPRODUCTION }}
+    secrets:
+      TEST_ONELOGIN_BASIC_AUTH: ${{ secrets.TEST_ONELOGIN_BASIC_AUTH }}
+      TEST_ONELOGIN_TOTP_KEY: ${{ secrets.TEST_ONELOGIN_TOTP_KEY }}
+      TEST_ONELOGIN_PASSWORD: ${{ secrets.TEST_ONELOGIN_PASSWORD }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
   locust_tests:
     name: Run locust tests

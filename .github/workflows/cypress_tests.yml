@@ -54,14 +54,16 @@ on:
         required: true
         type: string
     secrets:
-      test_onelogin_basic_auth:
+      TEST_ONELOGIN_BASIC_AUTH:
         description: 'Test OneLogin basic auth'
         required: false
-      test_onelogin_totp_key:
+      TEST_ONELOGIN_TOTP_KEY:
         description: 'Test OneLogin totp key'
         required: false
-      test_onelogin_password:
+      TEST_ONELOGIN_PASSWORD:
         description: 'Test OneLogin password'
+        required: false
+      SLACK_BOT_TOKEN:
         required: false
 
 permissions:
@@ -138,9 +140,9 @@ jobs:
           CYPRESS_visualRegressionEnabled: ${{ inputs.visual_regression_enabled }}
           CYPRESS_TAGS: ${{ inputs.cypress_tags }}
           CYPRESS_SPECS: ${{ inputs.cypress_specs }}
-          CYPRESS_TEST_ONELOGIN_BASIC_AUTH: ${{ secrets.test_onelogin_basic_auth }}
-          CYPRESS_TEST_ONELOGIN_TOTP_KEY: ${{ secrets.test_onelogin_totp_key }}
-          CYPRESS_TEST_ONELOGIN_PASSWORD: ${{ secrets.test_onelogin_password }}
+          CYPRESS_TEST_ONELOGIN_BASIC_AUTH: ${{ secrets.TEST_ONELOGIN_BASIC_AUTH }}
+          CYPRESS_TEST_ONELOGIN_TOTP_KEY: ${{ secrets.TEST_ONELOGIN_TOTP_KEY }}
+          CYPRESS_TEST_ONELOGIN_PASSWORD: ${{ secrets.TEST_ONELOGIN_PASSWORD }}
         run: |
           pushd cypress ; python3 stitch.py ; popd
           sed -i -e "s|https://front-ssl|${CYPRESS_baseUrl}|g" docker-compose.yml
@@ -150,8 +152,8 @@ jobs:
           mkdir -p cypress/screenshots cypress/regressions/diff cypress/regressions/baseline cypress/downloads
           chmod -R a+w cypress/screenshots cypress/regressions cypress/downloads
 
-          if [ -eq "${CYPRESS_TAGS}" "SMOKE" ]; then
-            docker compose run --rm -e CYPRESS_userNumber=$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 cypress --headless --config video=false -e CI="True" -x filterSpecs="true",GLOB="cypress/smoke/**/*.cy.js"
+          if [[ "${CYPRESS_TAGS}" == "SMOKE" ]]; then
+            docker compose run --rm -e CYPRESS_userNumber=$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 cypress --headless --config video=false -e CI="True" --spec 'cypress/smoke/**/*.cy.js'
           else
             docker compose run --rm -e CYPRESS_userNumber=$CYPRESS_userNumber -e CYPRESS_govukPayUrl="${CYPRESS_govukPayUrl}" -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 cypress --headless --config video=false --expose visualRegressionEnabled="${CYPRESS_visualRegressionEnabled}" -e CI="True" -x stepDefinitions="/app/cypress/e2e/common/*.js",filterSpecs="true",GLOB="cypress/e2e/**/*.feature",tags="@Signup"
             if [ -n "${CYPRESS_SPECS}" ]; then

@@ -393,7 +393,57 @@ class ApplicationDataTest extends MockeryTestCase
 
         $applicationData = new ApplicationData($dbWrapper, []);
 
-        $this->expectExceptionObject(new ConflictException('Unknown user'));
+        $this->expectExceptionObject(new ConflictException('Removed member'));
+        $applicationData->update($lpa);
+    }
+
+    public function testUpdateConflictDeletedUser(): void
+    {
+        $lpa = new Lpa(['id' => 123, 'version' => 4]);
+
+        $dbWrapper = Mockery::mock(DbWrapper::class);
+
+        // getForUpdateById(...)
+        $lpaStatement = Mockery::mock(StatementInterface::class);
+        $lpaSql = Mockery::mock(Sql::class);
+        $lpaSelect = Mockery::mock(Select::class);
+        $lpaResult = Mockery::mock(ResultInterface::class);
+
+        $dbLpaData = ['id' => 123, 'updatedBy' => '456', 'version' => 5, 'document' => null, 'payment' => null, 'metadata' => null];
+
+        $dbWrapper->shouldReceive('createSql')->andReturn($lpaSql);
+
+        $lpaSql->shouldReceive('select')->with(ApplicationData::APPLICATIONS_TABLE)->andReturn($lpaSelect);
+        $lpaSql->shouldReceive('prepareStatementForSqlObject')->with($lpaSelect)->andReturn($lpaStatement);
+
+        $lpaSelect->shouldReceive('where')->with(['id' => 123])->andReturn($lpaSelect);
+        $lpaSelect->shouldReceive('limit')->with(1)->andReturn($lpaSelect);
+
+        $lpaStatement->shouldReceive('getSql')->andReturn('blah');
+        $lpaStatement->shouldReceive('setSql')->with('blah FOR UPDATE');
+        $lpaStatement->shouldReceive('execute')->andReturn($lpaResult);
+
+        $lpaResult->shouldReceive('isQueryResult')->andReturn(true);
+        $lpaResult->shouldReceive('count')->andReturn(1);
+        $lpaResult->shouldReceive('current')->andReturn($dbLpaData);
+
+        // update(...)
+        $userResult = Mockery::mock(ResultInterface::class);
+
+        $dbWrapper->shouldReceive('beginTransaction');
+        $dbWrapper->shouldReceive('rollback');
+
+        $dbWrapper->shouldReceive('select')
+            ->with(UserData::USERS_TABLE, ['id' => 456], ['limit' => 1])
+            ->andReturn($userResult);
+
+        $userResult->shouldReceive('isQueryResult')->andReturn(true);
+        $userResult->shouldReceive('count')->andReturn(1);
+        $userResult->shouldReceive('current')->andReturn(['profile' => null]);
+
+        $applicationData = new ApplicationData($dbWrapper, []);
+
+        $this->expectExceptionObject(new ConflictException('Removed member'));
         $applicationData->update($lpa);
     }
 
