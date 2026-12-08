@@ -131,6 +131,7 @@ jobs:
           node-version-file: ".nvmrc"
 
       - name: Run Cypress Tests - ${{ inputs.suite_name || inputs.cypress_tags }}
+        id: run_cypress_tests
         continue-on-error: ${{ inputs.cypress_tags == 'SMOKE' }}
         env:
           CYPRESS_adminUrl: ${{ inputs.admin_url }}
@@ -185,7 +186,7 @@ jobs:
           path: cypress/regressions/diff
 
       - name: Announce smoke test failure
-        if: ${{ failure() && inputs.cypress_tags == 'SMOKE' }}
+        if: ${{ steps.run_cypress_tests.outcome == 'failure' && inputs.cypress_tags == 'SMOKE' }}
         uses: slackapi/slack-github-action@0d95c9a7becc1e6e297d76df9bc735c44f4cbcbc # v3.0.5
         with:
           method: chat.postMessage
