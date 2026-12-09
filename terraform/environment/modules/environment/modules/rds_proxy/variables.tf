@@ -33,3 +33,7 @@ variable "secretsmanager_encryption_key_arns" {
 variable "rds_proxy_iam_role" {
   type = any
 }
+variable "enable_read_only_endpoint" {
+  type    = bool
+  default = false
+}
