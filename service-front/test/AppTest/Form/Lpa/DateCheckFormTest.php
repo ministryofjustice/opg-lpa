@@ -32,7 +32,6 @@ final class DateCheckFormTest extends TestCase
                 'replacementAttorneys' => [],
                 'whoIsRegistering'     => null,
             ],
-            'completedAt' => null,
         ]);
     }
 
@@ -76,7 +75,6 @@ final class DateCheckFormTest extends TestCase
                 'replacementAttorneys' => [],
                 'whoIsRegistering'     => null,
             ],
-            'completedAt' => null,
         ]);
         $form = new DateCheckForm(['lpa' => $lpa]);
         $form->init();
@@ -85,7 +83,7 @@ final class DateCheckFormTest extends TestCase
         $this->assertTrue($form->has('sign-date-attorney-1'));
     }
 
-    public function testFormAddsApplicantFieldsetsWhenCompletedAndDonorRegistering(): void
+    public function testFormAddsApplicantFieldsetsWhenDonorRegistering(): void
     {
         $lpa = new Lpa([
             'document' => [
@@ -94,7 +92,6 @@ final class DateCheckFormTest extends TestCase
                 'replacementAttorneys' => [],
                 'whoIsRegistering'     => 'donor',
             ],
-            'completedAt' => new \DateTime(),
         ]);
         $form = new DateCheckForm(['lpa' => $lpa]);
         $form->init();
@@ -111,7 +108,6 @@ final class DateCheckFormTest extends TestCase
                 'replacementAttorneys' => [$this->createAttorney(2)],
                 'whoIsRegistering'     => null,
             ],
-            'completedAt' => null,
         ]);
         $form = new DateCheckForm(['lpa' => $lpa]);
         $form->init();
