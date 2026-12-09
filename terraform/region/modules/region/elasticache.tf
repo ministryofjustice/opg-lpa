@@ -83,6 +83,9 @@ resource "aws_elasticache_replication_group" "front_cache" {
 }
 
 locals {
-  cache_cluster_count   = 2
-  cache_member_clusters = tolist(aws_elasticache_replication_group.new_front_cache.member_clusters)
+  cache_cluster_count = 2
+  cache_member_clusters = concat(
+    tolist(aws_elasticache_replication_group.new_front_cache.member_clusters),
+    tolist(aws_elasticache_replication_group.front_cache.member_clusters)
+  )
 }
