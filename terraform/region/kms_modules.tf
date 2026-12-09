@@ -439,3 +439,39 @@ module "pdf_cache_s3_encryption_key" {
     data.aws_caller_identity.current.account_id,
   ]
 }
+
+module "rds_log_group_encryption_key" {
+  source                      = "git::https://github.com/ministryofjustice/opg-terraform-aws-kms-key.git?ref=v1.0.0"
+  description                 = "Customer managed encryption key for RDS CloudWatch log groups"
+  alias                       = "opg-lpa-${local.account_name}-rds-log-group-encryption-key"
+  usage_services              = ["logs.amazonaws.com"]
+  primary_region              = "eu-west-1"
+  replicas_to_create          = ["eu-west-2"]
+  additional_policy_documents = data.aws_iam_policy_document.rds_log_group_kms_policy.json
+
+  administrator_roles = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/breakglass",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/opg-lpa-ci-boundary",
+  ]
+  decryption_roles = [
+    "*",
+  ]
+  encryption_roles = [
+    "*",
+  ]
+  grant_roles = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/breakglass",
+  ]
+
+  encryption_role_patterns = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/breakglass",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/opg-lpa-ci-boundary",
+  ]
+  decryption_role_patterns = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/breakglass",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/operator",
+  ]
+  caller_accounts = [
+    data.aws_caller_identity.current.account_id,
+  ]
+}
