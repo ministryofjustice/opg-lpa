@@ -26,3 +26,8 @@ data "aws_kms_alias" "sns_encryption_key" {
   name     = "alias/opg-lpa-${var.account_name}-sns-encryption-key"
   provider = aws.region
 }
+
+data "aws_kms_alias" "rds_log_group_encryption_key" {
+  name     = "alias/opg-lpa-${var.account_name}-rds-log-group-encryption-key"
+  provider = aws.region
+}
