@@ -164,11 +164,6 @@ return [
             Handler\HomeRedirectHandler::class          => static fn(ContainerInterface $c) => new Handler\HomeRedirectHandler(
                 $c->get('config'),
             ),
-            Handler\HomeHandler::class                  => static fn(ContainerInterface $c) => new Handler\HomeHandler(
-                $c->get(TemplateRendererInterface::class),
-                $c->get('config'),
-                new DateTime('now', new DateTimeZone('UTC'))
-            ),
             Handler\LogoutHandler::class                => static fn(ContainerInterface $c) => new Handler\LogoutHandler(
                 $c->get('config'),
                 $c->get(OneLoginSessionManager::class),
@@ -177,7 +172,6 @@ return [
                 $c->get(MetricsLogger::class),
             ),
             OneLoginSignOut::class                      => static fn(ContainerInterface $c) => new OneLoginSignOut(
-                Feature::OneLogin->isEnabled(),
                 $c->get(OneLoginService::class),
                 $c->get(LoggerInterface::class),
             ),
@@ -185,7 +179,6 @@ return [
                 $c->get(TemplateRendererInterface::class),
                 $c->get(FormElementManager::class),
                 $c->get(AuthenticationService::class),
-                Feature::OneLogin->isEnabled(),
             ),
             RedirectUriBuilder::class                   => static fn(ContainerInterface $c) => new RedirectUriBuilder(
                 $c->get('config')['onelogin']['redirect_base_url'] ?? null,
@@ -212,7 +205,6 @@ return [
                 $c->get(SharedSpaceService::class),
                 $c->get(UserDetails::class),
                 Feature::SharedSpace->isEnabled(),
-                Feature::OneLogin->isEnabled(),
             ),
             LpaApplicationService::class                => LpaApplicationServiceFactory::class,
             GovPayClient::class                         => AlphagovPayClientFactory::class,

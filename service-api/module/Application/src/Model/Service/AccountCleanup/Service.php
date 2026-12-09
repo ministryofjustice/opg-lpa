@@ -2,7 +2,6 @@
 
 namespace Application\Model\Service\AccountCleanup;
 
-use Application\Feature;
 use Application\Model\DataAccess\Postgres\UserModel;
 use Application\Model\DataAccess\Repository\User\UserRepositoryTrait;
 use Alphagov\Notifications\Client as NotifyClient;
@@ -51,14 +50,12 @@ class Service extends AbstractService
     private array $warningEmailConfig = [
         self::WARNING_1_WEEK_NOTICE => [
             'dateShift'                  => '-9 months +1 week',
-            'preOneLoginTemplateId'      => '3e0cc4c8-0c2a-4d2a-808a-32407b2e6276',
             'claimedAccountTemplateId'   => '399f2d80-9d3a-44c3-aa2e-8895d98b58fa',
             'unclaimedAccountTemplateId' => '1704ba7b-ded7-4664-abf0-6ef6f4343ad6',
             'sharedSpaceTemplateId'      => '84c0ea7d-1c18-4032-bf17-ee482a536d6e',
         ],
         self::WARNING_1_MONTH_NOTICE => [
             'dateShift'                  => '-8 months',
-            'preOneLoginTemplateId'      => '0ef97354-9db2-4d52-a1cf-0aa762444cb1',
             'claimedAccountTemplateId'   => '1ccd99de-2067-457a-87de-cf5dabd13fff',
             'unclaimedAccountTemplateId' => 'e6a5d415-8198-4c07-9dcb-81a039b812e7',
             'sharedSpaceTemplateId'      => '59b4ea4b-c10b-4788-b550-1ff20a43c454',
@@ -227,11 +224,7 @@ class Service extends AbstractService
             return $warningConfig['sharedSpaceTemplateId'];
         }
 
-        if (Feature::OneLogin->isEnabled()) {
-            return $user->oneLoginEmail() ? $warningConfig['claimedAccountTemplateId'] : $warningConfig['unclaimedAccountTemplateId'];
-        }
-
-        return $warningConfig['preOneLoginTemplateId'];
+        return $user->oneLoginEmail() ? $warningConfig['claimedAccountTemplateId'] : $warningConfig['unclaimedAccountTemplateId'];
     }
 
     /**

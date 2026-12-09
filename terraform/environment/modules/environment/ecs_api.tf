@@ -336,7 +336,6 @@ locals {
         { name = "OPG_LPA_TELEMETRY_HOST", value = "127.0.0.1" },
         { name = "OPG_LPA_TELEMETRY_PORT", value = "2000" },
         { name = "AWS_REGION", value = data.aws_region.current.region },
-        { name = "ONELOGIN_ENABLED", value = tostring(var.environment.feature_flags.onelogin_enabled) },
         { name = "ONELOGIN_CLIENT_ID", value = var.environment.onelogin_client_id },
         { name = "ONELOGIN_DISCOVERY_URL", value = local.onelogin_discovery_url },
         { name = "ONELOGIN_SIGNING_KEYS_SECRET_NAME", value = data.aws_secretsmanager_secret.onelogin_signing_keys.name },

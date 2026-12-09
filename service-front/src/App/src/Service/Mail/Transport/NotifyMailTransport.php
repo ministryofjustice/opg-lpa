@@ -6,7 +6,6 @@ namespace App\Service\Mail\Transport;
 
 use Alphagov\Notifications\Client as NotifyClient;
 use Alphagov\Notifications\Exception\NotifyException;
-use App\Feature;
 use App\Service\Mail\Exception\InvalidArgumentException;
 use App\Service\Mail\MailParameters;
 use App\Service\SharedSpace\SharedSpaceService;
@@ -16,7 +15,7 @@ use Psr\Log\LoggerInterface;
 
 class NotifyMailTransport implements MailTransportInterface
 {
-    private array $defaultTemplateMap = [
+    private array $templateMap = [
         PaymentCommunication::EMAIL_LPA_REGISTRATION_WITH_PAYMENT        => 'e462a4f3-db4a-4748-aecb-7b1b5c653e58',
         PaymentCommunication::EMAIL_LPA_REGISTRATION_WITH_CHEQUE_PAYMENT => '6779a351-b53e-4267-8eb7-7f24193e3026',
         PaymentCommunication::EMAIL_LPA_REGISTRATION_WITH_NO_PAYMENT     => 'b84aa41d-c94e-4bb7-8747-28b9d6ed0d6c',
@@ -32,26 +31,16 @@ class NotifyMailTransport implements MailTransportInterface
         UserDetails::EMAIL_NEW_EMAIL_ADDRESS_VERIFY    => '1dd980a2-deab-4a5b-802b-61566188496d',
         UserDetails::EMAIL_PASSWORD_CHANGED            => '856f6b93-a248-42ae-9580-5d0ff24b595e',
         UserDetails::EMAIL_PASSWORD_RESET              => 'a4f2c358-0484-431f-8148-6d1280d79f44',
-        UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT   => '4f57dea9-5433-4c49-9a69-365ab60a3b95',
+        UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT   => '255e40d8-f51c-48f0-8e3d-d2e790d8d6d2',
         UserDetails::EMAIL_ACCOUNT_HAS_NO_PASSWORD     => 'aedd38b2-111f-4aa3-897d-b8c036f53131',
         UserDetails::EMAIL_ACCOUNT_DUPLICATION_WARNING => '4c99eeff-6af9-4753-aae1-a5d46ea06815',
     ];
-
-    // Template IDs to use instead of that specified defaultTemplateMap if One Login is enabled.
-    private array $oneLoginTemplateMap = [
-        UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT => '255e40d8-f51c-48f0-8e3d-d2e790d8d6d2'
-    ];
-
-    private array $templateMap;
 
     public function __construct(
         private readonly NotifyClient $client,
         private readonly ?string $smokeTestEmailAddress,
         private readonly LoggerInterface $logger,
     ) {
-        $this->templateMap = Feature::OneLogin->isEnabled()
-            ? array_merge($this->defaultTemplateMap, $this->oneLoginTemplateMap)
-            : $this->defaultTemplateMap;
     }
 
     public function send(MailParameters $mailParameters): void

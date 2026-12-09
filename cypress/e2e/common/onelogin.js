@@ -1,9 +1,8 @@
-import { Before, Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { newPassword, openEmailAndVisitLink } from '../../support/reset_link';
 import { repairA11yCheckedPagesAfterOrigin } from '../../support/a11y_checked_pages';
 import {
   checkSignedIn,
-  detectOneLoginEnabled,
   enterMyAddressManually,
   enterMyDetails,
   saveMyDetails,
@@ -16,26 +15,9 @@ export function oneLoginMockUrl() {
   return Cypress.env('oneLoginMockUrl') || 'http://localhost:4549';
 }
 
-// These scenarios drive the mock One Login, so they only run where the mock is deployed.
-Before({ tags: '@RequiresOneLogin' }, function () {
-  detectOneLoginEnabled().then((enabled) => {
-    if (!enabled) {
-      cy.log('GOV.UK One Login is not enabled in this environment, skipping');
-      this.skip();
-    }
-  });
-});
-
-Given('I check whether One Login is enabled', () => {
-  detectOneLoginEnabled();
-});
-
 Then(`I am returned to the appropriate page shown after a password reset`, () => {
-  detectOneLoginEnabled().then((enabled) => {
-    const expected = enabled ? '/home' : '/login';
-    cy.url().should('eq', Cypress.config().baseUrl + expected);
-    cy.OPGCheckA11y();
-  });
+  cy.url().should('eq', Cypress.config().baseUrl + '/home');
+  cy.OPGCheckA11y();
 });
 
 When(`I go to delete my account`, () => {
@@ -43,12 +25,9 @@ When(`I go to delete my account`, () => {
 });
 
 Then(`I am told what deleting my account as the last shared space member does`, () => {
-  detectOneLoginEnabled().then((enabled) => {
-    const expected = enabled
-      ? 'Deleting your account will permanently remove your LPAs and personal details from this service.'
-      : 'You are about to delete your account. Doing this will permanently remove all your LPAs and personal details from our system.';
-    cy.contains(expected).should('be.visible');
-  });
+  cy.contains(
+    'Deleting your account will permanently remove your LPAs and personal details from this service.',
+  ).should('be.visible');
 });
 
 When(`I confirm deleting my account`, () => {

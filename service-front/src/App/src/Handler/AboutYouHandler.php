@@ -104,7 +104,6 @@ class AboutYouHandler implements RequestHandlerInterface
                     'form'      => $form,
                     'isNew'     => $isNew,
                     'cancelUrl' => '/user/dashboard',
-                    'oneLoginEnabled' => Feature::OneLogin->isEnabled(),
                     'sharedSpacesEnabled' => Feature::SharedSpace->isEnabled(),
                 ]
             )

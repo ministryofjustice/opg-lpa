@@ -1,5 +1,4 @@
 import {Given, Then, When} from '@badeball/cypress-cucumber-preprocessor';
-import { signInPage } from '../../support/onboarding';
 
 Given(`I visit {string}`, (url) => {
   // note that cy.visitWithChecks will follow redirects, and require the status code to be 2xx after that
@@ -14,9 +13,8 @@ Given(`I open {string}`, (url) => {
 
 Given(`I visit {string} without being logged in`, (url) => {
   cy.visit(url, { failOnStatusCode: false });
-  signInPage().then((page) => {
-    cy.location('pathname').should('match', new RegExp(`^${page}(/|$)`));
-  });
+  // Signed-out users are sent to the One Login start page
+  cy.location('pathname').should('match', /^\/home(\/|$)/);
 });
 
 Then(`I visit the login page`, () => {

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Authentication\AuthenticationService;
-use App\Feature;
 use App\Service\ApiClient\ApiClientAwareInterface;
 use App\Service\ApiClient\ApiClientTrait;
 use App\Service\ApiClient\Exception\ApiException;
@@ -152,10 +151,8 @@ class UserDetails implements ApiClientAwareInterface
         }
     }
 
-    public function requestEmailUpdate(
-        #[\SensitiveParameter] string $email,
-        #[\SensitiveParameter] string $currentAddress,
-    ): bool|string {
+    public function requestEmailUpdate(#[\SensitiveParameter] string $email): bool|string
+    {
         $identity = $this->authenticationService->getIdentity();
 
         $this->logger->info('Requesting email update to new email');
@@ -169,44 +166,7 @@ class UserDetails implements ApiClientAwareInterface
             );
 
             if (is_array($result) && isset($result['token'])) {
-                if ($this->passwordAccountEmailsRetired(self::EMAIL_NEW_EMAIL_ADDRESS_VERIFY)) {
-                    return true;
-                }
-
-                $mailParameters = new MailParameters(
-                    $currentAddress,
-                    self::EMAIL_NEW_EMAIL_ADDRESS_NOTIFY,
-                    ['newEmailAddress' => $email]
-                );
-
-                try {
-                    $this->mailTransport->send($mailParameters);
-                } catch (Exception $ex1) {
-                    $this->logger->warning('Failed to send new email address notification to old email address', [
-                        'exception' => $ex1,
-                    ]);
-                }
-
-                $changeEmailAddressUrl = $this->url(
-                    'user/change-email-address/verify',
-                    ['token' => $result['token']],
-                );
-
-                $mailParameters = new MailParameters(
-                    $email,
-                    self::EMAIL_NEW_EMAIL_ADDRESS_VERIFY,
-                    ['changeEmailAddressUrl' => $changeEmailAddressUrl]
-                );
-
-                try {
-                    $this->mailTransport->send($mailParameters);
-                } catch (Exception $ex2) {
-                    $this->logger->error('Failed to send verify new email address email', [
-                        'exception' => $ex2,
-                    ]);
-
-                    return 'failed-sending-email';
-                }
+                $this->logRetiredPasswordAccountEmail(self::EMAIL_NEW_EMAIL_ADDRESS_VERIFY);
 
                 return true;
             }
@@ -270,20 +230,8 @@ class UserDetails implements ApiClientAwareInterface
                     ? (string) $liveUser->email->address
                     : '';
 
-                if ($email !== '' && !$this->passwordAccountEmailsRetired(self::EMAIL_PASSWORD_CHANGED)) {
-                    $mailParameters = new MailParameters(
-                        $email,
-                        self::EMAIL_PASSWORD_CHANGED,
-                        ['email' => $email]
-                    );
-
-                    try {
-                        $this->mailTransport->send($mailParameters);
-                    } catch (Exception $ex) {
-                        $this->logger->error('Send password changed email', [
-                            'exception' => $ex,
-                        ]);
-                    }
+                if ($email !== '') {
+                    $this->logRetiredPasswordAccountEmail(self::EMAIL_PASSWORD_CHANGED);
                 }
 
                 // Update the in-memory identity token
@@ -410,19 +358,13 @@ class UserDetails implements ApiClientAwareInterface
     }
 
     /**
-     * Emails for password-account journeys stop once One Login is live.
+     * Emails for password-account journeys stopped when One Login went live.
      */
-    private function passwordAccountEmailsRetired(string $templateRef): bool
+    private function logRetiredPasswordAccountEmail(string $templateRef): void
     {
-        if (!Feature::OneLogin->isEnabled()) {
-            return false;
-        }
-
         $this->logger->info('Not sending password account email as One Login is enabled', [
             'template_ref' => $templateRef,
         ]);
-
-        return true;
     }
 
     /**
@@ -525,53 +467,13 @@ class UserDetails implements ApiClientAwareInterface
             ]);
 
             if (isset($result['activation_token'])) {
-                if ($this->passwordAccountEmailsRetired(self::EMAIL_ACCOUNT_ACTIVATE)) {
-                    return true;
-                }
-
-                $activateAccountUrl = $this->url(
-                    'register/confirm',
-                    ['token' => $result['activation_token']],
-                );
-
-                $mailParameters = new MailParameters(
-                    $email,
-                    self::EMAIL_ACCOUNT_ACTIVATE,
-                    ['activateAccountUrl' => $activateAccountUrl]
-                );
-
-                try {
-                    $this->mailTransport->send($mailParameters);
-                } catch (Exception $ex1) {
-                    $this->logger->error('Failed to send account registration email', [
-                        'exception' => $ex1,
-                    ]);
-
-                    return 'failed-sending-email';
-                }
+                $this->logRetiredPasswordAccountEmail(self::EMAIL_ACCOUNT_ACTIVATE);
 
                 return true;
             }
         } catch (ApiException $ex2) {
             if ($ex2->getMessage() == 'username-already-exists') {
-                if ($this->passwordAccountEmailsRetired(self::EMAIL_ACCOUNT_DUPLICATION_WARNING)) {
-                    return 'address-already-registered';
-                }
-
-                $mailParameters = new MailParameters(
-                    $email,
-                    self::EMAIL_ACCOUNT_DUPLICATION_WARNING
-                );
-
-                try {
-                    $this->mailTransport->send($mailParameters);
-                } catch (Exception $ex3) {
-                    $this->logger->warning('Failed sending warning email', [
-                        'exception' => $ex3,
-                    ]);
-
-                    return 'failed-sending-warning-email';
-                }
+                $this->logRetiredPasswordAccountEmail(self::EMAIL_ACCOUNT_DUPLICATION_WARNING);
 
                 return 'address-already-registered';
             }
@@ -594,11 +496,9 @@ class UserDetails implements ApiClientAwareInterface
             ]);
 
             if (isset($result['activation_token'])) {
-                if ($this->passwordAccountEmailsRetired(self::EMAIL_ACCOUNT_ACTIVATE)) {
-                    return true;
-                }
+                $this->logRetiredPasswordAccountEmail(self::EMAIL_ACCOUNT_ACTIVATE);
 
-                return $this->sendAccountActivateEmail($email, $result['activation_token']);
+                return true;
             }
         } catch (ApiException $ex) {
             $this->logger->error('Failed to resend activation email', [

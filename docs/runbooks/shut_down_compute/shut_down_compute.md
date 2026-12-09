@@ -71,7 +71,7 @@ handle the deploy.
 1. If Option 1 (CLI) was used, set each service's desired count back to its
    `minimum` value for that environment under `environments.<environment>.autoscaling` in
    [terraform.tfvars.json](../../../terraform/environment/terraform.tfvars.json)
-   (`mock-onelogin-service` is `1` if `mock_onelogin_enabled` is `true`)
+   (`mock-onelogin-service` is `1` if `onelogin_use_mock` is `true`)
 
    ```bash
    aws-vault exec <profile> -- aws ecs update-service --cluster <environment>-online-lpa --service <service-name> --desired-count <minimum>

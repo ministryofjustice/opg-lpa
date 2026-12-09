@@ -10,36 +10,21 @@ use PHPUnit\Framework\TestCase;
 
 class SignInPageTest extends TestCase
 {
-    private string|false $oneLoginEnabled;
-
-    protected function setUp(): void
-    {
-        $this->oneLoginEnabled = getenv('ONELOGIN_ENABLED');
-    }
-
-    protected function tearDown(): void
-    {
-        putenv($this->oneLoginEnabled === false ? 'ONELOGIN_ENABLED' : 'ONELOGIN_ENABLED=' . $this->oneLoginEnabled);
-    }
-
     /**
-     * @return array<string, array{string, ?string, string}>
+     * @return array<string, array{?string, string}>
      */
     public static function pathProvider(): array
     {
         return [
-            'One Login on'                => ['true', null, '/home'],
-            'One Login on, timed out'     => ['true', 'timeout', '/home/timeout'],
-            'One Login off'               => ['false', null, '/login'],
-            'One Login off, system error' => ['false', 'internal-system-error', '/login/internal-system-error'],
+            'no state'     => [null, '/home'],
+            'timed out'    => ['timeout', '/home/timeout'],
+            'system error' => ['internal-system-error', '/home/internal-system-error'],
         ];
     }
 
     #[DataProvider('pathProvider')]
-    public function testPath(string $oneLoginEnabled, ?string $state, string $expected): void
+    public function testPath(?string $state, string $expected): void
     {
-        putenv('ONELOGIN_ENABLED=' . $oneLoginEnabled);
-
         $this->assertSame($expected, SignInPage::path($state));
     }
 }
