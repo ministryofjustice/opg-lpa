@@ -52,13 +52,13 @@ class MopUpPaymentsCommand extends Command
             new Expression('"createdAt" < ?', [gmdate(DbWrapper::TIME_FORMAT, strtotime('-3 hours'))]),
         ]);
 
-        $lpaCount = 0;
+        $successfulCount = 0;
+        $unsuccessfulCount = 0;
 
         foreach ($lpas as $lpaData) {
-            $lpaCount++;
             $lpa = new Lpa($lpaData);
-            $payment = $this->payClient->getPayment($lpa->getPayment()->getGatewayReference());
             $gatewayReference = $lpa->getPayment()->getGatewayReference();
+            $payment = $this->payClient->getPayment($gatewayReference);
 
             if ($payment === null) {
                 $this->logger->warning('GOV.UK Pay has no record of payment for LPA, skipping', [
@@ -70,57 +70,15 @@ class MopUpPaymentsCommand extends Command
 
             switch ($payment->state->status) {
                 case PaymentResponse::STATUS_SUCCESS:
-                    if ($dryRun) {
-                        $this->logger->info('Dry run: would update payment success for LPA', ['lpa_id' => $lpa->getId()]);
-                    } else {
-                        try {
-                            $lpa->getPayment()->setMethod(Payment::PAYMENT_TYPE_CARD);
-                            $lpa->getPayment()->setReference($payment->reference);
-                            $lpa->getPayment()->setDate(new DateTime());
-
-                            $govPayEmail = $payment->email;
-                            $lpa->getPayment()->setEmail($govPayEmail !== null && trim($govPayEmail) !== ''
-                                ? new EmailAddress(['address' => strtolower(trim($govPayEmail))])
-                                : null);
-
-                            $this->applicationData->update($lpa);
-                        } catch (\Throwable $e) {
-                            $this->logger->error('Failed to update LPA payment', [
-                                'lpa_id' => $lpa->getId(),
-                                'exception' => $e,
-                            ]);
-                        }
-
-                        $this->metricsLogger->paymentSucceededMopUp(
-                            (string) $lpa->getId(),
-                            $gatewayReference,
-                            $payment
-                        );
-                    }
+                    $this->processSuccessfulPayment($dryRun, $lpa, $payment, $gatewayReference);
+                    $successfulCount++;
                     break;
 
                 case PaymentResponse::STATUS_FAILED:
                 case PaymentResponse::STATUS_CANCELLED:
                 case PaymentResponse::STATUS_ERROR:
-                    try {
-                        if ($dryRun) {
-                            $this->logger->info('Dry run: would reset payment for LPA', ['lpa_id' => $lpa->getId()]);
-                        } else {
-                            $lpa->setPayment(new Payment());
-                            $this->applicationData->update($lpa);
-                        }
-                    } catch (\Throwable $e) {
-                        $this->logger->error('Failed to reset LPA payment', [
-                            'lpa_id' => $lpa->getId(),
-                            'exception' => $e,
-                        ]);
-                    }
-
-                    $this->metricsLogger->paymentUnsuccessfulMopUp(
-                        (string) $lpa->getId(),
-                        $gatewayReference,
-                        $payment,
-                    );
+                    $this->resetUnsuccessfulPayment($dryRun, $lpa, $gatewayReference, $payment);
+                    $unsuccessfulCount++;
                     break;
 
                 default:
@@ -134,8 +92,67 @@ class MopUpPaymentsCommand extends Command
             }
         }
 
-        $this->logger->info('Payment mop up finished', ['lpa_count' => $lpaCount]);
+        $this->logger->info('Payment mop up finished', ['successfully_processed' => $successfulCount, 'payments_reset' => $unsuccessfulCount]);
 
         return 0;
+    }
+
+    private function processSuccessfulPayment(mixed $dryRun, Lpa $lpa, PaymentResponse $payment, ?string $gatewayReference): void
+    {
+        if ($dryRun) {
+            $this->logger->info('Dry run: would update payment success for LPA', ['lpa_id' => $lpa->getId()]);
+        } else {
+            try {
+                $lpa->getPayment()->setMethod(Payment::PAYMENT_TYPE_CARD);
+                $lpa->getPayment()->setReference($payment->reference);
+                $lpa->getPayment()->setDate(new DateTime());
+                $lpa->getPayment()->setAmountPaid($payment->amount);
+
+                if ($lpa->getPayment()->amountPaidMismatch()) {
+                    $this->metricsLogger->paymentMismatchAmount($lpa->getId());
+                }
+
+                $govPayEmail = $payment->email;
+                $lpa->getPayment()->setEmail($govPayEmail !== null && trim($govPayEmail) !== ''
+                    ? new EmailAddress(['address' => strtolower(trim($govPayEmail))])
+                    : null);
+
+                $this->applicationData->update($lpa);
+            } catch (\Throwable $e) {
+                $this->logger->error('Failed to update LPA payment', [
+                    'lpa_id' => $lpa->getId(),
+                    'exception' => $e,
+                ]);
+            }
+
+            $this->metricsLogger->paymentSucceededMopUp(
+                (string)$lpa->getId(),
+                $gatewayReference,
+                $payment
+            );
+        }
+    }
+
+    private function resetUnsuccessfulPayment(mixed $dryRun, Lpa $lpa, ?string $gatewayReference, PaymentResponse $payment): void
+    {
+        try {
+            if ($dryRun) {
+                $this->logger->info('Dry run: would reset payment for LPA', ['lpa_id' => $lpa->getId()]);
+            } else {
+                $lpa->setPayment(new Payment());
+                $this->applicationData->update($lpa);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Failed to reset LPA payment', [
+                'lpa_id' => $lpa->getId(),
+                'exception' => $e,
+            ]);
+        }
+
+        $this->metricsLogger->paymentUnsuccessfulMopUp(
+            (string)$lpa->getId(),
+            $gatewayReference,
+            $payment,
+        );
     }
 }

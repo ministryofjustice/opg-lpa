@@ -120,7 +120,7 @@ class CardPayments
         $lpa->getPayment()->setDate(new DateTime());
         $lpa->getPayment()->setAmountPaid($govPayPayment->amount);
 
-        if (intval(round($lpa->getPayment()->getAmount())) * 100 !== $lpa->getPayment()->getAmountPaid()) {
+        if ($lpa->getPayment()->amountPaidMismatch()) {
             $this->metricsLogger->paymentMismatchAmount($lpa->getId());
         }
 

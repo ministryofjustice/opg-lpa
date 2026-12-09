@@ -60,7 +60,7 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
                 'date' => '2020-01-26T10:00:00.000000+0000',
                 'method' => 'card',
                 'reference' => null,
-                'amount' => 8200,
+                'amount' => 82,
                 'gatewayReference' => self::GATEWAY_REFERENCE,
             ],
         ];
@@ -120,15 +120,31 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
                 return $payment->getMethod() === Payment::PAYMENT_TYPE_CARD
                     && $payment->getReference() === 'govpay-ref'
                     && $payment->getGatewayReference() === self::GATEWAY_REFERENCE
+                    && $payment->getAmountPaid() === 8200
                     && $payment->getEmail()->getAddress() === 'payer@example.org'
                     && $payment->getDate() instanceof \DateTime;
             })
         );
+        $this->metricsLogger->shouldNotReceive('paymentMismatchAmount');
         $this->metricsLogger->shouldReceive('paymentSucceededMopUp')
             ->once()
             ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, Mockery::on(
                 fn (PaymentResponse $p): bool => $p->reference === self::PAY_REFERENCE
             ));
+
+        $this->assertSame(0, $this->runCommand());
+    }
+
+    public function testSuccessfulPaymentWithMismatchedAmountLogsMetric(): void
+    {
+        $this->givenAbandonedLpa();
+        $this->givenGovPayPayment(PaymentResponse::STATUS_SUCCESS, true, ['amount' => 4100]);
+
+        $this->applicationData->shouldReceive('update')->once()->with(
+            Mockery::on(fn (Lpa $lpa): bool => $lpa->getPayment()->getAmountPaid() === 4100)
+        );
+        $this->metricsLogger->shouldReceive('paymentMismatchAmount')->once()->with(self::LPA_ID);
+        $this->metricsLogger->shouldReceive('paymentSucceededMopUp')->once();
 
         $this->assertSame(0, $this->runCommand());
     }
@@ -261,12 +277,43 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
         $this->assertSame(0, $this->runCommand());
     }
 
-    public function testCompletionLogReportsNumberOfLpasChecked(): void
+    public function testCompletionLogCountsSuccessfulPayments(): void
+    {
+        $this->givenAbandonedLpa();
+        $this->givenGovPayPayment(PaymentResponse::STATUS_SUCCESS);
+        $this->applicationData->shouldReceive('update')->once();
+        $this->metricsLogger->shouldReceive('paymentSucceededMopUp')->once();
+        $this->logger->shouldReceive('info')->once()->with(
+            'Payment mop up finished',
+            ['successfully_processed' => 1, 'payments_reset' => 0]
+        );
+
+        $this->assertSame(0, $this->runCommand());
+    }
+
+    public function testCompletionLogCountsUnsuccessfulPayments(): void
+    {
+        $this->givenAbandonedLpa();
+        $this->givenGovPayPayment(PaymentResponse::STATUS_FAILED);
+        $this->applicationData->shouldReceive('update')->once();
+        $this->metricsLogger->shouldReceive('paymentUnsuccessfulMopUp')->once();
+        $this->logger->shouldReceive('info')->once()->with(
+            'Payment mop up finished',
+            ['successfully_processed' => 0, 'payments_reset' => 1]
+        );
+
+        $this->assertSame(0, $this->runCommand());
+    }
+
+    public function testCompletionLogDoesNotCountSkippedPayments(): void
     {
         $this->givenAbandonedLpa();
         $this->payClient->shouldReceive('getPayment')->once()->andReturn(null);
         $this->logger->shouldReceive('warning')->once();
-        $this->logger->shouldReceive('info')->once()->with('Payment mop up finished', ['lpa_count' => 1]);
+        $this->logger->shouldReceive('info')->once()->with(
+            'Payment mop up finished',
+            ['successfully_processed' => 0, 'payments_reset' => 0]
+        );
 
         $this->assertSame(0, $this->runCommand());
     }
