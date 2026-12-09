@@ -118,7 +118,7 @@ use Mezzio\MiddlewareFactory;
 use Psr\Container\ContainerInterface;
 
 return static function (Application $app, MiddlewareFactory $factory, ContainerInterface $container): void {
-    $passwordSignInEnabled = !App\Feature::OneLogin->isEnabled() || App\Feature::PasswordSignIn->isEnabled();
+    $passwordSignInEnabled = App\Feature::PasswordSignIn->isEnabled();
     $passwordPage = static fn (string $handler): string => $passwordSignInEnabled ? $handler : RedirectToSignInHandler::class;
 
     $app->get('/health-check', HealthCheckHandler::class, 'health-check')
@@ -179,38 +179,36 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
     $app->get('/onelogin-changes', OneLoginChangesHandler::class, 'onelogin-changes')
         ->setOptions(['unauthenticated_route' => true]);
 
-    if (App\Feature::OneLogin->isEnabled()) {
-        $app->get('/auth/onelogin', OneLoginSignInHandler::class, 'auth.onelogin')
-            ->setOptions(['unauthenticated_route' => true]);
-        $app->get('/auth/redirect', OneLoginCallbackHandler::class, 'auth.onelogin.callback')
-            ->setOptions(['unauthenticated_route' => true]);
-        $app->route('/which-best-describes-you', WhichBestDescribesYouHandler::class, ['GET', 'POST'], 'which-best-describes-you')
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->route('/existing-account', ExistingAccountHandler::class, ['GET', 'POST'], 'existing-account')
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->route('/your-details', YourDetailsHandler::class, ['GET', 'POST'], 'your-details')
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->route('/keep-your-lpas', KeepYourLpasHandler::class, ['GET', 'POST'], 'keep-your-lpas')
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->route('/link-account', LinkAccountHandler::class, ['GET', 'POST'], 'link-account')
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->route(
-            '/link-account/reset-password',
-            LinkAccountResetPasswordHandler::class,
-            ['GET', 'POST'],
-            'link-account.reset-password',
-        )
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->route('/cannot-link-account', CannotLinkAccountHandler::class, ['GET', 'POST'], 'cannot-link-account')
-            ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-        $app->post(
-            '/auth/onelogin/backchannel-logout',
-            OneLoginBackChannelLogoutHandler::class,
-            'auth.onelogin.backchannel-logout',
-        )->setOptions(['unauthenticated_route' => true]);
-        $app->get('/.well-known/jwks.json', OneLoginJwksHandler::class, 'auth.onelogin.jwks')
-            ->setOptions(['unauthenticated_route' => true]);
-    }
+    $app->get('/auth/onelogin', OneLoginSignInHandler::class, 'auth.onelogin')
+        ->setOptions(['unauthenticated_route' => true]);
+    $app->get('/auth/redirect', OneLoginCallbackHandler::class, 'auth.onelogin.callback')
+        ->setOptions(['unauthenticated_route' => true]);
+    $app->route('/which-best-describes-you', WhichBestDescribesYouHandler::class, ['GET', 'POST'], 'which-best-describes-you')
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->route('/existing-account', ExistingAccountHandler::class, ['GET', 'POST'], 'existing-account')
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->route('/your-details', YourDetailsHandler::class, ['GET', 'POST'], 'your-details')
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->route('/keep-your-lpas', KeepYourLpasHandler::class, ['GET', 'POST'], 'keep-your-lpas')
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->route('/link-account', LinkAccountHandler::class, ['GET', 'POST'], 'link-account')
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->route(
+        '/link-account/reset-password',
+        LinkAccountResetPasswordHandler::class,
+        ['GET', 'POST'],
+        'link-account.reset-password',
+    )
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->route('/cannot-link-account', CannotLinkAccountHandler::class, ['GET', 'POST'], 'cannot-link-account')
+        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
+    $app->post(
+        '/auth/onelogin/backchannel-logout',
+        OneLoginBackChannelLogoutHandler::class,
+        'auth.onelogin.backchannel-logout',
+    )->setOptions(['unauthenticated_route' => true]);
+    $app->get('/.well-known/jwks.json', OneLoginJwksHandler::class, 'auth.onelogin.jwks')
+        ->setOptions(['unauthenticated_route' => true]);
 
     if (App\Feature::SharedSpace->isEnabled()) {
         $app->route('/shared-space', SharedSpaceHandler::class, ['GET', 'POST'], 'shared-space')

@@ -42,12 +42,10 @@ final class LegacyCompatExtensionTest extends TestCase
     private UserDetailsHolder&MockObject $userDetailsHolder;
     private FlashMessagesHolder&MockObject $flashMessagesHolder;
     private SystemMessage&MockObject $systemMessage;
-    private string|false $oneLoginEnabled;
     private string|false $sharedSpacesEnabled;
 
     protected function setUp(): void
     {
-        $this->oneLoginEnabled = getenv('ONELOGIN_ENABLED');
         $this->sharedSpacesEnabled = getenv('SHARED_SPACES_ENABLED');
 
         $this->urlHelper           = $this->createMock(UrlHelper::class);
@@ -74,7 +72,6 @@ final class LegacyCompatExtensionTest extends TestCase
 
     protected function tearDown(): void
     {
-        putenv($this->oneLoginEnabled === false ? 'ONELOGIN_ENABLED' : 'ONELOGIN_ENABLED=' . $this->oneLoginEnabled);
         putenv($this->sharedSpacesEnabled === false
                 ? 'SHARED_SPACES_ENABLED'
                 : 'SHARED_SPACES_ENABLED=' . $this->sharedSpacesEnabled);
@@ -111,29 +108,25 @@ final class LegacyCompatExtensionTest extends TestCase
     }
 
     /**
-     * @return array<string, array{bool, bool, bool, bool, bool}>
+     * @return array<string, array{bool, bool, bool, bool}>
      */
     public static function oneLoginHeaderProvider(): array
     {
         return [
-            'One Login on, signed in through One Login'      => [true, true, true, false, true],
-            'One Login on, signed in with a password'        => [true, true, false, false, false],
-            'One Login on, onboarding with a pending link'   => [true, false, false, true, true],
-            'One Login on, signed out'                       => [true, false, false, false, false],
-            'One Login off, signed in through One Login'     => [false, true, true, false, false],
-            'One Login off, onboarding with a pending link'  => [false, false, false, true, false],
+            'signed in through One Login'    => [true, true, false, true],
+            'signed in with a password'      => [true, false, false, false],
+            'onboarding with a pending link' => [false, false, true, true],
+            'signed out'                     => [false, false, false, false],
         ];
     }
 
     #[DataProvider('oneLoginHeaderProvider')]
     public function testShowOneLoginHeaderForUsersSignedInToOneLogin(
-        bool $oneLoginEnabled,
         bool $signedIn,
         bool $hasIdToken,
         bool $pendingLink,
         bool $expected,
     ): void {
-        putenv('ONELOGIN_ENABLED=' . ($oneLoginEnabled ? 'true' : 'false'));
         $this->sessionStorage->method('read')->willReturn($signedIn ? $this->signedInUser() : null);
         $this->sessionStorage->method('session')->willReturn($this->session($hasIdToken, $pendingLink));
 
@@ -142,7 +135,6 @@ final class LegacyCompatExtensionTest extends TestCase
 
     public function testShowOneLoginHeaderIsFalseWithNoSession(): void
     {
-        putenv('ONELOGIN_ENABLED=true');
         $this->sessionStorage->method('read')->willReturn(null);
         $this->sessionStorage->method('session')->willReturn(null);
 
@@ -151,7 +143,6 @@ final class LegacyCompatExtensionTest extends TestCase
 
     public function testRenderNavigationTellsTheNavWhenTheOneLoginHeaderIsShown(): void
     {
-        putenv('ONELOGIN_ENABLED=true');
         $this->sessionStorage->method('read')->willReturn($this->signedInUser());
         $this->sessionStorage->method('session')->willReturn($this->session(hasIdToken: true));
 

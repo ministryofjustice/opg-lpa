@@ -39,7 +39,6 @@ variable "environment" {
     onelogin_redirect_base_url = string
     session_cookie_name        = string
     feature_flags = object({
-      onelogin_enabled         = bool
       onelogin_use_mock        = bool
       shared_spaces_enabled    = bool
       cypress_fixtures_enabled = bool

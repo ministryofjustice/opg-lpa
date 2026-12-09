@@ -6,7 +6,6 @@ namespace App\Middleware;
 
 use App\Middleware\RequestAttribute;
 use App\Authentication\AuthenticationService;
-use App\Feature;
 use App\Handler\Traits\RequestInspectorTrait;
 use App\Service\SafeRedirectPath;
 use App\Service\SignInPage;
@@ -110,7 +109,6 @@ class AuthenticationMiddleware implements MiddlewareInterface
     private function isOneLoginOnboarding(array $routeOptions, mixed $session): bool
     {
         return ($routeOptions['allowOneLoginOnboarding'] ?? false) === true
-            && Feature::OneLogin->isEnabled()
             && $session instanceof SessionInterface
             && $this->oneLoginSessionManager->getPendingLink($session) !== null;
     }

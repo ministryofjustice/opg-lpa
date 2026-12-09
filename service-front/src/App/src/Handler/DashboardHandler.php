@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Handler;
 
-use App\Feature;
 use App\Handler\Traits\CommonTemplateVariablesTrait;
 use App\Handler\Traits\PaginationTrait;
 use App\Middleware\RequestAttribute;
@@ -56,10 +55,6 @@ class DashboardHandler implements RequestHandlerInterface
         $lpasSummary = $this->lpaApplicationService->getPersonalLpaSummaries($search, $page, $lpasPerPage);
         $lpas = $lpasSummary['applications'] ?? [];
         $lpasTotalCount = $lpasSummary['total'] ?? count($lpas);
-
-        if (!Feature::OneLogin->isEnabled() && is_null($search) && count($lpas) === 0) {
-            return new RedirectResponse('/user/dashboard/create');
-        }
 
         $pagesInRange = 5;
         $paginationControlData = $this->getPaginationControlData(

@@ -167,7 +167,6 @@ return [
     ],
 
     'onelogin' => [
-        'enabled'                  => getenv('ONELOGIN_ENABLED') === 'true',
         'client_id'                => getenv('ONELOGIN_CLIENT_ID') ?: null,
         'discovery_url'            => getenv('ONELOGIN_DISCOVERY_URL') ?: null,
         'signing_keys_secret_name' => getenv('ONELOGIN_SIGNING_KEYS_SECRET_NAME') ?: null,
