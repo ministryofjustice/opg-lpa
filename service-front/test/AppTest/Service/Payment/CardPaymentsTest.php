@@ -14,6 +14,7 @@ use MakeShared\DataModel\Lpa\Document\Document;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Payment;
 use MakeSharedTest\DataModel\FixturesData;
+use MakeShared\Logging\MetricsLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -25,9 +26,10 @@ class CardPaymentsTest extends TestCase
     private const string GATEWAY_REFERENCE = '9aphnjaet2k20e31ue3272m28i';
     private const int IF_MATCH_VERSION = 5;
 
-    private GovPayClient&MockObject $paymentClient;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private LoggerInterface&MockObject $logger;
+    private MockObject&GovPayClient $paymentClient;
+    private MockObject&LpaApplicationService $lpaApplicationService;
+    private MockObject&LoggerInterface $logger;
+    private MockObject&MetricsLogger $metricsLogger;
     private CardPayments $cardPayments;
 
     protected function setUp(): void
@@ -35,11 +37,13 @@ class CardPaymentsTest extends TestCase
         $this->paymentClient         = $this->createMock(GovPayClient::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->logger                = $this->createMock(LoggerInterface::class);
+        $this->metricsLogger         = $this->createMock(MetricsLogger::class);
 
         $this->cardPayments = new CardPayments(
             $this->paymentClient,
             $this->lpaApplicationService,
             $this->logger,
+            $this->metricsLogger,
         );
     }
 
@@ -66,12 +70,13 @@ class CardPaymentsTest extends TestCase
         return new GovPayPayment((array) json_decode((string) json_encode($data)));
     }
 
-    private function makeSuccessfulGovPayPayment(string $email = 'payer@example.org'): GovPayPayment
+    private function makeSuccessfulGovPayPayment(string $email = 'payer@example.org', int $amount = 9200): GovPayPayment
     {
         return $this->makeGovPayPayment([
             'payment_id' => self::GATEWAY_REFERENCE,
             'reference'  => 'A12345678901', // pragma: allowlist secret
             'email'      => $email,
+            'amount'     => $amount,
             'state'      => ['status' => 'success', 'finished' => true],
         ]);
     }
@@ -204,6 +209,7 @@ class CardPaymentsTest extends TestCase
 
         $this->assertSame(Payment::PAYMENT_TYPE_CARD, $lpa->getPayment()->getMethod());
         $this->assertInstanceOf(DateTime::class, $lpa->getPayment()->getDate());
+        $this->assertSame(9200, $lpa->getPayment()->getAmountPaid());
     }
 
     public function testNothingIsRecordedWhenGovPayHasNoRecordOfThePayment(): void
@@ -326,6 +332,46 @@ class CardPaymentsTest extends TestCase
         $this->assertFalse($ok);
     }
 
+    public function testRecordSuccessfulPayment(): void
+    {
+        $lpa = $this->makeStrandedLpa();
+
+        $this->metricsLogger->expects($this->never())->method('paymentMismatchAmount');
+
+        $this->lpaApplicationService->method('updateApplication')->willReturn($lpa);
+
+        $this->assertTrue($this->cardPayments->recordSuccessfulPayment(
+            $lpa,
+            $this->makeSuccessfulGovPayPayment(),
+            self::IF_MATCH_VERSION,
+        ));
+
+        $this->assertEquals('payer@example.org', $lpa->getPayment()->getEmail()->getAddress());
+        $this->assertEquals(92.0, $lpa->getPayment()->getAmount());
+        $this->assertEquals(9200, $lpa->getPayment()->getAmountPaid());
+    }
+
+    public function testRecordSuccessfulPaymentWhenChanged(): void
+    {
+        $lpa = $this->makeStrandedLpa();
+
+        $this->metricsLogger->expects($this->once())
+            ->method('paymentMismatchAmount')
+            ->with($lpa->getId());
+
+        $this->lpaApplicationService->method('updateApplication')->willReturn($lpa);
+
+        $this->assertTrue($this->cardPayments->recordSuccessfulPayment(
+            $lpa,
+            $this->makeSuccessfulGovPayPayment(amount: 4600),
+            self::IF_MATCH_VERSION,
+        ));
+
+        $this->assertEquals('payer@example.org', $lpa->getPayment()->getEmail()->getAddress());
+        $this->assertEquals(92.0, $lpa->getPayment()->getAmount());
+        $this->assertEquals(4600, $lpa->getPayment()->getAmountPaid());
+    }
+
     /**
      * @return array<string, array{string, string}>
      */
@@ -385,6 +431,7 @@ class CardPaymentsTest extends TestCase
         $this->cardPayments->recordSuccessfulPayment($lpa, $this->makeGovPayPayment([
             'payment_id' => self::GATEWAY_REFERENCE,
             'reference'  => 'A12345678901', // pragma: allowlist secret
+            'amount'     => 1234,
             'state'      => ['status' => 'success', 'finished' => true],
         ]), self::IF_MATCH_VERSION);
 
