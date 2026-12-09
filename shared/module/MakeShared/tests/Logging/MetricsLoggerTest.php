@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MakeSharedTest\Logging;
 
+use MakeShared\GovPay\Response\Payment as GovPayPayment;
 use MakeShared\Logging\MetricsLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -415,9 +416,34 @@ class MetricsLoggerTest extends TestCase
             'lpa_id' => '123',
             'gateway_reference' => 'gw-1',
             'pay_reference' => 'pay-1',
+            'has_email' => true,
         ]);
 
-        $this->metrics->paymentSucceeded('123', 'gw-1', 'pay-1');
+        $this->metrics->paymentSucceeded('123', 'gw-1', $this->makeGovPayPayment('success', ['email' => 'a@b.c']));
+    }
+
+    public function testPaymentSucceededWithCustomMessageAndNoEmail()
+    {
+        $this->expectLog('info', 'Custom message', 'event.payment.succeeded', [], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+            'pay_reference' => 'pay-1',
+            'has_email' => false,
+        ]);
+
+        $this->metrics->paymentSucceeded('123', 'gw-1', $this->makeGovPayPayment('success'), 'Custom message');
+    }
+
+    public function testPaymentSucceededTreatsEmptyEmailAsNoEmail()
+    {
+        $this->expectLog('info', 'Payment succeeded', 'event.payment.succeeded', [], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+            'pay_reference' => 'pay-1',
+            'has_email' => false,
+        ]);
+
+        $this->metrics->paymentSucceeded('123', 'gw-1', $this->makeGovPayPayment('success', ['email' => '']));
     }
 
     public function testPaymentSucceededMopUp()
@@ -426,9 +452,26 @@ class MetricsLoggerTest extends TestCase
             'lpa_id' => '123',
             'gateway_reference' => 'gw-1',
             'pay_reference' => 'pay-1',
+            'has_email' => true,
         ]);
 
-        $this->metrics->paymentSucceededMopUp('123', 'gw-1', 'pay-1');
+        $this->metrics->paymentSucceededMopUp(
+            '123',
+            'gw-1',
+            $this->makeGovPayPayment('success', ['email' => 'a@b.c'])
+        );
+    }
+
+    public function testPaymentSucceededMopUpWithoutEmail()
+    {
+        $this->expectLog('info', 'Payment succeeded during mop up', 'event.payment.succeeded.mop_up', [], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+            'pay_reference' => 'pay-1',
+            'has_email' => false,
+        ]);
+
+        $this->metrics->paymentSucceededMopUp('123', 'gw-1', $this->makeGovPayPayment('success'));
     }
 
     public function testPaymentUnsuccessful()
@@ -436,9 +479,25 @@ class MetricsLoggerTest extends TestCase
         $this->expectLog('info', 'Payment unsuccessful', 'event.payment.unsuccessful', ['Reason' => 'failed'], [
             'lpa_id' => '123',
             'gateway_reference' => 'gw-1',
+            'error_code' => 'P0010',
+            'error_description' => 'Payment method rejected',
         ]);
 
-        $this->metrics->paymentUnsuccessful('123', 'gw-1', 'failed');
+        $this->metrics->paymentUnsuccessful('123', 'gw-1', $this->makeGovPayPayment('failed', [
+            'state' => ['status' => 'failed', 'finished' => true, 'code' => 'P0010', 'message' => 'Payment method rejected'],
+        ]));
+    }
+
+    public function testPaymentUnsuccessfulDefaultsMissingErrorDetails()
+    {
+        $this->expectLog('info', 'Payment unsuccessful', 'event.payment.unsuccessful', ['Reason' => 'cancelled'], [
+            'lpa_id' => '123',
+            'gateway_reference' => 'gw-1',
+            'error_code' => 'Not provided',
+            'error_description' => 'Not provided',
+        ]);
+
+        $this->metrics->paymentUnsuccessful('123', 'gw-1', $this->makeGovPayPayment('cancelled'));
     }
 
     public function testPaymentUnsuccessfulMopUp()
@@ -447,11 +506,48 @@ class MetricsLoggerTest extends TestCase
             'info',
             'Payment unsuccessful during mop up',
             'event.payment.unsuccessful.mop_up',
-            ['Reason' => 'cancelled'],
-            ['lpa_id' => '123', 'gateway_reference' => 'gw-1'],
+            ['Reason' => 'error'],
+            [
+                'lpa_id' => '123',
+                'gateway_reference' => 'gw-1',
+                'error_code' => 'P0050',
+                'error_description' => 'Payment provider returned an error',
+            ],
         );
 
-        $this->metrics->paymentUnsuccessfulMopUp('123', 'gw-1', 'cancelled');
+        $this->metrics->paymentUnsuccessfulMopUp('123', 'gw-1', $this->makeGovPayPayment('error', [
+            'state' => ['status' => 'error', 'finished' => true, 'code' => 'P0050', 'message' => 'Payment provider returned an error'],
+        ]));
+    }
+
+    public function testPaymentUnsuccessfulMopUpDefaultsMissingErrorDetails()
+    {
+        $this->expectLog(
+            'info',
+            'Payment unsuccessful during mop up',
+            'event.payment.unsuccessful.mop_up',
+            ['Reason' => 'cancelled'],
+            [
+                'lpa_id' => '123',
+                'gateway_reference' => 'gw-1',
+                'error_code' => 'Not provided',
+                'error_description' => 'Not provided',
+            ],
+        );
+
+        $this->metrics->paymentUnsuccessfulMopUp('123', 'gw-1', $this->makeGovPayPayment('cancelled'));
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function makeGovPayPayment(string $status, array $overrides = []): GovPayPayment
+    {
+        return new GovPayPayment($overrides + [
+            'payment_id' => 'gw-1',
+            'reference' => 'pay-1',
+            'state' => ['status' => $status, 'finished' => true],
+        ]);
     }
 
     public static function isAdminProvider(): array

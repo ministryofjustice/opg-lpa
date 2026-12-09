@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MakeShared\Logging;
 
+use MakeShared\GovPay\Response\Payment;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 
@@ -324,43 +325,49 @@ class MetricsLogger
         ], $context);
     }
 
-    public function paymentSucceededMopUp(string $lpaId, string $gatewayReference, string $payReference): void
+    public function paymentSucceededMopUp(string $lpaId, string $gatewayReference, Payment $paymentResponse): void
     {
         $this->log('Payment succeeded during mop up', self::PAYMENT_SUCCEEDED_MOP_UP, [], [
             'lpa_id' => $lpaId,
             'gateway_reference' => $gatewayReference,
-            'pay_reference' => $payReference,
+            'pay_reference' => $paymentResponse->reference,
+            'has_email' => ($paymentResponse->email ?? '') !== '',
         ]);
     }
 
-    /**
-     * @param string $reason the status of the payment, one of "failed", "cancelled", "error" returned by GOVUK Pay
-     */
-    public function paymentUnsuccessfulMopUp(string $lpaId, string $gatewayReference, string $reason): void
-    {
-        $this->log('Payment unsuccessful during mop up', self::PAYMENT_UNSUCCESSFUL_MOP_UP, ['Reason' => $reason], [
+    public function paymentUnsuccessfulMopUp(
+        string $lpaId,
+        string $gatewayReference,
+        Payment $paymentResponse
+    ): void {
+        $this->log('Payment unsuccessful during mop up', self::PAYMENT_UNSUCCESSFUL_MOP_UP, ['Reason' => $paymentResponse->state->status], [
             'lpa_id' => $lpaId,
             'gateway_reference' => $gatewayReference,
+            'error_code' => $paymentResponse->state->code ?? 'Not provided',
+            'error_description' => $paymentResponse->state->message ?? 'Not provided',
         ]);
     }
 
-    public function paymentSucceeded(string $lpaId, string $gatewayReference, string $payReference): void
+    public function paymentSucceeded(string $lpaId, string $gatewayReference, Payment $paymentResponse, ?string $message = null): void
     {
-        $this->log('Payment succeeded', self::PAYMENT_SUCCEEDED, [], [
+        $this->log($message ?? 'Payment succeeded', self::PAYMENT_SUCCEEDED, [], [
             'lpa_id' => $lpaId,
             'gateway_reference' => $gatewayReference,
-            'pay_reference' => $payReference,
+            'pay_reference' => $paymentResponse->reference,
+            'has_email' => ($paymentResponse->email ?? '') !== '',
         ]);
     }
 
-    /**
-     * @param string $reason the status of the payment, one of "failed", "cancelled", "error" returned by GOVUK Pay
-     */
-    public function paymentUnsuccessful(string $lpaId, string $gatewayReference, string $reason): void
-    {
-        $this->log('Payment unsuccessful', self::PAYMENT_UNSUCCESSFUL, ['Reason' => $reason], [
+    public function paymentUnsuccessful(
+        string $lpaId,
+        string $gatewayReference,
+        Payment $paymentResponse
+    ): void {
+        $this->log('Payment unsuccessful', self::PAYMENT_UNSUCCESSFUL, ['Reason' => $paymentResponse->state->status], [
             'lpa_id' => $lpaId,
             'gateway_reference' => $gatewayReference,
+            'error_code' => $paymentResponse->state->code ?? 'Not provided',
+            'error_description' => $paymentResponse->state->message ?? 'Not provided',
         ]);
     }
 

@@ -77,7 +77,6 @@ class MopUpPaymentsCommand extends Command
                             $lpa->getPayment()->setMethod(Payment::PAYMENT_TYPE_CARD);
                             $lpa->getPayment()->setReference($payment->reference);
                             $lpa->getPayment()->setDate(new DateTime());
-                            $lpa->getPayment()->setAmount($payment->amount);
 
                             $govPayEmail = $payment->email;
                             $lpa->getPayment()->setEmail($govPayEmail !== null && trim($govPayEmail) !== ''
@@ -95,7 +94,7 @@ class MopUpPaymentsCommand extends Command
                         $this->metricsLogger->paymentSucceededMopUp(
                             (string) $lpa->getId(),
                             $gatewayReference,
-                            $payment->reference ?? ''
+                            $payment
                         );
                     }
                     break;
@@ -120,7 +119,7 @@ class MopUpPaymentsCommand extends Command
                     $this->metricsLogger->paymentUnsuccessfulMopUp(
                         (string) $lpa->getId(),
                         $gatewayReference,
-                        $payment->state->status
+                        $payment,
                     );
                     break;
 

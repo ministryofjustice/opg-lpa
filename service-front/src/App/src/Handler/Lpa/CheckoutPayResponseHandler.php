@@ -15,6 +15,7 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Form\FormElementManager;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\Logging\MetricsLogger;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -39,7 +40,8 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
         private readonly TemplateRendererInterface $renderer,
         private readonly LoggerInterface $logger,
         private readonly CardPayments $cardPayments,
-        private readonly CheckoutHelper $checkoutHelper
+        private readonly CheckoutHelper $checkoutHelper,
+        private readonly MetricsLogger $metricsLogger,
     ) {
     }
 
@@ -77,11 +79,11 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
         }
 
         if (!$paymentResponse->isSuccess()) {
-            $this->logger->info('PayResponse: payment not successful, rendering failure/cancel page', [
-                'lpa_id'     => $lpa->getId(),
-                'state_code' => $paymentResponse->state->code,
-                'status'    => $paymentResponse->state->status,
-            ]);
+            $this->metricsLogger->paymentUnsuccessful(
+                (string) $lpa->getId(),
+                $gatewayReference,
+                $paymentResponse
+            );
 
             /** @var \App\Form\Lpa\BlankMainFlowForm $form */
             $form = $this->formElementManager->get('App\Form\Lpa\BlankMainFlowForm', [
@@ -108,19 +110,14 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
             return new HtmlResponse($html);
         }
 
-        $this->logger->info('PayResponse: payment successful, recording on LPA', [
-            'lpa_id'            => $lpa->getId(),
-            'gateway_reference' => $gatewayReference,
-            'has_email'        => ($paymentResponse->email ?? '') !== '',
-        ]);
-
         // Payment succeeded at GovPay — record it on the LPA.
         $recorded = $this->cardPayments->recordSuccessfulPayment($lpa, $paymentResponse, $lpa->getVersion());
 
-        $this->logger->info('PayResponse: updateApplication result', [
-            'lpa_id'   => $lpa->getId(),
-            'success' => $recorded,
-        ]);
+        $this->metricsLogger->paymentSucceeded(
+            (string) $lpa->getId(),
+            $gatewayReference,
+            $paymentResponse,
+        );
 
         return $this->checkoutHelper->finishCheckout($lpa, $request, $lpa->getVersion() + 1);
     }

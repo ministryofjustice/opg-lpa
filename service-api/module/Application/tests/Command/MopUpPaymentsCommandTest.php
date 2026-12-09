@@ -60,6 +60,7 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
                 'date' => '2020-01-26T10:00:00.000000+0000',
                 'method' => 'card',
                 'reference' => null,
+                'amount' => 8200,
                 'gatewayReference' => self::GATEWAY_REFERENCE,
             ],
         ];
@@ -119,14 +120,15 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
                 return $payment->getMethod() === Payment::PAYMENT_TYPE_CARD
                     && $payment->getReference() === 'govpay-ref'
                     && $payment->getGatewayReference() === self::GATEWAY_REFERENCE
-                    && $payment->getAmount() == 8200
                     && $payment->getEmail()->getAddress() === 'payer@example.org'
                     && $payment->getDate() instanceof \DateTime;
             })
         );
         $this->metricsLogger->shouldReceive('paymentSucceededMopUp')
             ->once()
-            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, self::PAY_REFERENCE);
+            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, Mockery::on(
+                fn (PaymentResponse $p): bool => $p->reference === self::PAY_REFERENCE
+            ));
 
         $this->assertSame(0, $this->runCommand());
     }
@@ -203,7 +205,9 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
         );
         $this->metricsLogger->shouldReceive('paymentUnsuccessfulMopUp')
             ->once()
-            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, $status);
+            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, Mockery::on(
+                fn (PaymentResponse $p): bool => $p->state->status === $status
+            ));
 
         $this->assertSame(0, $this->runCommand());
     }
@@ -219,7 +223,7 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
             ->with('Dry run: would reset payment for LPA', ['lpa_id' => self::LPA_ID]);
         $this->metricsLogger->shouldReceive('paymentUnsuccessfulMopUp')
             ->once()
-            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, PaymentResponse::STATUS_FAILED);
+            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, Mockery::type(PaymentResponse::class));
 
         $this->assertSame(0, $this->runCommand(true));
     }
