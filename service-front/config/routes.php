@@ -5,9 +5,6 @@ declare(strict_types=1);
 use App\Handler\AboutYouHandler;
 use App\Handler\AccessibilityHandler;
 use App\Handler\CannotLinkAccountHandler;
-use App\Handler\ChangeEmailAddressHandler;
-use App\Handler\ChangePasswordHandler;
-use App\Handler\ConfirmRegistrationHandler;
 use App\Handler\ContactHandler;
 use App\Handler\CookiesHandler;
 use App\Handler\DashboardHandler;
@@ -19,7 +16,6 @@ use App\Handler\EnableCookieHandler;
 use App\Handler\ExistingAccountHandler;
 use App\Handler\FeedbackHandler;
 use App\Handler\FeedbackThanksHandler;
-use App\Handler\ForgotPasswordHandler;
 use App\Handler\GuidanceHandler;
 use App\Handler\HealthCheckHandler;
 use App\Handler\HealthCheckDependenciesHandler;
@@ -31,7 +27,6 @@ use App\Handler\JoinSharedSpaceHandler;
 use App\Handler\KeepYourLpasHandler;
 use App\Handler\LinkAccountHandler;
 use App\Handler\LinkAccountResetPasswordHandler;
-use App\Handler\LoginHandler;
 use App\Handler\LogoutHandler;
 use App\Handler\LpaTypeHandler;
 use App\Handler\Lpa\ApplicantHandler;
@@ -93,9 +88,6 @@ use App\Handler\OneLoginJwksHandler;
 use App\Handler\OneLoginSignInHandler;
 use App\Handler\PostcodeHandler;
 use App\Handler\PrivacyHandler;
-use App\Handler\RedirectToSignInHandler;
-use App\Handler\RegisterHandler;
-use App\Handler\ResendActivationEmailHandler;
 use App\Handler\ResetPasswordHandler;
 use App\Handler\RevokeMemberInviteHandler;
 use App\Handler\SessionExpiryHandler;
@@ -109,7 +101,6 @@ use App\Handler\TermsChangedHandler;
 use App\Handler\TermsHandler;
 use App\Handler\Testing\CypressFixtureHandler;
 use App\Handler\TypeHandler;
-use App\Handler\VerifyEmailAddressHandler;
 use App\Handler\WhichBestDescribesYouHandler;
 use App\Handler\YourDetailsHandler;
 use App\Middleware\LpaLoaderMiddleware;
@@ -118,9 +109,6 @@ use Mezzio\MiddlewareFactory;
 use Psr\Container\ContainerInterface;
 
 return static function (Application $app, MiddlewareFactory $factory, ContainerInterface $container): void {
-    $passwordSignInEnabled = App\Feature::PasswordSignIn->isEnabled();
-    $passwordPage = static fn (string $handler): string => $passwordSignInEnabled ? $handler : RedirectToSignInHandler::class;
-
     $app->get('/health-check', HealthCheckHandler::class, 'health-check')
         ->setOptions(['unauthenticated_route' => true]);
     $app->get('/health-check/service', HealthCheckServiceHandler::class, 'health-check.service')
@@ -153,18 +141,8 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
     $app->get('/stats', StatsHandler::class, 'stats')
         ->setOptions(['unauthenticated_route' => true]);
 
-    $app->route('/login[/{state:(?:timeout|internal-system-error)}]', $passwordPage(LoginHandler::class), ['GET', 'POST'], 'application.login')
-        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
     $app->get('/logout', LogoutHandler::class, 'application.logout')
         ->setOptions(['unauthenticated_route' => true]);
-    $app->route('/signup', $passwordPage(RegisterHandler::class), ['GET', 'POST'], 'register')
-        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-    $app->get('/signup/confirm/{token:[a-zA-Z0-9]+}', ConfirmRegistrationHandler::class, 'register/confirm')
-        ->setOptions(['unauthenticated_route' => true]);
-    $app->route('/signup/resend-email', $passwordPage(ResendActivationEmailHandler::class), ['GET', 'POST'], 'register/resend-email')
-        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
-    $app->route('/forgot-password', $passwordPage(ForgotPasswordHandler::class), ['GET', 'POST'], 'forgot-password')
-        ->setOptions(['unauthenticated_route' => true, 'csrf' => true]);
     $app->route(
         '/forgot-password/reset[/{token:[^\r\n]*}]',
         ResetPasswordHandler::class,
@@ -260,8 +238,6 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
 
     $app->get('/deleted', DeletedAccountHandler::class, 'deleted')
         ->setOptions(['unauthenticated_route' => true]);
-    $app->get('/user/change-email-address/verify/{token:[a-zA-Z0-9]+}', $passwordPage(VerifyEmailAddressHandler::class), 'user/change-email-address/verify')
-        ->setOptions(['unauthenticated_route' => true]);
 
     // Authenticated routes
     $app->get('/user/dashboard', $factory->pipeline(LpaLoaderMiddleware::class, DashboardHandler::class), 'user/dashboard');
@@ -269,8 +245,6 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
     $app->route('/user/dashboard/create[/{lpa-id:\d+}]', CreateLpaHandler::class, ['GET', 'POST'], 'user/dashboard/create-lpa');
     $app->route('/user/about-you[/{new}]', AboutYouHandler::class, ['GET', 'POST'], 'user/about-you')
         ->setOptions(['allowIncompleteUser' => true]);
-    $app->route('/user/change-password', $passwordPage(ChangePasswordHandler::class), ['GET', 'POST'], 'user/change-password');
-    $app->route('/user/change-email-address', $passwordPage(ChangeEmailAddressHandler::class), ['GET', 'POST'], 'user/change-email-address');
     $app->route('/user/delete', DeleteAccountHandler::class, ['GET', 'POST'], 'user/delete');
     $app->route('/user/delete/confirm', DeleteAccountConfirmHandler::class, ['GET', 'POST'], 'user/delete-confirm');
     $app->route('/user/dashboard/new-terms', TermsChangedHandler::class, ['GET', 'POST'], 'user/dashboard/terms-changed');

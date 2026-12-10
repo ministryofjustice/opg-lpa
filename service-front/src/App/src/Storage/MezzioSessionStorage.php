@@ -12,9 +12,8 @@ use Mezzio\Session\SessionInterface;
 /**
  * Laminas authentication storage backed by the Mezzio session.
  *
- * Serialises/deserialises the User identity to/from the flat 'identity' key
- * already used by LoginHandler, so a single canonical session representation
- * is shared across all Mezzio code.
+ * Serialises/deserialises the User identity to/from the flat 'identity' key,
+ * so a single canonical session representation is shared across all Mezzio code.
  *
  * The session is injected per-request by IdentityTokenRefreshMiddleware via
  * setSession(), before any call to read()/write()/clear().

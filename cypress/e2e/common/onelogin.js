@@ -85,7 +85,7 @@ Then(`I am on the mock One Login page`, checkOnMockOneLoginPage);
 Then(`I continue through mock One Login`, continueThroughMockOneLogin);
 
 When(`I sign in through mock One Login with a new Make account`, () => {
-  cy.get('[data-cy="onelogin-signin-button"]').click();
+  cy.get('[data-cy="onelogin-continue-button"]').click();
   checkOnMockOneLoginPage();
   continueThroughMockOneLogin();
   sayIMakeLpasFor('myself, family or friends');
@@ -105,6 +105,56 @@ function continueThroughMockOneLoginAs(email) {
   });
 
   repairA11yCheckedPagesAfterOrigin();
+}
+
+function startOneLoginSignIn() {
+  cy.get('[data-cy="onelogin-continue-button"]').click();
+}
+
+// The mock derives the One Login sub from the email, so an account linked once stays linked. An
+// account not linked yet is linked here with its password, as a user keeping their LPAs would.
+function signInAs(email, password) {
+  continueThroughMockOneLoginAs(email);
+
+  cy.location('origin').should('eq', new URL(Cypress.config('baseUrl')).origin);
+  cy.location('pathname').should('not.match', /^\/auth\//);
+  cy.location('pathname').then((pathname) => {
+    if (pathname !== '/which-best-describes-you') {
+      return;
+    }
+
+    sayIMakeLpasFor('myself, family or friends');
+    sayWhetherIHaveAnAccount('Yes, I already have an account');
+    sayWhetherIKeepMyLpas('Yes');
+    fillCredentialsAndSubmit(email, password);
+    cy.location('pathname').should('not.eq', '/link-account');
+  });
+}
+
+export function signInThroughMockOneLogin(email, password) {
+  cy.visit('/home');
+  startOneLoginSignIn();
+  signInAs(email, password);
+}
+
+// For a page that has already sent a signed-out user to sign in, so it can send them back.
+export function signInThroughMockOneLoginFromCurrentPage(email, password) {
+  startOneLoginSignIn();
+  signInAs(email, password);
+}
+
+// Creates a Make account the way a new user does, ending signed in on the dashboard.
+export function signUpThroughMockOneLogin(email) {
+  cy.visit('/home');
+  startOneLoginSignIn();
+  continueThroughMockOneLoginAs(email);
+  sayIMakeLpasFor('myself, family or friends');
+  sayWhetherIHaveAnAccount('No, I am new to this service');
+  cy.url().should('eq', Cypress.config().baseUrl + '/your-details');
+  enterMyDetails();
+  enterMyAddressManually();
+  saveMyDetails();
+  checkSignedIn();
 }
 
 When(/I log in through Onelogin as the newly created fixture user/, () => {
@@ -147,7 +197,7 @@ When(/I log in through Onelogin as a random user/, () => {
 });
 
 When(`I sign in through mock One Login to keep my existing Make account`, () => {
-  cy.get('[data-cy="onelogin-signin-button"]').click();
+  cy.get('[data-cy="onelogin-continue-button"]').click();
   checkOnMockOneLoginPage();
   continueThroughMockOneLogin();
   sayIMakeLpasFor('myself, family or friends');
@@ -306,10 +356,6 @@ When(`I link the newly created fixture users Make account with my new password`,
   });
 });
 
-When(`I link the {string} test users Make account`, (name) => {
-  fillCredentialsAndSubmit(Cypress.env(name + '-user'), Cypress.env(name + '-password'));
-});
-
 When(`I attempt to sign in to my existing Make account with the newly created fixture users incorrect password`, () => {
   cy.get('@fixtureUser').then(({ email }) => {
     fillCredentialsAndSubmit(email, 'this-is-the-wrong-password');
@@ -367,7 +413,6 @@ When(
   (account) => {
     const email = oneLoginLinkEmail(account);
 
-    cy.visit('/forgot-password');
     cy.get('[data-cy=email]').clear().type(email);
     cy.get('[data-cy=email_confirm]').clear().type(email);
     cy.get('[data-cy=email-me-the-link]').click();
@@ -393,28 +438,23 @@ When(`I use the password reset link for the newly created fixture user`, () => {
   });
 });
 
-function signInWithIncorrectPassword(email, attempts) {
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    cy.visit('/login');
-    cy.get('[data-cy=login-email]').clear().type(email);
-    cy.get('[data-cy=login-password]').clear().type('this-is-the-wrong-password');
-    cy.get('[data-cy=login-submit-button]').click();
-  }
-}
-
-When(
-  `I attempt to sign in {int} times with an incorrect password as the {string} account`,
-  (attempts, account) => {
-    signInWithIncorrectPassword(oneLoginLinkEmail(account), attempts);
-  },
-);
-
-// Five failed attempts lock a password account (Authentication\Service::MAX_ALLOWED_LOGIN_ATTEMPTS),
-// but only the next attempt is told so.
+// Five failed attempts lock a password account (Authentication\Service::MAX_ALLOWED_LOGIN_ATTEMPTS).
+// Linking checks the password the same way, so failing to link five times locks it too.
 Given(`the newly created fixture user has locked their account`, () => {
   cy.get('@fixtureUser').then(({ email }) => {
-    signInWithIncorrectPassword(email, 6);
-    cy.contains('This user account has been locked').should('exist');
+    cy.visit('/home');
+    startOneLoginSignIn();
+    continueThroughMockOneLogin();
+    sayIMakeLpasFor('myself, family or friends');
+    sayWhetherIHaveAnAccount('Yes, I already have an account');
+    sayWhetherIKeepMyLpas('Yes');
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      fillCredentialsAndSubmit(email, 'this-is-the-wrong-password');
+      cy.location('pathname').should('eq', '/cannot-link-account');
+      cy.get('[data-cy=cannot-link-try-again]').click();
+      sayWhetherIKeepMyLpas('Yes');
+    }
   });
 });
 

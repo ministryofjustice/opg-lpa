@@ -16,8 +16,4 @@ export function openEmailAndVisitLink(type, identifier) {
   if (type === 'passwordreset') {
     cy.visit(`/forgot-password/reset/${token}`);
   }
-
-  if (type === 'activation') {
-    cy.visit(`/signup/confirm/${token}`);
-  }
 }

@@ -1,7 +1,7 @@
 @Signup
 Feature: Signup
 
-    I want to be able to sign up
+    I want to be able to create a Make account through GOV.UK One Login
 
     # Ensure that this file contains no scenarios which generate fixtures
     # (typically marked with @CleanupFixtures)
@@ -11,30 +11,8 @@ Feature: Signup
     Background:
         Given I ignore application exceptions
 
-    Scenario: Go to the create account page
-        Given I visit "/signup"
-        Then I should not find links in the page which open in new tabs without notifying me
-
-    Scenario: Sign up with automatically generated test username and password
+    Scenario: Sign up through One Login with an automatically generated test email
         Given I sign up standard test user
-        Then I see "Please check your email" in the title
-        And I see standard test user in the page text
-        And I use activation email to visit the link
-        And I see "Account activated" in the title
-        And I visit link containing "sign in"
-        Then I am taken to the login page
-
-    Scenario: Valid About Me details
-        Given I log in as standard test user
-        And I force fill out
-          | name-title| Mr |
-          | name-first| Chris |
-          | name-last| Smith |
-          | dob-date-day| 1 |
-          | dob-date-month| 12 |
-          | dob-date-year| 1982 |
-          | address-address1| 12 Highway Close |
-          | address-postcode| PL45 9JA |
-        And I click "save"
+        When I log in as standard test user
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page

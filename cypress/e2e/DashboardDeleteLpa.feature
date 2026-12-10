@@ -7,21 +7,8 @@ Feature: DashboardDeleteLpa
         Given I ignore application exceptions
 
     Scenario: Sign up with new user, create LPA, delete LPA (LPAL-840)
-        Given I sign up "DashboardDeleteLpaUser" test user with password "Pass12345678"
-        When I use activation email for "DashboardDeleteLpaUser" to visit the link
-        Then I see "Account activated" in the title
-
-        Given I log in as "DashboardDeleteLpaUser" test user
-        And I force fill out
-          | name-title| Mr |
-          | name-first| Partytime |
-          | name-last| Chellingston |
-          | dob-date-day| 3 |
-          | dob-date-month| 3 |
-          | dob-date-year| 1959 |
-          | address-address1| 14 HEREBENENENEFORD CLOSE |
-          | address-postcode| PC38 8PA |
-        And I click "save"
+        Given I sign up "DashboardDeleteLpaUser" test user
+        And I log in as "DashboardDeleteLpaUser" test user
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page
 

@@ -30,12 +30,9 @@ Feature: HTML and JS prevent common exploits
     Then the request is rejected as a CSRF failure
 
     Examples:
-      | path                 |
-      | /login               |
-      | /signup              |
-      | /signup/resend-email |
-      | /forgot-password     |
-      | /send-feedback       |
+      | path                                       |
+      | /forgot-password/reset/aaaaaaaaaaaaaaaaaaaa |
+      | /send-feedback                             |
 
   @RequiresOneLogin
   Scenario Outline: A One Login linking form rejects a missing CSRF token
@@ -52,12 +49,12 @@ Feature: HTML and JS prevent common exploits
       | /cannot-link-account         |
       | /link-account/reset-password |
 
-  Scenario: Signing in with the wrong CSRF token is rejected
-    When I post to "/login" with an invalid CSRF token
+  Scenario: Sending feedback with the wrong CSRF token is rejected
+    When I post to "/send-feedback" with an invalid CSRF token
     Then the request is rejected as a CSRF failure
     And the CSRF error is shown
 
-  Scenario: The sign-in page issues a usable token
-    Given I visit "/login"
+  Scenario: The feedback page issues a usable token
+    Given I visit "/send-feedback"
     Then the page carries a CSRF token
-    And signing in with that token is not rejected as a CSRF failure
+    And sending feedback with that token is not rejected as a CSRF failure

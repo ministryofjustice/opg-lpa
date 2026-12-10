@@ -9,29 +9,6 @@ Feature: Change User Personal Details
         Given Ordnance Survey postcode lookup responses are stubbed out for good postcode NG2 1AR
         And Ordnance Survey postcode lookup responses are stubbed out for bad postcode blah
 
-    # for Password changes , see seperate Password.feature
-    @focus
-    Scenario: Change email
-        Given I ignore application exceptions
-        And I create a new user with 0 LPAs
-        When I log in as the newly created fixture user
-        And I visit "/user/change-email-address"
-        And I see "email_current" prepopulated with the fixture user's email
-        When I try to change email address as the fixture user with a mismatch
-        Then I am taken to "/user/change-email-address"
-        And I see in the page text
-            | There is a problem |
-            | Enter matching email addresses |
-        And I see "Error" in the title
-        When I try to change to invalid email address as the fixture user
-        Then I am taken to "/user/change-email-address"
-        And I see in the page text
-            | There is a problem |
-            | Enter a valid email address |
-        And I see "Error" in the title
-        When I try to change email address correctly as the fixture user
-        Then I see "We’ve emailed a link to anewemail@digital.justice.gov.uk. You’ll need to click on the link so we know this email address is correct" in the page text
-
     @focus
     Scenario: Change address
         Given I ignore application exceptions

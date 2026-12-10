@@ -6,20 +6,20 @@ Feature: One Login Sign In
   Then I am directed to One Login to access or create an account
 
   Background:
-    Given I visit "/login"
+    Given I visit "/home"
 
   Scenario: The login page offers GOV.UK One Login
-    Then I can find "onelogin-signin-button" and it is visible
+    Then I can find "onelogin-continue-button" and it is visible
 
   Scenario: Starting sign in redirects to the One Login authorize endpoint
     Then starting One Login sign in redirects to the authorize endpoint
 
   Scenario: Continuing from the login page goes straight to One Login
-    Then I click "onelogin-signin-button"
+    Then I click "onelogin-continue-button"
     And I am on the mock One Login page
 
   Scenario: Signing in through One Login as a new user starts onboarding
-    Then I click "onelogin-signin-button"
+    Then I click "onelogin-continue-button"
     And I am on the mock One Login page
     And I continue through mock One Login
     And I am asked which best describes me

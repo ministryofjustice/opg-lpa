@@ -4,7 +4,6 @@ namespace AuthTest\Model\Service;
 
 use Application\Model\DataAccess\Repository\User\UpdatePasswordUsingTokenError;
 use Application\Model\DataAccess\Repository\User\UserRepositoryInterface;
-use Application\Model\Service\Authentication\Service as AuthenticationService;
 use Application\Model\Service\Password\Service as PasswordService;
 use ApplicationTest\Model\Service\AbstractServiceTestCase;
 use Application\Model\DataAccess\Postgres\UserModel as User;
@@ -19,92 +18,12 @@ class ServiceTest extends AbstractServiceTestCase
      */
     private $authUserRepository;
 
-    /**
-     * @var MockInterface|AuthenticationService
-     */
-    private $authenticationService;
-
     protected function setUp(): void
     {
         parent::setUp();
 
         //  Set up the services so they can be enhanced for each test
         $this->authUserRepository = Mockery::mock(UserRepositoryInterface::class);
-
-        $this->authenticationService = Mockery::mock(AuthenticationService::class);
-    }
-
-    public function testChangePasswordNullUser()
-    {
-        $this->setUserDataSourceGetByIdExpectation(1, null);
-
-        $service = new PasswordService();
-        $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
-
-        $result = $service->changePassword(1, 'test', 'new');
-
-        $this->assertEquals('user-not-found', $result);
-    }
-
-    public function testChangePasswordInvalidNewPassword()
-    {
-        $user = new User([]);
-
-        $this->setUserDataSourceGetByIdExpectation(1, $user);
-
-        $service = new PasswordService();
-        $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
-
-        $result = $service->changePassword(1, 'test', 'invalid');
-
-        $this->assertEquals('invalid-new-password', $result);
-    }
-
-    public function testChangePasswordInvalidUserCredentials()
-    {
-        $user = new User([
-            'password_hash' => password_hash('valid', PASSWORD_DEFAULT)
-        ]);
-
-        $this->setUserDataSourceGetByIdExpectation(1, $user);
-
-        $service = new PasswordService();
-        $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
-
-        $result = $service->changePassword(1, 'invalid', 'Password123');
-
-        $this->assertEquals('invalid-user-credentials', $result);
-    }
-
-    public function testChangePasswordValid()
-    {
-        $user = new User([
-            'id' => 1,
-            'identity' => 'test@test.com',
-            'password_hash' => password_hash('valid', PASSWORD_DEFAULT)
-        ]);
-
-        $this->setUserDataSourceGetByIdExpectation(1, $user);
-
-        $this->authUserRepository->shouldReceive('setNewPassword')
-            ->withArgs(function ($userId, $passwordHash) {
-                return $userId === "1" && password_verify('Password123', $passwordHash);
-            })->once();
-
-        $this->authenticationService->shouldReceive('withPassword')
-            ->withArgs(['test@test.com', 'Password123', true])->once()
-            ->andReturn([]);
-
-        $service = new PasswordService();
-        $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
-
-        $result = $service->changePassword(1, 'valid', 'Password123');
-
-        $this->assertEquals([], $result);
     }
 
     public function testGenerateTokenRefusesAnAccountLinkedToOneLogin()
@@ -121,7 +40,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $this->assertEquals(
             PasswordService::ACCOUNT_USES_ONE_LOGIN,
@@ -146,7 +64,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $this->assertEquals(
             PasswordService::ACCOUNT_USES_ONE_LOGIN,
@@ -167,31 +84,10 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $this->assertEquals(
             'invalid-token',
             $service->updatePasswordUsingToken('reset-token', 'NewPassword123'),
-        );
-    }
-
-    public function testChangePasswordRefusesAOneLoginAccount()
-    {
-        $this->setUserDataSourceGetByIdExpectation(1, new User([
-            'id' => 1,
-            'identity' => 'linked@test.com',
-            'one_login_sub' => 'urn:fdc:gov.uk:2022:abc',
-        ]));
-
-        $this->authUserRepository->shouldNotReceive('setNewPassword');
-
-        $service = new PasswordService();
-        $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
-
-        $this->assertEquals(
-            'invalid-user-credentials',
-            $service->changePassword(1, 'anything', 'NewPassword123'),
         );
     }
 
@@ -203,7 +99,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->generateToken('unit@test.com');
 
@@ -219,7 +114,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->generateToken('unit@test.com');
 
@@ -255,7 +149,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->generateToken('unit@test.com');
 
@@ -282,7 +175,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
         $service->setUseHashTokens(true);
 
         $result = $service->generateToken('unit-hashed@test.com');
@@ -294,7 +186,6 @@ class ServiceTest extends AbstractServiceTestCase
     {
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->updatePasswordUsingToken('token', 'invalid');
 
@@ -307,7 +198,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->updatePasswordUsingToken('invalid', 'Password123');
 
@@ -327,7 +217,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->updatePasswordUsingToken('token', 'Password123');
 
@@ -348,7 +237,6 @@ class ServiceTest extends AbstractServiceTestCase
 
         $service = new PasswordService();
         $service->setUserRepository($this->authUserRepository);
-        $service->setAuthenticationService($this->authenticationService);
 
         $result = $service->updatePasswordUsingToken('token', 'Password123');
 

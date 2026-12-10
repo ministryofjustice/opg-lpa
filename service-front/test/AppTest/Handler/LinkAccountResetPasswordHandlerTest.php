@@ -128,7 +128,7 @@ class LinkAccountResetPasswordHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/forgot-password/email-sent.twig',
-                ['email' => 'test@example.com', 'accountNotActivated' => false],
+                ['email' => 'test@example.com'],
             )
             ->willReturn('<html>email sent</html>');
 

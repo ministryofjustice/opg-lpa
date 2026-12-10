@@ -21,53 +21,13 @@ class PasswordControllerTest extends AbstractAuthControllerTestCase
     private function getPasswordController(array $requestContent = []): PasswordController
     {
         return $this->dispatchController(
-            new PasswordController($this->service, $this->authenticationService, $this->metrics, $this->logger),
+            new PasswordController($this->service, $this->metrics, $this->logger),
             $requestContent,
         );
     }
 
-    public function testChangeActionWithPassword()
-    {
-        $userId = 'abcdef123456';
-        $currentPassword = 'P@55word';
-        $newPassword = 'NewP@55word';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
-
-        $this->setToken('tokenval123', $userId);
-
-        $this->service->shouldReceive('changePassword')
-            ->with($userId, $currentPassword, $newPassword)
-            ->andReturn([])
-            ->once();
-        $this->logger->shouldReceive('info')
-            ->once()
-            ->with('User successfully changed their password');
-
-        /** @var PasswordController $controller */
-        $controller = $this->getPasswordController([
-            'currentPassword' => $currentPassword,
-            'newPassword'     => $newPassword,
-        ]);
-
-        $result = $controller->changeAction();
-
-        $this->assertInstanceOf(Json::class, $result);
-    }
-
     public function testChangeActionFailedNoNewPassword()
     {
-        $userId = null;
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
 
         /** @var PasswordController $controller */
         $controller = $this->getPasswordController();
@@ -83,111 +43,10 @@ class PasswordControllerTest extends AbstractAuthControllerTestCase
         $this->assertEquals('Missing New Password', $data['detail']);
     }
 
-    public function testChangeActionWithPasswordFailedMissingCurrentPassword()
-    {
-        $userId = 'abcdef123456';
-        $newPassword = 'NewP@55word';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
-
-        /** @var PasswordController $controller */
-        $controller = $this->getPasswordController([
-            'newPassword'     => $newPassword,
-        ]);
-
-        /** @var ApiProblem $result */
-        $result = $controller->changeAction();
-
-        $this->assertInstanceOf(ApiProblem::class, $result);
-
-        $data = $result->toArray();
-
-        $this->assertEquals(400, $data['status']);
-        $this->assertEquals('Missing Current Password', $data['detail']);
-    }
-
-    public function testChangeActionWithPasswordFailedAuthFail()
-    {
-        $userId = 'abcdef123456';
-        $currentPassword = 'P@55word';
-        $newPassword = 'NewP@55word';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
-
-        $this->setToken('tokenval123', $userId, false);
-
-        /** @var PasswordController $controller */
-        $controller = $this->getPasswordController([
-            'currentPassword' => $currentPassword,
-            'newPassword'     => $newPassword,
-        ]);
-
-        /** @var ApiProblem $result */
-        $result = $controller->changeAction();
-
-        $this->assertInstanceOf(ApiProblem::class, $result);
-
-        $data = $result->toArray();
-
-        $this->assertEquals(401, $data['status']);
-        $this->assertEquals('invalid-token', $data['detail']);
-    }
-
-    public function testChangeActionWithPasswordFailedError()
-    {
-        $userId = 'abcdef123456';
-        $currentPassword = 'P@55word';
-        $newPassword = 'NewP@55word';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
-
-        $this->setToken('tokenval123', $userId);
-
-        $this->service->shouldReceive('changePassword')
-            ->with($userId, $currentPassword, $newPassword)
-            ->andReturn('Big big error')
-            ->once();
-
-        /** @var PasswordController $controller */
-        $controller = $this->getPasswordController([
-            'currentPassword' => $currentPassword,
-            'newPassword'     => $newPassword,
-        ]);
-
-        /** @var ApiProblem $result */
-        $result = $controller->changeAction();
-
-        $this->assertInstanceOf(ApiProblem::class, $result);
-
-        $data = $result->toArray();
-
-        $this->assertEquals(401, $data['status']);
-        $this->assertEquals('Big big error', $data['detail']);
-    }
-
     public function testChangeActionWithToken()
     {
-        $userId = null;
         $newPassword = 'NewP@55word';
         $passwordToken = 'qwertyuiopoiuytrewq';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
 
         $this->service->shouldReceive('updatePasswordUsingToken')
             ->with($passwordToken, $newPassword)
@@ -209,14 +68,7 @@ class PasswordControllerTest extends AbstractAuthControllerTestCase
 
     public function testChangeActionWithTokenFailedNoPasswordToken()
     {
-        $userId = null;
         $newPassword = 'P@55word';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
 
         /** @var PasswordController $controller */
         $controller = $this->getPasswordController([
@@ -236,15 +88,8 @@ class PasswordControllerTest extends AbstractAuthControllerTestCase
 
     public function testChangeActionWithTokenFailedInvalidPasswordToken()
     {
-        $userId = null;
         $newPassword = 'P@55word';
         $passwordToken = 'invalidPswdTok';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
 
         $this->service->shouldReceive('updatePasswordUsingToken')
             ->with($passwordToken, $newPassword)
@@ -270,15 +115,8 @@ class PasswordControllerTest extends AbstractAuthControllerTestCase
 
     public function testChangeActionWithTokenFailedInvalidPassword()
     {
-        $userId = null;
         $newPassword = 'InvalidP@55word';
         $passwordToken = 'qwertyuiopoiuytrewq';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
 
         $this->service->shouldReceive('updatePasswordUsingToken')
             ->with($passwordToken, $newPassword)
@@ -304,15 +142,8 @@ class PasswordControllerTest extends AbstractAuthControllerTestCase
 
     public function testChangeActionWithTokenFailedUnknownError()
     {
-        $userId = null;
         $newPassword = 'NewP@55word';
         $passwordToken = 'qwertyuiopoiuytrewq';
-
-        //  Set up the user ID in the params plugin
-        $this->params->shouldReceive('fromRoute')
-            ->with('userId')
-            ->andReturn($userId)
-            ->once();
 
         $this->service->shouldReceive('updatePasswordUsingToken')
             ->with($passwordToken, $newPassword)

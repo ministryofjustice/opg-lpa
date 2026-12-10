@@ -84,9 +84,8 @@ class DashboardHandlerTest extends TestCase
      * redirected to create an LPA. Also covers the brand-new-account scenario, which reaches
      * this handler by the same route.
      *
-     * The ticket's shared-space scenarios are NOT covered here and need no change: sign-in
-     * sends a shared-space member to /shared-space/dashboard instead (LoginHandler:47), which
-     * is served by SharedSpaceDashboardHandler and has never had this redirect.
+     * Shared-space members never reach this: the handler sends them to /shared-space/dashboard
+     * first (see testRedirectsToSharedSpaceDashboardIfInSpace).
      */
     public function testRendersDashboardWhenNoLpas(): void
     {

@@ -4,8 +4,8 @@
   const moj = window.moj;
   const $ = window.$;
 
-  // Applies to /login /signup and /user/change-password
-  // on change password page there are two show / hide links
+  // Applies to /link-account and /forgot-password/reset
+  // on the reset password page the link also hides the confirm password field
   moj.Modules.PasswordHide = {
     init: function () {
       const link = $('.js-showHidePassword');

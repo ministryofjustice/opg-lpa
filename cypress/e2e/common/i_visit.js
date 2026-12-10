@@ -17,11 +17,6 @@ Given(`I visit {string} without being logged in`, (url) => {
   cy.location('pathname').should('match', /^\/home(\/|$)/);
 });
 
-Then(`I visit the login page`, () => {
-  // we do not require extra checks on login page
-  cy.visit('/login');
-});
-
 Then(`I visit the dashboard`, () => {
   cy.visit('/user/dashboard');
 });
