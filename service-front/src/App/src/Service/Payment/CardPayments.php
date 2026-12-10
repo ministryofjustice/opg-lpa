@@ -11,6 +11,7 @@ use DateTime;
 use MakeShared\DataModel\Common\EmailAddress;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\Logging\MetricsLogger;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -31,6 +32,7 @@ class CardPayments
         private readonly GovPayClient $paymentClient,
         private readonly LpaApplicationService $lpaApplicationService,
         private readonly LoggerInterface $logger,
+        private readonly MetricsLogger $metricsLogger,
     ) {
     }
 
@@ -118,6 +120,11 @@ class CardPayments
         $lpa->getPayment()->setMethod(Payment::PAYMENT_TYPE_CARD);
         $lpa->getPayment()->setReference($govPayPayment->reference);
         $lpa->getPayment()->setDate(new DateTime());
+        $lpa->getPayment()->setAmountPaid($govPayPayment->amount);
+
+        if (intval(round($lpa->getPayment()->getAmount())) * 100 !== $lpa->getPayment()->getAmountPaid()) {
+            $this->metricsLogger->paymentMismatchAmount($lpa->getId());
+        }
 
         $govPayEmail = $govPayPayment->email ?? null;
 

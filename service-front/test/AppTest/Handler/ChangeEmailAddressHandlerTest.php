@@ -122,7 +122,7 @@ class ChangeEmailAddressHandlerTest extends TestCase
         $this->userService
             ->expects($this->once())
             ->method('requestEmailUpdate')
-            ->with('new@example.com', 'current@example.com')
+            ->with('new@example.com')
             ->willReturn(true);
 
         $this->renderer
@@ -160,7 +160,7 @@ class ChangeEmailAddressHandlerTest extends TestCase
         $this->userService
             ->expects($this->once())
             ->method('requestEmailUpdate')
-            ->with('new@example.com', 'current@example.com')
+            ->with('new@example.com')
             ->willReturn('Email address already in use');
 
         $this->renderer

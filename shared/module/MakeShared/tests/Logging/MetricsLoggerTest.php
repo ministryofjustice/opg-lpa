@@ -396,6 +396,19 @@ class MetricsLoggerTest extends TestCase
         $this->metrics->sharedSpaceMemberJoined($isAdmin, 'abc', 'u1', 0, 'u2');
     }
 
+    public function testPaymentMismatchAmount()
+    {
+        $this->expectLog(
+            'warning',
+            'Amount paid does not match amount expected',
+            'event.payment.mismatch_amount',
+            [],
+            ['lpa_id' => 1234],
+        );
+
+        $this->metrics->paymentMismatchAmount(1234);
+    }
+
     public static function isAdminProvider(): array
     {
         return [

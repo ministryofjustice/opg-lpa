@@ -6,7 +6,6 @@ namespace ApplicationTest\Model\Service\AccountCleanup;
 
 use Application\Model\Service\SharedSpace\SharedSpaceService;
 use ArrayIterator;
-use Application\Feature;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Application\Model\Service\AccountCleanup\Service as AccountCleanupService;
 use Application\Model\DataAccess\Repository\Application\ApplicationRepositoryInterface;
@@ -50,7 +49,6 @@ class ServiceTest extends AbstractServiceTestCase
         ],
     ];
 
-    private string|false $originalOneLoginFlag;
     private MockInterface|UserRepositoryInterface $authUserRepository;
     private MockInterface|ApplicationRepositoryInterface $applicationRepository;
     private MockInterface|NotifyClient $notifyClient;
@@ -61,9 +59,6 @@ class ServiceTest extends AbstractServiceTestCase
     {
         parent::setUp();
 
-        $this->originalOneLoginFlag = getenv(Feature::OneLogin->value);
-        putenv(Feature::OneLogin->value);
-
         //  Set up the services so they can be enhanced for each test
         $this->applicationRepository = Mockery::mock(ApplicationRepositoryInterface::class);
         $this->authUserRepository = Mockery::mock(UserRepositoryInterface::class);
@@ -72,12 +67,6 @@ class ServiceTest extends AbstractServiceTestCase
         $this->sharedSpaceService = Mockery::mock(SharedSpaceService::class);
     }
 
-    protected function tearDown(): void
-    {
-        putenv(Feature::OneLogin->value . ($this->originalOneLoginFlag === false ? '' : '=' . $this->originalOneLoginFlag));
-
-        parent::tearDown();
-    }
 
     public function testCleanupNone()
     {
@@ -215,37 +204,28 @@ class ServiceTest extends AbstractServiceTestCase
         ];
 
         return [
-            'week, feature off, legacy account' => [
-                false, $weekFlag, $unclaimedUserData, 'identity@example.com', '3e0cc4c8-0c2a-4d2a-808a-32407b2e6276',
+            'week, lay unclaimed account' => [
+                $weekFlag, $unclaimedUserData, 'identity@example.com', '1704ba7b-ded7-4664-abf0-6ef6f4343ad6',
             ],
-            'week, feature on, lay unclaimed account' => [
-                true, $weekFlag, $unclaimedUserData, 'identity@example.com', '1704ba7b-ded7-4664-abf0-6ef6f4343ad6',
+            'week, lay claimed account' => [
+                $weekFlag, $layClaimedUserData, 'ol@example.com', '399f2d80-9d3a-44c3-aa2e-8895d98b58fa',
             ],
-            'week, feature on, lay claimed account' => [
-                true, $weekFlag, $layClaimedUserData, 'ol@example.com', '399f2d80-9d3a-44c3-aa2e-8895d98b58fa',
+            'month, lay unclaimed account' => [
+                $monthFlag, $unclaimedUserData, 'identity@example.com', 'e6a5d415-8198-4c07-9dcb-81a039b812e7',
             ],
-            'month, feature off, legacy account' => [
-                false, $monthFlag, $unclaimedUserData, 'identity@example.com', '0ef97354-9db2-4d52-a1cf-0aa762444cb1',
-            ],
-            'month, feature on, lay unclaimed account' => [
-                true, $monthFlag, $unclaimedUserData, 'identity@example.com', 'e6a5d415-8198-4c07-9dcb-81a039b812e7',
-            ],
-            'month, feature on, lay claimed account' => [
-                true, $monthFlag, $layClaimedUserData, 'ol@example.com', '1ccd99de-2067-457a-87de-cf5dabd13fff',
+            'month, lay claimed account' => [
+                $monthFlag, $layClaimedUserData, 'ol@example.com', '1ccd99de-2067-457a-87de-cf5dabd13fff',
             ],
         ];
     }
 
     #[DataProvider('layWarningEmailProvider')]
     public function testCleanupSendsWarningEmailToLays(
-        bool $oneLoginEnabled,
         string $warningType,
         array $userData,
         string $expectedEmail,
         string $expectedTemplateId,
     ): void {
-        putenv(Feature::OneLogin->value . '=' . ($oneLoginEnabled ? 'true' : 'false'));
-
         $isWeek = $warningType === AccountCleanupService::WARNING_1_WEEK_NOTICE;
         $lastLoginDate = new DateTime($isWeek ? '-9 months +1 week' : '-8 months');
         $user = new User($userData + ['id' => 1, 'last_login' => clone $lastLoginDate]);

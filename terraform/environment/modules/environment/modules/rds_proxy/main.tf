@@ -120,6 +120,7 @@ resource "aws_security_group_rule" "rds_proxy_secrets_manager" {
 
 # RDS Proxy read-only endpoint for routing read requests
 resource "aws_db_proxy_endpoint" "rds_read_only" {
+  count                  = var.enable_read_only_endpoint ? 1 : 0
   db_proxy_name          = aws_db_proxy.rds_proxy.name
   db_proxy_endpoint_name = lower("rds-read-only-${var.environment_name}")
   target_role            = "READ_ONLY"

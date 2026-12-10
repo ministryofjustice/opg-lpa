@@ -27,15 +27,9 @@ class DashboardHandlerTest extends TestCase
     private LoggerInterface&MockObject $logger;
     private FormFlowChecker&MockObject $flowChecker;
     private DashboardHandler $handler;
-    private string|false $originalOneLoginEnabled;
 
     protected function setUp(): void
     {
-        // Default every test to the production configuration: One Login off, so the
-        // pre-existing redirect still applies unless a test opts in.
-        $this->originalOneLoginEnabled = getenv('ONELOGIN_ENABLED');
-        putenv('ONELOGIN_ENABLED=false');
-
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->logger = $this->createMock(LoggerInterface::class);
@@ -47,17 +41,6 @@ class DashboardHandlerTest extends TestCase
             $this->logger,
             $this->flowChecker,
         );
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->originalOneLoginEnabled === false) {
-            putenv('ONELOGIN_ENABLED');
-        } else {
-            putenv('ONELOGIN_ENABLED=' . $this->originalOneLoginEnabled);
-        }
-
-        parent::tearDown();
     }
 
     private function createRequest(
@@ -85,27 +68,6 @@ class DashboardHandlerTest extends TestCase
         return $request;
     }
 
-    /**
-     * Pre-existing behaviour, retained while the flag is off - this is what production does.
-     */
-    public function testRedirectsToDashboardCreateWhenNoLpasAndOneLoginDisabled(): void
-    {
-        $this->lpaApplicationService
-            ->expects($this->once())
-            ->method('getPersonalLpaSummaries')
-            ->with(null, 1, 50)
-            ->willReturn([
-                'applications'    => [],
-                'total'           => 0,
-                'trackingEnabled' => false,
-            ]);
-
-        $response = $this->handler->handle($this->createRequest());
-
-        $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard/create', $response->getHeaderLine('Location'));
-    }
-
     public function testRedirectsToSharedSpaceDashboardIfInSpace(): void
     {
         $identity = $this->createMock(User::class);
@@ -126,10 +88,8 @@ class DashboardHandlerTest extends TestCase
      * sends a shared-space member to /shared-space/dashboard instead (LoginHandler:47), which
      * is served by SharedSpaceDashboardHandler and has never had this redirect.
      */
-    public function testRendersDashboardWhenNoLpasAndOneLoginEnabled(): void
+    public function testRendersDashboardWhenNoLpas(): void
     {
-        putenv('ONELOGIN_ENABLED=true');
-
         $lastLogin = new DateTime('2026-06-01 10:00:00');
         $identity = $this->createMock(User::class);
         $identity->expects($this->once())->method('lastLogin')->willReturn($lastLogin);
@@ -164,63 +124,6 @@ class DashboardHandlerTest extends TestCase
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertEquals(200, $response->getStatusCode());
-    }
-
-    public function testStillRendersDashboardWhenLpasExistAndOneLoginEnabled(): void
-    {
-        putenv('ONELOGIN_ENABLED=true');
-
-        $identity = $this->createMock(User::class);
-        $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
-
-        $this->lpaApplicationService
-            ->expects($this->once())
-            ->method('getPersonalLpaSummaries')
-            ->willReturn([
-                'applications'    => [['id' => 1001, 'donor' => 'Alice Example']],
-                'total'           => 1,
-                'trackingEnabled' => false,
-            ]);
-
-        $this->renderer->expects($this->once())->method('render')->willReturn('<html>dashboard</html>');
-
-        $response = $this->handler->handle($this->createRequest(identity: $identity));
-
-        $this->assertInstanceOf(HtmlResponse::class, $response);
-    }
-
-    public function testRendersDashboardWhenSearchHasNoResultsAndOneLoginEnabled(): void
-    {
-        putenv('ONELOGIN_ENABLED=true');
-
-        $identity = $this->createMock(User::class);
-        $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
-
-        $this->lpaApplicationService
-            ->expects($this->once())
-            ->method('getPersonalLpaSummaries')
-            ->with('nothing matches', 1, 50)
-            ->willReturn([
-                'applications'    => [],
-                'total'           => 0,
-                'trackingEnabled' => false,
-            ]);
-
-        $this->renderer
-            ->expects($this->once())
-            ->method('render')
-            ->with(
-                'application/authenticated/dashboard/index.twig',
-                $this->callback(fn(array $params): bool => $params['isSearch'] === true
-                    && $params['freeText'] === 'nothing matches'),
-            )
-            ->willReturn('<html>dashboard</html>');
-
-        $response = $this->handler->handle(
-            $this->createRequest(search: 'nothing matches', identity: $identity),
-        );
-
-        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testRendersDashboardWhenLpasExist(): void

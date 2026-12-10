@@ -31,9 +31,9 @@ class OneLoginSignOutTest extends TestCase
         $this->logger          = $this->createMock(LoggerInterface::class);
     }
 
-    private function signOut(bool $oneLoginEnabled = true): OneLoginSignOut
+    private function signOut(): OneLoginSignOut
     {
-        return new OneLoginSignOut($oneLoginEnabled, $this->oneLoginService, $this->logger);
+        return new OneLoginSignOut($this->oneLoginService, $this->logger);
     }
 
     public function testReturnsOneLoginLogoutUrl(): void
@@ -48,13 +48,6 @@ class OneLoginSignOutTest extends TestCase
             self::ONE_LOGIN_LOGOUT_URL,
             $this->signOut()->url(self::ID_TOKEN, self::DONE_URL, self::MOCK_REDIRECT_URI),
         );
-    }
-
-    public function testReturnsNullWithoutCallingTheApiWhenOneLoginIsOff(): void
-    {
-        $this->oneLoginService->expects($this->never())->method('logoutUrl');
-
-        $this->assertNull($this->signOut(oneLoginEnabled: false)->url(self::ID_TOKEN, self::DONE_URL));
     }
 
     public function testReturnsNullWithoutCallingTheApiWhenThereIsNoIdToken(): void

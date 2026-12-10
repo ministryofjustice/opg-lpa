@@ -37,6 +37,8 @@ class MetricsLogger
     public const string USER_REFUSED_PASSWORD_RESET = 'event.user.refused_password_reset';
     public const string USER_RESET_LEGACY_ACCOUNT_PASSWORD = 'event.user.reset_legacy_account_password';
 
+    public const string PAYMENT_MISMATCH_AMOUNT = 'event.payment.mismatch_amount';
+
     public const string CONTEXT_DIMENSIONS_KEY = 'metric_dimensions';
 
     public function __construct(private readonly LoggerInterface $logger)
@@ -315,6 +317,13 @@ class MetricsLogger
         $this->log('User joined shared space', self::SHARED_SPACE_MEMBER_JOINED, [
             'IsAdmin' => $isAdmin ? 'true' : 'false',
         ], $context);
+    }
+
+    public function paymentMismatchAmount(int $lpaId): void
+    {
+        $this->log('Amount paid does not match amount expected', self::PAYMENT_MISMATCH_AMOUNT, [], [
+            'lpa_id' => $lpaId,
+        ], LogLevel::WARNING);
     }
 
     /**

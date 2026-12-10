@@ -20,7 +20,10 @@ services:
 
   redis:
     container_name: lpa-redis
-    image: library/redis:8.10-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
+    build:
+      dockerfile: redis/docker/Dockerfile
+    environment:
+      OPG_LPA_COMMON_REDIS_AUTH_TOKEN: "a-fake-redis-auth-token-for-local-dev" # keep aligned with front-app
   #    ports:
   #      - 6379:6379
 
@@ -152,10 +155,11 @@ services:
       OPG_LPA_FRONT_OS_PLACES_HUB_LICENSE_KEY: "${OPG_LPA_FRONT_OS_PLACES_HUB_LICENSE_KEY}"
       OPG_LPA_COMMON_REDIS_CACHE_URL: tcp://redis:6379
       OPG_LPA_OS_PLACES_HUB_ENDPOINT: "https://api.os.uk/search/places/v1/postcode"
+      OPG_LPA_COMMON_REDIS_AUTH_TOKEN: "a-fake-redis-auth-token-for-local-dev"
+
       # Note: XDEBUG_CONFIG is deliberately NOT set here. See api-app comment for details.
       XDEBUG_MODE: ${XDEBUG_MODE:-develop,debug,coverage}
 
-      ONELOGIN_ENABLED: true
       PASSWORD_SIGNIN_ENABLED: true
       ONELOGIN_MOCK_AUTHORIZATION_URLS: '{"https://localhost:7002/auth/redirect":"http://localhost:4549/authorize","https://front-ssl/auth/redirect":"http://mock-onelogin:8080/authorize"}'
       MEZZIO_DEBUG: "1"
@@ -285,7 +289,6 @@ services:
       # get XDEBUG_TRIGGER set per-request via the nginx fastcgi_param instead.
       XDEBUG_MODE: ${XDEBUG_MODE:-develop,debug,coverage}
 
-      ONELOGIN_ENABLED: true
       ONELOGIN_CLIENT_ID: "theClientId"
       ONELOGIN_DISCOVERY_URL: "http://mock-onelogin:8080/.well-known/openid-configuration"
       # Our signing keys come from a ministack secret, created in ministack/ministack-init.sh
@@ -501,7 +504,6 @@ services:
       OPG_LPA_POSTGRES_NAME: "lpadb"
       OPG_LPA_POSTGRES_USERNAME: "lpauser"
       OPG_LPA_POSTGRES_PASSWORD: "lpapass"
-      ONELOGIN_ENABLED: true
       SHARED_SPACES_ENABLED: true
 
   phpcs:
