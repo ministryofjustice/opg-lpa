@@ -2,21 +2,22 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Payment\GovPay\Response;
+namespace MakeShared\GovPay\Response;
 
-use App\Service\Payment\GovPay\Exception;
+use ArrayObject;
+use MakeShared\GovPay\Exception\UnexpectedValueException;
 
-class Payments extends AbstractData
+/**
+ * @extends ArrayObject<int, Payment>
+ */
+class Payments extends ArrayObject
 {
     use IncludeResponseTrait;
 
-    /**
-     * @param array<mixed> $details
-     */
     public function __construct(array $details)
     {
         if (!isset($details['results']) || !is_array($details['results'])) {
-            throw new Exception\UnexpectedValueException("Payments response missing 'results' key");
+            throw new UnexpectedValueException("Payments response missing 'results' key");
         }
 
         $payments = array_map(

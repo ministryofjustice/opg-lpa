@@ -6,13 +6,13 @@ namespace AppTest\Service\Payment;
 
 use App\Service\Lpa\Application as LpaApplicationService;
 use App\Service\Payment\CardPayments;
-use App\Service\Payment\GovPay\Client as GovPayClient;
-use App\Service\Payment\GovPay\Exception\PayException as GovPayException;
-use App\Service\Payment\GovPay\Response\Payment as GovPayPayment;
 use DateTime;
 use MakeShared\DataModel\Lpa\Document\Document;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\GovPay\Exception\PayException as GovPayException;
+use MakeShared\GovPay\Response\Payment as GovPayPayment;
 use MakeSharedTest\DataModel\FixturesData;
 use MakeShared\Logging\MetricsLogger;
 use PHPUnit\Framework\Attributes\DataProvider;

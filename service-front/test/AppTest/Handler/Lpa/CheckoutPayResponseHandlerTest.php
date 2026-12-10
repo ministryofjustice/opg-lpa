@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
-use App\Service\Payment\GovPay\Client as GovPayClient;
-use App\Service\Payment\GovPay\Response\Payment as GovPayPayment;
 use App\Handler\Lpa\CheckoutPayResponseHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -22,6 +20,9 @@ use MakeShared\DataModel\Common\EmailAddress;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Calculator;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\GovPay\Response\Payment as GovPayPayment;
+use MakeShared\Logging\MetricsLogger;
 use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
@@ -42,6 +43,7 @@ class CheckoutPayResponseHandlerTest extends TestCase
     private LoggerInterface&MockObject $logger;
     private CheckoutHelper&MockObject $checkoutHelper;
     private CardPayments&MockObject $cardPayments;
+    private MetricsLogger&MockObject $metricsLogger;
     private CheckoutPayResponseHandler $handler;
 
     protected function setUp(): void
@@ -55,6 +57,7 @@ class CheckoutPayResponseHandlerTest extends TestCase
         $this->logger                = $this->createMock(LoggerInterface::class);
         $this->checkoutHelper        = $this->createMock(CheckoutHelper::class);
         $this->cardPayments          = $this->createMock(CardPayments::class);
+        $this->metricsLogger         = $this->createMock(MetricsLogger::class);
 
         $this->handler = new CheckoutPayResponseHandler(
             $this->formElementManager,
@@ -66,6 +69,7 @@ class CheckoutPayResponseHandlerTest extends TestCase
             $this->logger,
             $this->cardPayments,
             $this->checkoutHelper,
+            $this->metricsLogger,
         );
     }
 
@@ -161,6 +165,9 @@ class CheckoutPayResponseHandlerTest extends TestCase
         $this->urlHelper->method('generate')
             ->with('lpa/checkout', ['lpa-id' => $lpa->getId()])
             ->willReturn('/lpa/91333263035/checkout');
+        $this->metricsLogger->expects($this->once())
+            ->method('paymentUnsuccessful')
+            ->with((string) $lpa->getId(), 'ref-123', $govPayPayment);
         $this->renderer->expects($this->once())
             ->method('render')
             ->with($template)
@@ -189,6 +196,9 @@ class CheckoutPayResponseHandlerTest extends TestCase
             ->method('recordSuccessfulPayment')
             ->with($lpa, $govPayPayment)
             ->willReturn(true);
+        $this->metricsLogger->expects($this->once())
+            ->method('paymentSucceeded')
+            ->with((string) $lpa->getId(), 'ref-123', $govPayPayment);
         $this->checkoutHelper->method('finishCheckout')
             ->willReturn(new RedirectResponse('/lpa/91333263035/complete'));
 

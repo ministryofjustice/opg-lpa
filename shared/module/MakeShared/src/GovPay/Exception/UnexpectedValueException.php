@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Payment\GovPay\Exception;
+namespace MakeShared\GovPay\Exception;
 
 class UnexpectedValueException extends \UnexpectedValueException
 {

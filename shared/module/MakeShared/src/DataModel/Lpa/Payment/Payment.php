@@ -292,4 +292,9 @@ class Payment extends AbstractData
 
         return $this;
     }
+
+    public function amountPaidMismatch(): bool
+    {
+        return intval(round($this->getAmount())) * 100 !== $this->getAmountPaid();
+    }
 }

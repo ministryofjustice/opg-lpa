@@ -75,4 +75,19 @@ class PaymentTest extends TestCase
         $this->assertEquals(true, $model->isReducedFeeLowIncome());
         $this->assertEquals(true, $model->isReducedFeeUniversalCredit());
     }
+
+    public function testAmountPaidMismatch()
+    {
+        $model = (new Payment())->setAmount(82)->setAmountPaid(8200);
+        $this->assertFalse($model->amountPaidMismatch());
+
+        $model->setAmountPaid(4100);
+        $this->assertTrue($model->amountPaidMismatch());
+    }
+
+    public function testAmountPaidMismatchRoundsAmount()
+    {
+        $model = (new Payment())->setAmount(81.6)->setAmountPaid(8200);
+        $this->assertFalse($model->amountPaidMismatch());
+    }
 }

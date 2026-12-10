@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace AppTest\Service\Payment\GovPay\Response;
+namespace MakeSharedTest\GovPay\Response;
 
-use App\Service\Payment\GovPay\Exception\UnexpectedValueException;
-use App\Service\Payment\GovPay\Response\Refund;
-use App\Service\Payment\GovPay\Response\Refunds;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use MakeShared\GovPay\Exception\UnexpectedValueException;
+use MakeShared\GovPay\Response\Refund;
+use MakeShared\GovPay\Response\Refunds;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

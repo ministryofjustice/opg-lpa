@@ -242,6 +242,10 @@ services:
       OPG_LPA_STACK_ENVIRONMENT: "dev"
 
       OPG_LPA_API_NOTIFY_API_KEY: "${OPG_LPA_API_NOTIFY_API_KEY}"
+
+      OPG_LPA_API_GOV_PAY_KEY: "${OPG_LPA_API_GOV_PAY_KEY:-mock-pay-api-key}"
+      OPG_LPA_API_GOV_PAY_URL: "http://mock-pay:8080"
+
       OPG_LPA_AUTH_TOKEN_GENERATION: "hash"
       OPG_LPA_POSTGRES_HOSTNAME: "postgres"
       OPG_LPA_POSTGRES_PORT: "5432"
