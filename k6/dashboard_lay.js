@@ -5,8 +5,9 @@ import { SharedArray } from 'k6/data';
 const VUS = parseInt(__ENV.VUS || '10');
 const HOST = (__ENV.HOST || '').replace(/\/$/, '');
 
+// Created by `make loadtest-seed`
 const users = new SharedArray('users', () =>
-  JSON.parse(open(__ENV.USERS_FILE || '../loadtest-data/lay_users.json')),
+  JSON.parse(open(__ENV.USERS_FILE || '../loadtest-data/users.json')),
 );
 
 // One account allows only one live session, so every VU needs its own account.
@@ -15,10 +16,12 @@ if (VUS > users.length) {
 }
 
 export const options = {
+  noCookiesReset: true,
   insecureSkipTLSVerify: __ENV.INSECURE === 'true',
   scenarios: {
     lay_dashboard: {
       executor: 'ramping-vus',
+      // The stages the test runs through in serial. Note __ENV.HOLD excludes ramp up and ramp down.
       stages: [
         { duration: '30s', target: VUS },
         { duration: __ENV.HOLD || '5m', target: VUS },
@@ -26,9 +29,13 @@ export const options = {
       ],
     },
   },
+  // Define load test threshold expectations below:
   thresholds: {
+    // Less than 1% of checks (logged in, dashboard 200, pagination rendered) can fail
     checks: ['rate>0.99'],
+    // Less than 1% of HTTP requests can fail at the network level or return 4xx/5xx
     http_req_failed: ['rate<0.01'],
+    // 95% of lay dashboard page loads must complete in under 2 seconds
     'http_req_duration{name:lay dashboard}': ['p(95)<2000'],
   },
 };
@@ -36,18 +43,32 @@ export const options = {
 // Each VU has its own cookie jar and module state, so login once per VU.
 let loggedIn = false;
 
+// Signs in through mock One Login relying on email subject working as sub.
 function login() {
-  const creds = users[__VU - 1];
-  const page = http.get(`${HOST}/login`, { tags: { name: 'login page' } });
-  const csrf = page.html().find('input[name=__csrf]').first().attr('value');
-  const res = http.post(
-    `${HOST}/login`,
-    { __csrf: csrf, email: creds.email, password: creds.password },
-    { redirects: 0, tags: { name: 'login submit' } },
-  );
-  loggedIn = check(res, {
-    'logged in': (r) => r.status === 302 && r.headers['Location'] !== '/login',
+  // __VU is a global injected by k6 referencing the VU ID number
+  const user = users[__VU - 1];
+
+  const page = http.get(`${HOST}/auth/onelogin`, { tags: { name: 'start sign in' } });
+
+  if (!check(page, { 'sign in page loaded': (r) => r.status === 200 && r.body })) {
+    console.error(`VU ${__VU} could not load sign in: status=${page.status} error=${page.error}`);
+    loggedIn = false;
+    return;
+  }
+
+  const res = page.submitForm({
+    formSelector: 'form',
+    fields: { subject: 'email', email: user.email },
+    params: { tags: { name: 'mock one login' } },
   });
+
+  loggedIn = check(res, {
+    'logged in': (r) => r.status === 200 && r.url.endsWith('/user/dashboard'),
+  });
+
+  if (!loggedIn) {
+    console.error(`VU ${__VU} login failed: status=${res.status} url=${res.url}`);
+  }
 }
 
 export default function () {
@@ -59,11 +80,16 @@ export default function () {
     }
   }
 
-  const res = http.get(`${HOST}/user/dashboard`, { tags: { name: 'lay dashboard' } });
-  check(res, {
+  const res = http.get(`${HOST}/user/dashboard`, { tags: { name: 'lay dashboard' }, redirects: 0 });
+
+  const ok = check(res, {
     'dashboard 200': (r) => r.status === 200,
     'pagination rendered': (r) => r.body.includes('pager-items'),
   });
+
+  if (!ok) {
+    loggedIn = false
+  }
 
   sleep(Math.random() * 4 + 1);
 }

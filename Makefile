@@ -368,6 +368,30 @@ locust-run:
 	cd locust && DISABLE_SSL_VERIFY=True uv run --no-project locust --headless -f ./locustfile.py -r 1 \
 		--host $(LOCUST_FRONT_URL) -u $(LOCUST_USERS) --run-time $(LOCUST_RUN_TIME)
 
+# Env vars to control seeding and running k6 loadtests
+LOADTEST_HOST ?= https://front-ssl
+LOADTEST_INSECURE ?= true
+LOADTEST_USERS ?= 10
+LOADTEST_LPAS ?= 0
+LOADTEST_USER_BATCH ?= 10
+LOADTEST_VUS ?= 10
+LOADTEST_HOLD ?= 5m
+LOADTEST_SCRIPT ?= dashboard_lay.js
+
+# Required before running k6 load tests (see loadtest-run)
+.PHONY: loadtest-seed
+loadtest-seed:
+	@mkdir -p loadtest-data
+	docker compose run --rm loadtest-seed seed_users.mjs --host $(LOADTEST_HOST) --users $(LOADTEST_USERS) --lpas $(LOADTEST_LPAS) \
+		--batch $(LOADTEST_USER_BATCH) --out /loadtest-data/users.json $(if $(filter true,$(LOADTEST_INSECURE)),--insecure)
+
+# Runs a k6 load test script with LOADTEST_VUS virtual users. The summary is written to loadtest-results/.
+.PHONY: loadtest-run
+loadtest-run:
+	@mkdir -p loadtest-results
+	docker compose run --rm k6 run -e HOST=$(LOADTEST_HOST) -e VUS=$(LOADTEST_VUS) -e HOLD=$(LOADTEST_HOLD) \
+		-e INSECURE=$(LOADTEST_INSECURE) --summary-export=/results/$(basename $(LOADTEST_SCRIPT))-$(LOADTEST_VUS)vu.json $(LOADTEST_SCRIPT)
+
 # This should be used in the form : make cypress-run-tags tags=@Signup. This is mainly used by CI, its normally more convenient locally to use cypress-run-spec
 # Note that -e is an argument to docker compose run (setting env vars in the container) and -x is an argument to cypress run
 # (exposing cucumber-preprocessor config overrides), so these need to be positioned exactly as they are

@@ -19,7 +19,7 @@ use Symfony\Component\Cache\Adapter\ApcuAdapter;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 
-return [
+$config = [
 
     'router' => [
         'routes' => [
@@ -939,5 +939,29 @@ return [
             'service-api:lock' => Application\Command\LockCommand::class,
         ],
     ],
-
 ];
+
+if (getenv('FIXTURES_ENABLED') === '1' && getenv('OPG_LPA_STACK_ENVIRONMENT') !== 'production') {
+    $config['controllers']['aliases']['Application\Controller\Fixture'] = Application\Controller\FixtureController::class;
+
+    $config['router']['routes']['fixtures'] = [
+        'type'    => 'Segment',
+        'options' => [
+            'route'    => '/fixtures',
+            'defaults' => ['controller' => 'Application\Controller\Fixture'],
+        ],
+        'child_routes' => [
+            'create-users' => [
+                'type'    => 'Segment',
+                'options' => [
+                    'route'    => '/create-users',
+                    'defaults' => [
+                        'action' => 'createUsers',
+                    ],
+                ],
+            ],
+        ]
+    ];
+}
+
+return $config;

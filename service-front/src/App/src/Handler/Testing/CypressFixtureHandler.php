@@ -15,6 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 use function array_map;
 use function array_values;
+use function is_array;
 use function json_decode;
 
 /**
@@ -46,6 +47,7 @@ class CypressFixtureHandler implements RequestHandlerInterface
 
         try {
             return match ([$method, $entity]) {
+                ['POST', 'users']                     => $this->createUsers($data),
                 ['POST', 'user']                      => $this->createUser($data),
                 ['DELETE', 'user']                    => $this->deleteUser($data),
                 ['POST', 'deletion-log']              => $this->createDeletionLog($data),
@@ -62,6 +64,38 @@ class CypressFixtureHandler implements RequestHandlerInterface
                 $ex->getCode() >= 400 ? $ex->getCode() : 500,
             );
         }
+    }
+
+    /**
+     * Either {"users": [{"email", "name", "dob", "address"}, ...]} (only email is required per user), or
+     * {"count": N, "lpaCount": M} to create N default users with generated emails and M LPAs each.
+     * lpaCount (and lpaType) can also be set per user in "users".
+     *
+     * Returns {"users": [{"email", "sub", "userId"}, ...]} on success, or 400 with {"error": "..."} on failure.
+     */
+    private function createUsers(array $data): ResponseInterface
+    {
+        if (isset($data['users'])) {
+            if (!is_array($data['users']) || $data['users'] === []) {
+                return new JsonResponse(['error' => 'users must be a non-empty list'], 400);
+            }
+
+            return new JsonResponse($this->fixtureService->createUsers($data['users']), 201);
+        }
+
+        $count = (int) ($data['count'] ?? 1);
+
+        if ($count < 1) {
+            return new JsonResponse(['error' => 'count must be at least 1'], 400);
+        }
+
+        // The service generates a unique email for each entry
+        $users = [];
+        for ($i = 0; $i < $count; $i++) {
+            $users[] = ['lpaCount' => (int) ($data['lpaCount'] ?? 0)];
+        }
+
+        return new JsonResponse($this->fixtureService->createUsers($users), 201);
     }
 
     private function createUser(array $data): ResponseInterface

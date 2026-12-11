@@ -285,6 +285,7 @@ services:
       # get XDEBUG_TRIGGER set per-request via the nginx fastcgi_param instead.
       XDEBUG_MODE: ${XDEBUG_MODE:-develop,debug,coverage}
 
+      FIXTURES_ENABLED: 1
       ONELOGIN_ENABLED: true
       ONELOGIN_CLIENT_ID: "theClientId"
       ONELOGIN_DISCOVERY_URL: "http://mock-onelogin:8080/.well-known/openid-configuration"
@@ -546,6 +547,26 @@ services:
       - ./cypress:/app/cypress
       - ./cypress.config.js:/app/cypress.config.js
       - ./.cypress-cucumber-preprocessorrc.json:/app/.cypress-cucumber-preprocessorrc.json
+
+  loadtest-seed:
+    # to avoid starting when bringing the whole stack up
+    profiles: [ loadtest ]
+    image: node:24.22.1-alpine3.23@sha256:0468540aa58203ff9e40c2aab3907c52644ab818af6176b1c70a026137dc92a2
+    working_dir: /k6
+    entrypoint: node
+    volumes:
+      - ./k6:/k6:ro
+      - ./loadtest-data:/loadtest-data
+
+  k6:
+    # to avoid starting when bringing the whole stack up
+    profiles: [ loadtest ]
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    working_dir: /k6
+    volumes:
+      - ./k6:/k6:ro
+      - ./loadtest-data:/loadtest-data:ro
+      - ./loadtest-results:/results
 
   npm-root:
     image: node:24.22.1-alpine3.23@sha256:0468540aa58203ff9e40c2aab3907c52644ab818af6176b1c70a026137dc92a2

@@ -7,9 +7,12 @@ namespace App\Service\Fixture;
 use App\Service\ApiClient\Client as ApiClient;
 use App\Service\ApiClient\Exception\ApiException;
 use DateTime;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
+use function array_map;
+use function array_values;
 use function is_array;
 use function microtime;
 use function random_int;
@@ -195,6 +198,26 @@ class CypressFixtureService
         $userData['lpaIds'] = [$this->createReadyToPayLpa($userData['userId'])];
 
         return $userData;
+    }
+
+    /**
+     * Creates One Login linked users via the API's fixtures endpoint. Users without an email are given a
+     * unique one; name, dob and address default API-side when omitted.
+     *
+     * @param array<int, array<string, mixed>> $users
+     * @return array{users: array<int, array{email: string, sub: string, userId: string}>}
+     * @throws ClientExceptionInterface
+     */
+    public function createUsers(array $users): array
+    {
+        $payload = array_map(
+            fn (array $user): array => $user + ['email' => $this->generateUniqueEmail()],
+            array_values($users),
+        );
+
+        return $this->assertArrayResult(
+            $this->apiClient->httpPost('/fixtures/create-users', ['users' => $payload], anonymous: true),
+        );
     }
 
     private function createAndActivateUser(string $email): string
