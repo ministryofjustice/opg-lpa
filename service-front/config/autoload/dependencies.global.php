@@ -175,11 +175,6 @@ return [
                 $c->get(OneLoginService::class),
                 $c->get(LoggerInterface::class),
             ),
-            Handler\LoginHandler::class                 => static fn(ContainerInterface $c) => new Handler\LoginHandler(
-                $c->get(TemplateRendererInterface::class),
-                $c->get(FormElementManager::class),
-                $c->get(AuthenticationService::class),
-            ),
             RedirectUriBuilder::class                   => static fn(ContainerInterface $c) => new RedirectUriBuilder(
                 $c->get('config')['onelogin']['redirect_base_url'] ?? null,
             ),

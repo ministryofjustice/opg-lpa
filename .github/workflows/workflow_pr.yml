@@ -272,6 +272,7 @@ jobs:
     with:
       admin_url: https://${{ needs.terraform_outputs.outputs.admin_fqdn }}
       front_url: https://${{ needs.terraform_outputs.outputs.front_fqdn }}
+      onelogin_mock_url: ${{ needs.terraform_outputs.outputs.mock_onelogin_url }}
       account_id: "050256574573"
       cypress_tags: "@StitchedPF"
       visual_regression_enabled: "1"
@@ -284,6 +285,7 @@ jobs:
     with:
       admin_url: https://${{ needs.terraform_outputs.outputs.admin_fqdn }}
       front_url: https://${{ needs.terraform_outputs.outputs.front_fqdn }}
+      onelogin_mock_url: ${{ needs.terraform_outputs.outputs.mock_onelogin_url }}
       account_id: "050256574573"
       cypress_tags: "@StitchedHW"
       visual_regression_enabled: "1"
@@ -296,6 +298,7 @@ jobs:
     with:
       admin_url: https://${{ needs.terraform_outputs.outputs.admin_fqdn }}
       front_url: https://${{ needs.terraform_outputs.outputs.front_fqdn }}
+      onelogin_mock_url: ${{ needs.terraform_outputs.outputs.mock_onelogin_url }}
       account_id: "050256574573"
       cypress_tags: "@StitchedClone"
       visual_regression_enabled: "1"
@@ -308,6 +311,7 @@ jobs:
     with:
       admin_url: https://${{ needs.terraform_outputs.outputs.admin_fqdn }}
       front_url: https://${{ needs.terraform_outputs.outputs.front_fqdn }}
+      onelogin_mock_url: ${{ needs.terraform_outputs.outputs.mock_onelogin_url }}
       account_id: "050256574573"
       cypress_tags: "@SignupIncluded"
       oidc_ingress_management_role: ${{ vars.OIDC_INGRESS_MANAGEMENT_DEVELOPMENT }}

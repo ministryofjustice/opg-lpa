@@ -3,9 +3,9 @@ Feature: Shared Space
 
   @RequiresOneLogin
   Scenario: Professionals can create a shared space from user dashboard
-    Given I visit "/login"
+    Given I visit "/home"
     And Ordnance Survey postcode lookup responses are stubbed out for good postcode B1 1TF
-    When I click "onelogin-signin-button"
+    When I click "onelogin-continue-button"
     And I continue through mock One Login
     And I say I make LPAs for "other people as part of my work"
     And I say "No"
@@ -34,9 +34,9 @@ Feature: Shared Space
 
   @RequiresOneLogin
   Scenario: Lay users cannot create a shared space from user dashboard
-    Given I visit "/login"
+    Given I visit "/home"
     And Ordnance Survey postcode lookup responses are stubbed out for good postcode B1 1TF
-    When I click "onelogin-signin-button"
+    When I click "onelogin-continue-button"
     And I continue through mock One Login
     And I say I make LPAs for "myself, family or friends"
     And I say "No"
@@ -188,7 +188,7 @@ Feature: Shared Space
     And "Member 1" status should be "suspended"
     And I log out
 
-    When I try to log in as the member added to the shared space
+    When I log in as the member added to the shared space
     Then I should be on "/shared-space/dashboard"
     And I see a notification with title "Access suspended"
 
@@ -268,7 +268,6 @@ Feature: Shared Space
     And there are "two" "LPA" elements on the page
     And I log out
     When I try to log in as the member added to the shared space
-    Then I should be on "/login"
     Then I should not be logged in
 
   Scenario: Non-admin members cannot manage shared space

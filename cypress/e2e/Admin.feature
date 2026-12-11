@@ -83,10 +83,6 @@ Feature: Admin
   Scenario: System message should now be set on user-facing site.
     When I visit "/home"
     Then I see "Your pizza is burning" in the page text
-    When I visit "/login"
-    Then I see "Your pizza is burning" in the page text
-    When I visit "/signup"
-    Then I see "Your pizza is burning" in the page text
 
   Scenario: Remove system message
     Given I visit the admin sign-in page
@@ -99,12 +95,6 @@ Feature: Admin
   # due to home page being on different url from admin, this scenario has to be seperate, but relies on previous scenario having run
   Scenario: System message should now be removed on user-facing site.
     When I visit "/home"
-    Then I do not see "Your pizza is burning" in the page text
-    And the information icon for the system message should not be on the page
-    When I visit "/login"
-    Then I do not see "Your pizza is burning" in the page text
-    And the information icon for the system message should not be on the page
-    When I visit "/signup"
     Then I do not see "Your pizza is burning" in the page text
     And the information icon for the system message should not be on the page
 
@@ -120,10 +110,6 @@ Feature: Admin
   Scenario: System message should now be set on user-facing site.
     When I visit "/home"
     Then I see "Your pizza is burning" in the page text
-    When I visit "/login"
-    Then I see "Your pizza is burning" in the page text
-    When I visit "/signup"
-    Then I see "Your pizza is burning" in the page text
 
   Scenario: Remove second system message
     Given I visit the admin sign-in page
@@ -136,10 +122,6 @@ Feature: Admin
   # due to home page being on different url from admin, this scenario has to be seperate, but relies on previous scenario having run
   Scenario: System message should now be removed on user-facing site.
     When I visit "/home"
-    Then I do not see "Your pizza is burning" in the page text
-    When I visit "/login"
-    Then I do not see "Your pizza is burning" in the page text
-    When I visit "/signup"
     Then I do not see "Your pizza is burning" in the page text
 
   Scenario: Try to set empty message on system message

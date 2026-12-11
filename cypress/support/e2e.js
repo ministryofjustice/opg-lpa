@@ -7,8 +7,6 @@ import "cypress-plugin-tab";
 // which don't perform their own sign-in
 var userNumber = Cypress.env("userNumber");
 
-Cypress.env("password", "Cypress" + userNumber);
-
 // Email currently needs to start with caspertests (legacy test approach),
 // to get written to the S3 bucket.
 // Configuration for this is in email.tf.

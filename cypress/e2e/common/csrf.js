@@ -53,12 +53,10 @@ Then(`the page carries a CSRF token`, () => {
     .as('issuedCsrfToken');
 });
 
-Then(`signing in with that token is not rejected as a CSRF failure`, () => {
+Then(`sending feedback with that token is not rejected as a CSRF failure`, () => {
   cy.get('@issuedCsrfToken').then((token) => {
-    postForm('/login', {
+    postForm('/send-feedback', {
       __csrf: token,
-      email: 'nobody@example.com',
-      password: 'DeliberatelyWrong123', //pragma: allowlist secret
     }).then((response) => {
       expect(response.status).to.eq(200);
       expect(response.body).not.to.contain('Invalid CSRF token');

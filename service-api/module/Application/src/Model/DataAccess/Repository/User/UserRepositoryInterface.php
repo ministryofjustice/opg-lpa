@@ -66,11 +66,6 @@ interface UserRepositoryInterface
     public function activationTokenExists(string $token): bool;
 
     /**
-     * Updates a user's password.
-     */
-    public function setNewPassword(string $userId, string $passwordHash): void;
-
-    /**
      * Sets a new auth token.
      */
     public function setAuthToken(string $userId, DateTime $expires, string $token): bool;
@@ -85,10 +80,6 @@ interface UserRepositoryInterface
     public function addPasswordResetToken(string $id, array $token): void;
 
     public function updatePasswordUsingToken(string $token, string $passwordHash): ?UpdatePasswordUsingTokenError;
-
-    public function addEmailUpdateTokenAndNewEmail(string $id, array $token, string $newEmail): void;
-
-    public function updateEmailUsingToken(string $token): UpdateEmailUsingTokenResponse;
 
     /**
      * Returns all accounts that have not been logged into since $since.

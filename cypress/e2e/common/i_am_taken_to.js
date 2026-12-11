@@ -17,18 +17,8 @@ Then(`I should be on admin page matching {string}`, (url) => {
   cy.url().should('to.match', new RegExp((Cypress.env('adminUrl') + url).replaceAll('/', '\\/')));
 });
 
-Then(`I am taken to the login page`, () => {
-  cy.url().should('eq', Cypress.config().baseUrl + '/login');
-  cy.OPGCheckA11y();
-});
-
 Then(`I am taken to the dashboard page`, () => {
   cy.url().should('eq', Cypress.config().baseUrl + '/user/dashboard');
-  cy.OPGCheckA11y();
-});
-
-Then(`I am taken to the your details page for a new user`, () => {
-  cy.url().should('eq', Cypress.config().baseUrl + '/user/about-you/new');
   cy.OPGCheckA11y();
 });
 

@@ -7,7 +7,7 @@ Feature: Deleting an account that signs in with GOV.UK One Login
   Uses the delete page steps and wording from LPAL-2544.
 
   Scenario: A lay user deletes their account
-    Given I visit "/login"
+    Given I visit "/home"
     And I sign in through mock One Login with a new Make account
     When I visit "/user/about-you"
     And I go to delete my account

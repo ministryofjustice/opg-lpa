@@ -1,24 +1,17 @@
 @SignupAndChangeDetails @SignupIncluded
 Feature: SignupAndChangeDetails
 
-    I want to be able to sign up and immediately change my password and email address
+    I want to be able to sign up and then change my details
 
     Background:
         Given I ignore application exceptions
 
-    Scenario: Sign up with automatically generated test username and password
-        Given I sign up "SignupAndChangeDetailsUser" test user with password "Pass12345678"
-        When I use activation email for "SignupAndChangeDetailsUser" to visit the link
-        Then I see "Account activated" in the title
+    Scenario: Sign up through One Login with an automatically generated test email
+        Given I sign up "SignupAndChangeDetailsUser" test user
 
-    # must run before user has filled in "Your details" page for the first time
-    Scenario: Cancel button is not shown on "Your details" the first time the user logs in (LPAL-210)
+    Scenario: About Me Details have a wrong postcode in address + long names, followed by DOB in future
         Given I log in as "SignupAndChangeDetailsUser" test user
-        When I am taken to the your details page for a new user
-        Then I do not see "Cancel" in the page text
-
-    Scenario: About Me Details have Blank title, month and wrong postcode in address + long names, followed by DOB in future
-        Given I log in as "SignupAndChangeDetailsUser" test user
+        When I visit link containing "Your details"
         Then I see "Make a lasting power of attorney" in the page text
         And I see "Your details" in the title
         When I force fill out
@@ -46,8 +39,8 @@ Feature: SignupAndChangeDetails
 
     Scenario: Enter valid "About You" details
         Given I log in as "SignupAndChangeDetailsUser" test user
-        Then I see "Make a lasting power of attorney" in the page text
-        And I see "Your details" in the title
+        When I visit link containing "Your details"
+        Then I see "Your details" in the title
         And I force fill out
           | name-title| Mr |
           | name-first| Hammer |
@@ -62,40 +55,13 @@ Feature: SignupAndChangeDetails
         Then I am taken to the lpa type page
         And I see "What type of LPA do you want to make?" in the page text
 
-    # this scenario must run after the user has saved their details for the first time
-    Scenario: Cancel buttons are present on "your details" pages after user has saved their details (LPAL-210)
+    Scenario: Cancel button is present on "your details" once the user has saved their details (LPAL-210)
         Given I log in as "SignupAndChangeDetailsUser" test user
 
         When I visit link containing "Your details"
         Then I see "Your details" in the page text
         And I see "Cancel" in the page text
 
-        When I visit "/user/change-password"
-        Then I see "Change your password" in the page text
-        And I see "Cancel" in the page text
-
-        When I visit link containing "Cancel"
-        Then I am taken to "/user/about-you"
-
-        When I visit "/user/change-email-address"
-        Then I see "Change your sign-in email address" in the page text
-        Then I see "Cancel" in the page text
-
-        When I visit link containing "Cancel"
-        Then I am taken to "/user/about-you"
-
         When I visit link containing "Cancel"
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page
-
-    Scenario: Mismatched passwords in password change screen result in error message instead of raw 500 page (LPAL-651)
-        Given I log in as "SignupAndChangeDetailsUser" test user
-        When I visit "/user/change-password"
-        When I try to change password for "SignupAndChangeDetailsUser" with a mismatch
-        Then I see "Enter matching passwords" in the page text
-
-    Scenario: Mismatched email addresses in email change screen result in error message instead of raw 500 page (LPAL-651)
-        Given I log in as "SignupAndChangeDetailsUser" test user
-        When I visit "/user/change-email-address"
-        And I try to change email address for "SignupAndChangeDetailsUser" with a mismatch
-        Then I see "Enter matching email addresses" in the page text

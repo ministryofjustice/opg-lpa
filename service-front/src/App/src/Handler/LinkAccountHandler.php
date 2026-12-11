@@ -90,7 +90,7 @@ class LinkAccountHandler implements RequestHandlerInterface
                 }
 
                 if ($result['reason'] !== LinkReason::ALREADY_LINKED) {
-                    // Throttle brute-force attempts, mirroring LoginHandler.
+                    // Throttle brute-force password attempts.
                     sleep(1);
                 }
 

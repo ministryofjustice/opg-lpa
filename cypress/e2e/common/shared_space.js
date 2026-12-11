@@ -5,7 +5,11 @@ import {
   Before,
   After,
 } from '@badeball/cypress-cucumber-preprocessor';
-import { oneLoginMockUrl } from './onelogin';
+import {
+  oneLoginMockUrl,
+  signInThroughMockOneLogin,
+  tryToSignInThroughMockOneLogin,
+} from './onelogin';
 
 function createUserWithLpas(lpaCount, lpaType, name = '') {
   return cy
@@ -75,15 +79,7 @@ function createDeletionLog(email) {
 }
 
 function login(email, password) {
-  cy.visitWithChecks('/login');
-
-  cy.title().then((title) => {
-    expect(title.toLowerCase()).to.include('sign in');
-  });
-
-  cy.get('[data-cy=login-email]').clear().type(email);
-  cy.get('[data-cy=login-password]').clear().type(password);
-  cy.get('[data-cy=login-submit-button]').click();
+  signInThroughMockOneLogin(email, password);
 }
 
 Before({ tags: '@CleanupUserFixtures' }, () => {
@@ -251,18 +247,23 @@ When(/I try to log in as "([^"]+)"/, (storedAs) => {
   });
 });
 
-When(`I (try to )log in as the member added to the shared space`, () => {
+When(`I log in as the member added to the shared space`, () => {
   cy.get('@addedMember').then(({ email, password }) => {
     login(email, password)
   });
 });
 
-Then(`I should not be logged in`, () => {
-  cy.url().should('include', Cypress.config().baseUrl + '/login');
+When(`I try to log in as the member added to the shared space`, () => {
+  cy.get('@addedMember').then(({ email }) => {
+    tryToSignInThroughMockOneLogin(email);
+  });
 });
 
-Then(`I see a suspended account error`, () => {
-  cy.contains('This user account has been suspended').should('exist');
+Then(`I should not be logged in`, () => {
+  cy.request({ url: '/user/dashboard', followRedirect: false }).then((response) => {
+    expect(response.status).to.eq(302);
+    expect(new URL(response.redirectedToUrl).pathname).to.match(/^\/home(\/|$)/);
+  });
 });
 
 Given(/the shared space has a member called "([^"]+)" who is an? "(admin|member)"(?: with (\d+) LPAs?)?/, (memberName, adminStatus, lpaCountString) => {

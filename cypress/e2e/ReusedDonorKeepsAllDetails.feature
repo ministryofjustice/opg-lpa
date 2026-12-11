@@ -7,25 +7,8 @@ Feature: ReusedDonorKeepsAllDetails
         Given I ignore application exceptions
 
     Scenario: Create LPA with donor who can't sign; on reuse, donor "can't sign" checkbox is ticked
-        # Sign up with automatically generated test username and password
-        Given I sign up "ReusedDonorKeepsAllDetailsUser" test user with password "Pass12345678"
-        When I use activation email for "ReusedDonorKeepsAllDetailsUser" to visit the link
-        Then I see "Account activated" in the title
-
-        # Log in
-        Given I log in as "ReusedDonorKeepsAllDetailsUser" test user
-
-        # New users have to fill out their details
-        And I force fill out
-          | name-title| Dr |
-          | name-first| Dax |
-          | name-last| Peromptigal |
-          | dob-date-day| 2 |
-          | dob-date-month| 11 |
-          | dob-date-year| 1977 |
-          | address-address1| 12 VERNAX AVENUE |
-          | address-postcode| PC47 9JB |
-        And I click "save"
+        # Sign up with an automatically generated test email
+        Given I sign up "ReusedDonorKeepsAllDetailsUser" test user
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page
 

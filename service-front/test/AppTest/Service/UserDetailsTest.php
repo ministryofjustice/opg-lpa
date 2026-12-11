@@ -10,7 +10,6 @@ use App\Service\ApiClient\Exception\ApiException;
 use App\Service\Mail\MailParameters;
 use App\Service\Mail\Transport\MailTransportInterface;
 use App\Service\UserDetails;
-use App\Storage\MezzioSessionStorage;
 use App\Model\Service\Authentication\Identity\User as Identity;
 use MakeShared\DataModel\User\User;
 use Mezzio\Helper\UrlHelper;
@@ -25,7 +24,6 @@ final class UserDetailsTest extends TestCase
     private AuthenticationService&MockObject $authService;
     private ApiClient&MockObject $apiClient;
     private MailTransportInterface&MockObject $mailTransport;
-    private MezzioSessionStorage&MockObject $sessionStorage;
     private UrlHelper&MockObject $urlHelper;
     private LoggerInterface&MockObject $logger;
     private Identity&MockObject $identity;
@@ -36,7 +34,6 @@ final class UserDetailsTest extends TestCase
         $this->authService    = $this->createMock(AuthenticationService::class);
         $this->apiClient      = $this->createMock(ApiClient::class);
         $this->mailTransport  = $this->createMock(MailTransportInterface::class);
-        $this->sessionStorage = $this->createMock(MezzioSessionStorage::class);
         $this->urlHelper      = $this->createMock(UrlHelper::class);
         $this->logger         = $this->createMock(LoggerInterface::class);
         $this->identity       = $this->createMock(Identity::class);
@@ -48,7 +45,6 @@ final class UserDetailsTest extends TestCase
 
         $this->service = new UserDetails($this->authService, [], $this->mailTransport, $this->logger);
         $this->service->setApiClient($this->apiClient);
-        $this->service->setSessionStorage($this->sessionStorage);
         $this->service->setUrlHelper($this->urlHelper);
     }
 
@@ -76,145 +72,6 @@ final class UserDetailsTest extends TestCase
         $result = $this->service->getUserDetails();
 
         $this->assertFalse($result);
-    }
-
-    // -------------------------------------------------------------------------
-    // updatePassword
-    // -------------------------------------------------------------------------
-
-    public function testUpdatePasswordReturnsTrueAndPersistsNewToken(): void
-    {
-        $this->apiClient->expects($this->once())
-            ->method('updateToken')
-            ->with('valid-token');
-
-        $this->apiClient->expects($this->once())
-            ->method('httpPost')
-            ->with(
-                '/v2/users/user-123/password',
-                ['currentPassword' => 'oldPass', 'newPassword' => 'newPass']
-            )
-            ->willReturn(['token' => 'refreshed-token', 'expiresIn' => 3600]);
-
-        $this->apiClient->method('httpGet')
-            ->willReturn(['id' => 'user-123', 'email' => ['address' => 'user@example.com']]);
-
-        $this->identity->expects($this->once())
-            ->method('setToken')
-            ->with('refreshed-token');
-
-        $this->sessionStorage->expects($this->once())
-            ->method('write')
-            ->with($this->identity);
-
-        $result = $this->service->updatePassword('oldPass', 'newPass');
-
-        $this->assertTrue($result);
-    }
-
-    public function testUpdatePasswordReturnsUnknownErrorWhenApiReturnsNoToken(): void
-    {
-        $this->apiClient->method('updateToken');
-        $this->apiClient->method('httpPost')->willReturn(['someOtherKey' => 'value']);
-
-        $result = $this->service->updatePassword('oldPass', 'newPass');
-
-        $this->assertSame('unknown-error', $result);
-    }
-
-    public function testUpdatePasswordReturnsUnknownErrorOnApiException(): void
-    {
-        $this->apiClient->method('updateToken');
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(401));
-
-        $result = $this->service->updatePassword('oldPass', 'newPass');
-
-        $this->assertSame('unknown-error', $result);
-    }
-
-    public function testUpdatePasswordDoesNotWriteSessionStorageWhenNotSet(): void
-    {
-        $service = new UserDetails($this->authService, [], $this->mailTransport, $this->logger);
-        $service->setApiClient($this->apiClient);
-        $service->setUrlHelper($this->urlHelper);
-        // No setSessionStorage()
-
-        $this->apiClient->method('updateToken');
-        $this->apiClient->method('httpPost')
-            ->willReturn(['token' => 'new-token', 'expiresIn' => 3600]);
-        $this->apiClient->method('httpGet')
-            ->willReturn(['id' => 'user-123', 'email' => ['address' => 'u@example.com']]);
-
-        $this->identity->method('setToken');
-
-        $this->sessionStorage->expects($this->never())->method('write');
-
-        $result = $service->updatePassword('oldPass', 'newPass');
-
-        $this->assertTrue($result);
-    }
-
-    // -------------------------------------------------------------------------
-    // requestEmailUpdate
-    // -------------------------------------------------------------------------
-
-    public function testRequestEmailUpdateReturnsErrorCodeWhenAlreadyHasEmail(): void
-    {
-        $this->apiClient->method('updateToken');
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(400, 'User already has this email'));
-
-        $result = $this->service->requestEmailUpdate('same@example.com');
-
-        $this->assertSame('user-already-has-email', $result);
-    }
-
-    public function testRequestEmailUpdateReturnsErrorCodeWhenEmailExists(): void
-    {
-        $this->apiClient->method('updateToken');
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(400, 'Email already exists for another user'));
-
-        $result = $this->service->requestEmailUpdate('taken@example.com');
-
-        $this->assertSame('email-already-exists', $result);
-    }
-
-    // -------------------------------------------------------------------------
-    // updateEmailUsingToken
-    // -------------------------------------------------------------------------
-
-    public function testUpdateEmailUsingTokenReturnsTrueOnSuccess(): void
-    {
-        $this->apiClient->expects($this->once())
-            ->method('httpPost')
-            ->with('/v2/users/email', ['emailUpdateToken' => 'abc123'])
-            ->willReturn(null);
-
-        $this->assertTrue($this->service->updateEmailUsingToken('abc123'));
-    }
-
-    public function testUpdateEmailUsingTokenReturnsFalseOnApiException(): void
-    {
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(400));
-
-        $this->assertFalse($this->service->updateEmailUsingToken('invalid-token'));
-    }
-
-    // -------------------------------------------------------------------------
-    // registerAccount
-    // -------------------------------------------------------------------------
-
-    public function testRegisterAccountReturnsApiErrorOnOtherException(): void
-    {
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(500, 'server-error'));
-
-        $result = $this->service->registerAccount('new@example.com', 'Pass@word1');
-
-        $this->assertSame('api-error', $result);
     }
 
     // -------------------------------------------------------------------------
@@ -248,26 +105,16 @@ final class UserDetailsTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // activateAccount
+    // requestPasswordResetEmail
     // -------------------------------------------------------------------------
-
-    public function testActivateAccountReturnsTrueOnSuccess(): void
-    {
-        $this->apiClient->expects($this->once())
-            ->method('httpPost')
-            ->with('/v2/users', ['activationToken' => 'tok'])
-            ->willReturn(null);
-
-        $this->assertTrue($this->service->activateAccount('tok'));
-    }
 
     public function testRequestPasswordResetEmailTellsAOneLoginAccountWhereToSignIn(): void
     {
         $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(403));
         $this->urlHelper->expects($this->once())
             ->method('generate')
-            ->with('application.login', [])
-            ->willReturn('/login');
+            ->with('application.home', [])
+            ->willReturn('/home');
 
         $this->mailTransport->expects($this->once())
             ->method('send')
@@ -275,42 +122,10 @@ final class UserDetailsTest extends TestCase
                 return $mailParameters->getToAddresses() === ['linked@example.com']
                     && $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_HAS_NO_PASSWORD
                     && array_keys($mailParameters->getData()) === ['signInUrl']
-                    && str_ends_with($mailParameters->getData()['signInUrl'], '/login');
+                    && str_ends_with($mailParameters->getData()['signInUrl'], '/home');
             }));
 
         $this->assertTrue($this->service->requestPasswordResetEmail('linked@example.com'));
-    }
-
-    public function testActivateAccountReturnsFalseOnApiException(): void
-    {
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(400));
-
-        $this->assertFalse($this->service->activateAccount('bad-token'));
-    }
-
-    public function testActivateAccountLogsAnExpiredLinkAtInfo(): void
-    {
-        $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(400));
-
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())
-            ->method('info')
-            ->with('Failed to activate account', $this->anything());
-
-        $this->assertFalse($this->service->activateAccount('expired-token'));
-    }
-
-    public function testActivateAccountLogsAServerFailureAtWarning(): void
-    {
-        $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(503));
-
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())
-            ->method('warning')
-            ->with('Failed to activate account', $this->anything());
-
-        $this->assertFalse($this->service->activateAccount('tok'));
     }
 
     public function testSetNewPasswordLogsARejectedTokenAtInfo(): void
@@ -348,29 +163,6 @@ final class UserDetailsTest extends TestCase
 
         $this->assertSame('api-error', $this->service->setNewPassword('tok', 'NewPass@1'));
     }
-
-    public function testActivateAccountReportsAnAlreadyActivatedAccount(): void
-    {
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(400, 'account-already-activated'));
-
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())
-            ->method('info')
-            ->with(
-                'Account already activated',
-                $this->callback(
-                    static fn(array $context): bool
-                    => $context['event'] === 'auth.account.already_activated'
-                )
-            );
-
-        $this->assertSame('already-activated', $this->service->activateAccount('used-token'));
-    }
-
-    // -------------------------------------------------------------------------
-    // setNewPassword
-    // -------------------------------------------------------------------------
 
     public function testSetNewPasswordReturnsTrueOnSuccess(): void
     {
@@ -545,53 +337,6 @@ final class UserDetailsTest extends TestCase
         ], $this->service->getTokenInfo('broken-token'));
     }
 
-    public function testRequestPasswordResetEmailSendsActivationEmailWhenActivationTokenReturned(): void
-    {
-        $originalHttps = $_SERVER['HTTPS'] ?? null;
-        $originalHost = $_SERVER['HTTP_HOST'] ?? null;
-        $_SERVER['HTTPS'] = 'on';
-        $_SERVER['HTTP_HOST'] = 'front.example';
-
-        try {
-            $this->apiClient->expects($this->once())
-                ->method('httpPost')
-                ->with('/v2/users/password-reset', ['username' => 'person@example.com'])
-                ->willReturn(['activation_token' => 'activate-token']);
-
-            $this->urlHelper->expects($this->once())
-                ->method('generate')
-                ->with('register/confirm', ['token' => 'activate-token'])
-                ->willReturn('/register/confirm/activate-token');
-
-            $this->mailTransport->expects($this->once())
-                ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_ACTIVATE
-                        && $mailParameters->getData() === [
-                            'activateAccountUrl' => 'https://front.example/register/confirm/activate-token',
-                        ];
-                }));
-
-            $this->assertSame(
-                'account-not-activated',
-                $this->service->requestPasswordResetEmail('person@example.com')
-            );
-        } finally {
-            if ($originalHttps === null) {
-                unset($_SERVER['HTTPS']);
-            } else {
-                $_SERVER['HTTPS'] = $originalHttps;
-            }
-
-            if ($originalHost === null) {
-                unset($_SERVER['HTTP_HOST']);
-            } else {
-                $_SERVER['HTTP_HOST'] = $originalHost;
-            }
-        }
-    }
-
     public function testRequestPasswordResetEmailSendsResetEmailWhenTokenReturned(): void
     {
         $originalHttps = $_SERVER['HTTPS'] ?? null;
@@ -661,8 +406,8 @@ final class UserDetailsTest extends TestCase
 
             $this->urlHelper->expects($this->once())
                 ->method('generate')
-                ->with('register', [])
-                ->willReturn('/register');
+                ->with('application.home', [])
+                ->willReturn('/home');
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
@@ -670,7 +415,7 @@ final class UserDetailsTest extends TestCase
                     return $mailParameters->getToAddresses() === ['person@example.com']
                         && $mailParameters->getTemplateRef() === UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT
                         && $mailParameters->getData() === [
-                            'signUpUrl' => 'https://front.example/register',
+                            'signUpUrl' => 'https://front.example/home',
                         ];
                 }));
 
@@ -719,46 +464,6 @@ final class UserDetailsTest extends TestCase
         $this->assertFalse($this->service->requestPasswordResetEmail('person@example.com'));
     }
 
-    public function testResendActivateEmailReturnsFalseOnApiException(): void
-    {
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(500, 'server error'));
-
-        $this->assertFalse($this->service->resendActivateEmail('person@example.com'));
-    }
-
-    public function testRequestEmailUpdateReturnsUnknownErrorWhenApiDoesNotReturnToken(): void
-    {
-        $this->apiClient->method('updateToken');
-        $this->apiClient->method('httpPost')->willReturn(['unexpected' => true]);
-
-        $this->assertSame(
-            'unknown-error',
-            $this->service->requestEmailUpdate('new@example.com')
-        );
-    }
-
-    public function testUpdatePasswordStillSucceedsWhenUserDetailsCannotBeReloaded(): void
-    {
-        $this->apiClient->expects($this->once())
-            ->method('updateToken')
-            ->with('valid-token');
-
-        $this->apiClient->expects($this->once())
-            ->method('httpPost')
-            ->willReturn(['token' => 'refreshed-token']);
-
-        $this->apiClient->expects($this->once())
-            ->method('httpGet')
-            ->willThrowException($this->makeApiException(500, 'lookup failed'));
-
-        $this->mailTransport->expects($this->never())->method('send');
-        $this->identity->expects($this->once())->method('setToken')->with('refreshed-token');
-        $this->sessionStorage->expects($this->once())->method('write')->with($this->identity);
-
-        $this->assertTrue($this->service->updatePassword('oldPass', 'newPass'));
-    }
-
     public function testSetNewPasswordReturnsApiErrorWhenApiReturnsUnexpectedPayload(): void
     {
         $this->apiClient->method('httpPost')->willReturn(['unexpected' => true]);
@@ -766,78 +471,13 @@ final class UserDetailsTest extends TestCase
         $this->assertSame('api-error', $this->service->setNewPassword('token', 'NewPass@1'));
     }
 
-    public function testRegisterAccountReturnsUnknownErrorWhenNoActivationTokenIsReturned(): void
+    public function testRequestPasswordResetEmailSendsNothingForAnUnactivatedAccount(): void
     {
-        $this->apiClient->method('httpPost')->willReturn(['unexpected' => true]);
-
-        $this->assertSame('unknown-error', $this->service->registerAccount('new@example.com', 'Pass@word1'));
-    }
-
-    // -------------------------------------------------------------------------
-    // Password-account emails stopped when One Login went live
-    // -------------------------------------------------------------------------
-
-    public function testRegisterAccountDoesNotSendActivationEmail(): void
-    {
-        $this->apiClient->method('httpPost')->willReturn(['activation_token' => 'act-token-123']);
-
-        $this->mailTransport->expects($this->never())->method('send');
-
-        $this->assertTrue($this->service->registerAccount('new@example.com', 'Pass@word1'));
-    }
-
-    public function testRegisterAccountDoesNotSendDuplicationWarning(): void
-    {
-        $this->apiClient->method('httpPost')
-            ->willThrowException($this->makeApiException(409, 'username-already-exists'));
-
-        $this->mailTransport->expects($this->never())->method('send');
-
-        $this->assertSame(
-            'address-already-registered',
-            $this->service->registerAccount('existing@example.com', 'Pass@word1')
-        );
-    }
-
-    public function testResendActivateEmailDoesNotSend(): void
-    {
+        // Unactivated accounts are deleted after 24 hours and can no longer be created
         $this->apiClient->method('httpPost')->willReturn(['activation_token' => 'activate-token']);
 
         $this->mailTransport->expects($this->never())->method('send');
 
-        $this->assertTrue($this->service->resendActivateEmail('person@example.com'));
-    }
-
-    public function testRequestEmailUpdateDoesNotSendEmails(): void
-    {
-        $this->apiClient->method('httpPost')->willReturn(['token' => 'email-change-token']);
-
-        $this->mailTransport->expects($this->never())->method('send');
-
-        $this->assertTrue($this->service->requestEmailUpdate('new@example.com'));
-    }
-
-    public function testUpdatePasswordDoesNotSendPasswordChangedEmail(): void
-    {
-        $this->apiClient->method('httpPost')->willReturn(['token' => 'refreshed-token']);
-        $this->apiClient->method('httpGet')
-            ->willReturn(['id' => 'user-123', 'email' => ['address' => 'user@example.com']]);
-
-        $this->mailTransport->expects($this->never())->method('send');
-
-        $this->assertTrue($this->service->updatePassword('oldPass', 'newPass'));
-    }
-
-    public function testRequestPasswordResetEmailStillSendsActivationEmail(): void
-    {
-        // The One Login link-account journey relies on this email for unactivated accounts
-        $this->apiClient->method('httpPost')->willReturn(['activation_token' => 'activate-token']);
-
-        $this->mailTransport->expects($this->once())
-            ->method('send')
-            ->with($this->callback(static fn (MailParameters $mailParameters): bool
-                => $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_ACTIVATE));
-
-        $this->assertSame('account-not-activated', $this->service->requestPasswordResetEmail('person@example.com'));
+        $this->assertSame('unknown-error', $this->service->requestPasswordResetEmail('person@example.com'));
     }
 }

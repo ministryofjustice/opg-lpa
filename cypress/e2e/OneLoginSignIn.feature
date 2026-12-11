@@ -6,20 +6,20 @@ Feature: One Login Sign In
   Then I am directed to One Login to access or create an account
 
   Background:
-    Given I visit "/login"
+    Given I visit "/home"
 
   Scenario: The login page offers GOV.UK One Login
-    Then I can find "onelogin-signin-button" and it is visible
+    Then I can find "onelogin-continue-button" and it is visible
 
   Scenario: Starting sign in redirects to the One Login authorize endpoint
     Then starting One Login sign in redirects to the authorize endpoint
 
   Scenario: Continuing from the login page goes straight to One Login
-    Then I click "onelogin-signin-button"
+    Then I click "onelogin-continue-button"
     And I am on the mock One Login page
 
   Scenario: Signing in through One Login as a new user starts onboarding
-    Then I click "onelogin-signin-button"
+    Then I click "onelogin-continue-button"
     And I am on the mock One Login page
     And I continue through mock One Login
     And I am asked which best describes me
@@ -36,18 +36,6 @@ Feature: One Login Sign In
     And I wait for 3 seconds
     And a background request to "/user/dashboard/statuses/1" is sent to the timeout page, not One Login
     And I return to "/user/about-you" after timing out and am signed out of One Login
-    Then I see "We’ve signed you out" in the page text
-
-  Scenario: A password user who signs out is not sent to One Login
-    Given I log in as appropriate test user
-    Then I sign out without going through One Login
-
-  Scenario: A password user who times out is not sent to One Login
-    Given I ignore application exceptions
-    And I log in as appropriate test user
-    When I hack the session to have 0 seconds remaining
-    And I wait for 3 seconds
-    And I return to "/user/about-you" after timing out without going through One Login
     Then I see "We’ve signed you out" in the page text
 
   Scenario: Callback with errors show the problem page
@@ -69,12 +57,6 @@ Feature: One Login Sign In
     And the "one-login-account-link" link goes to "https://home.account.gov.uk"
     And the "sign-out" link goes to "/logout"
     And the service navigation has no sign-out link
-
-  Scenario: A password user keeps the GOV.UK header and the service navigation's sign-out link
-    Given I log in as appropriate test user
-    Then I can find "banner"
-    And I cannot find "one-login-header"
-    And the service navigation has a sign-out link
 
   Scenario: A returning user whose account is linked goes straight to their LPAs
     Given I create a new user with 1 LPA

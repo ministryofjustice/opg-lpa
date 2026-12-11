@@ -1,13 +1,11 @@
 import { When } from '@badeball/cypress-cucumber-preprocessor';
+import {
+  signInThroughMockOneLogin,
+  signInThroughMockOneLoginFromCurrentPage,
+} from './onelogin';
 
 When(`I log in as {string} test user`, (name) => {
-  let user = Cypress.env(name + '-user');
-  let password = Cypress.env(name + '-password');
-  logIn(user, password);
-});
-
-When(`I log in with user {string} password {string}`, (user, password) => {
-  logIn(user, password);
+  logIn(Cypress.env(name + '-user'));
 });
 
 When(`I log in as seeded user`, () => {
@@ -15,11 +13,7 @@ When(`I log in as seeded user`, () => {
 });
 
 When(`I log in as seeded user on the current page`, () => {
-  cy.title().then((title) => {
-    expect(title.toLowerCase()).to.include('sign in');
-  });
-
-  submitLoginForm(Cypress.env('seeded_email'), Cypress.env('seeded_password'));
+  signInThroughMockOneLoginFromCurrentPage(Cypress.env('seeded_email'), Cypress.env('seeded_password'));
 });
 
 When(`I log in as second seeded user`, () => {
@@ -75,10 +69,6 @@ function logInToAdminViaCognitoHostedUi() {
   });
 }
 
-When(`I log in as standard test user`, () => {
-  logInAsStandardUser();
-});
-
 When(`I log in as appropriate test user`, () => {
   // if we're running under CI , use the newly signed up user, otherwise, use the seeded user
   if (Cypress.env('CI')) {
@@ -90,7 +80,7 @@ When(`I log in as appropriate test user`, () => {
 
 function logInAsStandardUser() {
   // log in using the standard user that gets created by running Signup.feature
-  logIn(Cypress.env('email'), Cypress.env('password'));
+  logIn(Cypress.env('email'));
 }
 
 function logInAsSeededUser() {
@@ -103,24 +93,6 @@ function logInAsSecondSeededUser() {
   logIn(Cypress.env('second_seeded_email'), Cypress.env('seeded_password'));
 }
 
-function logIn(user, password, url) {
-  if (url === undefined) {
-    url = '/login';
-  }
-  cy.openWithChecks(url);
-
-  cy.title().then((title) => {
-    expect(title.toLowerCase()).to.include('sign in');
-  });
-
-  submitLoginForm(user, password);
-}
-
-function submitLoginForm(user, password) {
-  cy.get('[data-cy=login-email]').clear().type(user);
-  cy.get('[data-cy=login-password]').clear().type(password);
-
-  cy.intercept('POST', '**/login').as('loginRequest');
-  cy.get('[data-cy=login-submit-button]').click();
-  cy.wait('@loginRequest');
+function logIn(user, password) {
+  signInThroughMockOneLogin(user, password);
 }

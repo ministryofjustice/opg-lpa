@@ -18,11 +18,3 @@ Then('I see in the page text', (dataTable) => {
     cy.contains(row[0]);
   });
 });
-
-Then(`I see standard test user in the page text`, () => {
-  cy.contains(Cypress.env('email'));
-});
-
-Then(`I see {string} user in the page text`, (name) => {
-  cy.contains(Cypress.env(name + '-user'));
-});

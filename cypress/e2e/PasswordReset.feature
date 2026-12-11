@@ -1,89 +1,7 @@
 @PasswordReset @SignupIncluded
 Feature: PasswordReset
 
-    I want to be able to reset my password
-
-    @RequiresOneLogin
-    Scenario: Sign up with new user, reset password (LPAL-797)
-      Given I sign up "PasswordResetUser" test user with password "Pass12345678"
-      When I use activation email for "PasswordResetUser" to visit the link
-      Then I see "Account activated" in the title
-
-      When I log in as "PasswordResetUser" test user
-      Then a simulated click on the "sign-out" link causes a 302 redirect to "https://www.gov.uk/done/lasting-power-of-attorney"
-
-      When I visit the login page
-      And I visit link containing "Forgotten your password?"
-      Then I am taken to "/forgot-password"
-      And I see "Reset your password" in the title
-
-      When I populate email fields with "PasswordResetUser" user address
-      Then I see "We've emailed a link" in the page text
-      And I see "PasswordResetUser" user in the page text
-      And I use password reset email for "PasswordResetUser" to visit the link
-
-      # use a valid new password
-      Then I cannot find "sign-out"
-      When I choose a new password
-      Then I am returned to the appropriate page shown after a password reset
-      And I see "You’ve reset the password for your existing account." in the page text
-
-      When I use password reset email for "PasswordResetUser" to visit the link
-      And I choose a new password
-      Then I see "That password link does not work" in the title
-
-      # the old password is no longer accepted
-      When I log in as "PasswordResetUser" test user
-      Then I see "Email and password combination not recognised" in the page text
-
-      # change password back to old one.
-      When I visit the login page
-      And I log in as "PasswordResetUser" with new password
-      And I visit link containing "Your details"
-      Then I am taken to "/user/about-you/new"
-
-      # have to fill out personal details to enable changing password back
-      And I force fill out
-        | name-title| Mr |
-        | name-first| Chris |
-        | name-last| Smith |
-        | dob-date-day| 1 |
-        | dob-date-month| 12 |
-        | dob-date-year| 1982 |
-        | address-address1| 12 Highway Close |
-        | address-postcode| PL45 9JA |
-      And I click "save"
-      And If I am on dashboard I click to create lpa
-      Then I am taken to the lpa type page
-
-      Then I visit "/user/change-password"
-      When I change password for "PasswordResetUser" back to my old one
-      Then I see "Your new password has been saved" in the page text
-
-      When I visit "/forgot-password/reset/aaaaaaaaaaaaaaaaaaaa"
-      And I see "Enter a new password for your existing Make a lasting power of attorney account" in the title
-      And I can find "reset-my-password" and it is visible
-      And I visit "/user/dashboard" without being logged in
-
-  Scenario: Asking for a reset link validates the address and does not disclose whether it exists
-    Given I visit "/forgot-password"
-    Then I see "Reset your password" in the title
-
-    When I click "email-me-the-link"
-    Then I see "There is a problem" in the page text
-    And I see "Enter your email address" in the page text
-    And I see "Error" in the title
-
-    When I type "someone@lpa.opg.service.justice.gov.uk" into "email"
-    And I type "someone.else@lpa.opg.service.justice.gov.uk" into "email_confirm"
-    And I click "email-me-the-link"
-    Then I see "Enter matching email addresses" in the page text
-
-    When I type "no.such.account@lpa.opg.service.justice.gov.uk" into "email"
-    And I type "no.such.account@lpa.opg.service.justice.gov.uk" into "email_confirm"
-    And I click "email-me-the-link"
-    Then I see "We've emailed a link" in the page text
-    And I see "no.such.account@lpa.opg.service.justice.gov.uk" in the page text
+    I want the reset password page to check my new password, and to explain a link that no longer works
 
   @RequiresOneLogin
   Scenario: The reset password screen enforces the password rules
@@ -120,16 +38,18 @@ Feature: PasswordReset
     Then I see "That password link does not work" in the title
     And I see "already used this link" in the page text
 
+    # Outside onboarding, getting a new link starts with signing in again
     When I visit link containing "Get a new link"
-    Then I am taken to "/forgot-password"
+    Then I am taken to "/home"
 
   Scenario: A reset link mangled by an email client still explains itself (LPAL-2289)
     Given I visit "/forgot-password/reset/aaaaaaaaaaaaaaaaaaaa."
     Then I see "That password link does not work" in the title
     And I see "changed the link" in the page text
 
+    # Outside onboarding, getting a new link starts with signing in again
     When I visit link containing "Get a new link"
-    Then I am taken to "/forgot-password"
+    Then I am taken to "/home"
 
     When I visit "/forgot-password/reset/"
     Then I see "That password link does not work" in the title

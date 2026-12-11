@@ -8,23 +8,7 @@
         {% if error is not empty %}
             {# API errors #}
             <div class="govuk-error-summary__body" data-tracking-context="API error">
-                {% if error == 'user-not-found' %}
-                    <p class="govuk-body" data-tracking-summary="User not found">
-                        We could not find an LPA account for this email address.<br><a class="govuk-link" href="signup">Create an LPA account now.</a>
-                    </p>
-                {% elseif error == 'address-already-registered' %}
-                    <p class="govuk-body" data-tracking-summary="Email address already registered">
-                        This email address has already been registered. Please <a class="govuk-link" href="{{ url('login') }}">sign in</a> or <a class="govuk-link" href="{{ url('forgot-password') }}">reset your password</a>.
-                    </p>
-                {% elseif error == 'user-already-has-email' %}
-                    <p class="govuk-body" data-tracking-summary="User already has email address">
-                        You're already using that email address for this account – please enter another email address.
-                    </p>
-                {% elseif error == 'email-already-exists' %}
-                    <p class="govuk-body" data-tracking-summary="Email address already exists">
-                        Another LPA account is already using that email address – please enter a different email address.
-                    </p>
-                {% elseif error == 'api-error' %}
+                {% if error == 'api-error' %}
                     <p class="govuk-body" data-tracking-summary="API unavailable">
                         Sorry, the service is unavailable. Please try again later.
                     </p>

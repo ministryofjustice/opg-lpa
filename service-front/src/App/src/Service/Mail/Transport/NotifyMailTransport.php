@@ -26,14 +26,9 @@ class NotifyMailTransport implements MailTransportInterface
         SharedSpaceService::EMAIL_DELETE_MEMBER  => '1f864b05-d0b7-4419-a82d-f5013962d45c',
 
         UserDetails::EMAIL_FEEDBACK                    => '3fb12879-7665-4ffe-a76f-ed90cde7a35d',
-        UserDetails::EMAIL_ACCOUNT_ACTIVATE            => '32aea199-3b82-4e2d-8228-f2cd8b58c40a',
-        UserDetails::EMAIL_NEW_EMAIL_ADDRESS_NOTIFY    => '85a14f80-813e-4e72-8dc5-5549d958a592',
-        UserDetails::EMAIL_NEW_EMAIL_ADDRESS_VERIFY    => '1dd980a2-deab-4a5b-802b-61566188496d',
-        UserDetails::EMAIL_PASSWORD_CHANGED            => '856f6b93-a248-42ae-9580-5d0ff24b595e',
         UserDetails::EMAIL_PASSWORD_RESET              => 'a4f2c358-0484-431f-8148-6d1280d79f44',
         UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT   => '255e40d8-f51c-48f0-8e3d-d2e790d8d6d2',
         UserDetails::EMAIL_ACCOUNT_HAS_NO_PASSWORD     => 'aedd38b2-111f-4aa3-897d-b8c036f53131',
-        UserDetails::EMAIL_ACCOUNT_DUPLICATION_WARNING => '4c99eeff-6af9-4753-aae1-a5d46ea06815',
     ];
 
     public function __construct(

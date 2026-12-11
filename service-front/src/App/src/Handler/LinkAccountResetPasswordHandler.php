@@ -51,15 +51,14 @@ class LinkAccountResetPasswordHandler implements RequestHandlerInterface
             $form->setData(is_array($postData) ? $postData : []);
 
             if ($form->isValid()) {
-                $email  = $form->getData(FormInterface::VALUES_AS_ARRAY)['email'];
-                $result = $this->userService->requestPasswordResetEmail($email);
+                $email = $form->getData(FormInterface::VALUES_AS_ARRAY)['email'];
+
+                // The same page whatever the outcome, so it never reveals whether an account exists
+                $this->userService->requestPasswordResetEmail($email);
 
                 return new HtmlResponse($this->renderer->render(
                     'application/general/forgot-password/email-sent.twig',
-                    [
-                        'email'               => $email,
-                        'accountNotActivated' => $result === 'account-not-activated',
-                    ],
+                    ['email' => $email],
                 ));
             }
         }

@@ -37,7 +37,7 @@ class AuthenticationMiddleware implements MiddlewareInterface
     private const string REASON_TIMEOUT = 'timeout';
     private const string REASON_INTERNAL_SYSTEM_ERROR = 'internal-system-error';
 
-    // Mezzio session key used by LoginHandler when storing the pre-auth URL.
+    // Mezzio session key holding the page to return to after signing in with One Login.
     public const string SESSION_KEY_PRE_AUTH_URL = 'pre_auth_request_url';
 
     public function __construct(
