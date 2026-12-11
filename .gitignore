@@ -1,4 +1,5 @@
 mb.pid
+loadtest-data/
 mb*.log
 .DS_Store
 **/.terraform/
