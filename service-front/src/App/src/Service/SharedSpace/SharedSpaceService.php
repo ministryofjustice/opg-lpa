@@ -19,6 +19,7 @@ use Throwable;
 class SharedSpaceService
 {
     public const string EMAIL_INVITE_MEMBER = 'email-invite-member';
+    public const string EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE = 'email-invite-member-second-shared-space';
     public const string EMAIL_SUSPEND_MEMBER = 'email-suspend-member';
     public const string EMAIL_DELETE_MEMBER = 'email-delete-member';
 
@@ -267,19 +268,7 @@ class SharedSpaceService
             throw $e;
         }
 
-        $params = new MailParameters(
-            $email,
-            self::EMAIL_INVITE_MEMBER,
-            [
-                'inviteeFirstName' => $firstNames,
-                'inviteeEmail' => $email,
-                'inviterFullName' => $inviter->getName()->getFirst() . ' ' . $inviter->getName()->getLast(),
-                'inviterEmail' => $inviter->getEmail()->getAddress(),
-                'sharedSpaceName' => $result['sharedSpaceName'],
-                'joiningCode' => $result['inviteCode'],
-                'expiryDate' => (new DateTime($result['expires']))->format('j F Y'),
-            ],
-        );
+        $params = $this->inviteMailParameters($inviter, $firstNames, $email, $result);
 
         try {
             $this->mailTransport->send($params);
@@ -324,19 +313,7 @@ class SharedSpaceService
             throw $e;
         }
 
-        $params = new MailParameters(
-            $result['email'],
-            self::EMAIL_INVITE_MEMBER,
-            [
-                'inviteeFirstName' => $result['firstNames'],
-                'inviteeEmail' => $result['email'],
-                'inviterFullName' => $inviter->getName()->getFirst() . ' ' . $inviter->getName()->getLast(),
-                'inviterEmail' => $inviter->getEmail()->getAddress(),
-                'sharedSpaceName' => $result['sharedSpaceName'],
-                'joiningCode' => $result['inviteCode'],
-                'expiryDate' => (new DateTime($result['expires']))->format('j F Y'),
-            ],
-        );
+        $params = $this->inviteMailParameters($inviter, $result['firstNames'], $result['email'], $result);
 
         try {
             $this->mailTransport->send($params);
@@ -350,6 +327,45 @@ class SharedSpaceService
         }
 
         return $result['firstNames'] . ' ' . $result['lastName'];
+    }
+
+    private function inviteMailParameters(User $inviter, string $firstNames, string $email, array $invite): MailParameters
+    {
+        $inviterFullName = $inviter->getName()->getFirst() . ' ' . $inviter->getName()->getLast();
+        $inviterEmail = $inviter->getEmail()->getAddress();
+        $expiryDate = (new DateTime($invite['expires']))->format('j F Y');
+        $existingSharedSpaceName = $invite['existingSharedSpaceName'] ?? null;
+
+        if ($existingSharedSpaceName !== null) {
+            return new MailParameters(
+                $email,
+                self::EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE,
+                [
+                    'inviteeFirstName' => $firstNames,
+                    'inviteeEmailAddress' => $email,
+                    'inviterFullName' => $inviterFullName,
+                    'inviterEmailAddress' => $inviterEmail,
+                    'newSharedSpaceName' => $invite['sharedSpaceName'],
+                    'existingSharedSpaceName' => $existingSharedSpaceName,
+                    'joiningCode' => $invite['inviteCode'],
+                    'expiryDate' => $expiryDate,
+                ],
+            );
+        }
+
+        return new MailParameters(
+            $email,
+            self::EMAIL_INVITE_MEMBER,
+            [
+                'inviteeFirstName' => $firstNames,
+                'inviteeEmail' => $email,
+                'inviterFullName' => $inviterFullName,
+                'inviterEmail' => $inviterEmail,
+                'sharedSpaceName' => $invite['sharedSpaceName'],
+                'joiningCode' => $invite['inviteCode'],
+                'expiryDate' => $expiryDate,
+            ],
+        );
     }
 
     public function join(string $sharedSpaceName, string $accessCode, string $userEmail): string

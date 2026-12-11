@@ -653,6 +653,10 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             ->with($memberInvite->sharedSpaceId, $memberInvite->email)
             ->andReturn(false);
 
+        $this->userRepository->shouldReceive('getByOneLoginEmail')
+            ->with($memberInvite->email)
+            ->andReturn(null);
+
         $this->sharedSpaceRepository->shouldReceive('getSharedSpace')
             ->with($memberInvite->sharedSpaceId)
             ->andReturn('my space');
@@ -670,6 +674,7 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             'sharedSpaceName' => 'my space',
             'inviteCode' => $memberInvite->code,
             'expires' => '2024-01-02T12:13:14.0000000',
+            'existingSharedSpaceName' => null,
         ], $result);
     }
 
@@ -795,6 +800,21 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             ->with($memberInvite->sharedSpaceId)
             ->andReturn('my space');
 
+        $existingUser = Mockery::mock(UserInterface::class);
+        $existingUser->shouldReceive('id')->andReturn('invitee-id');
+
+        $this->userRepository->shouldReceive('getByOneLoginEmail')
+            ->with($memberInvite->email)
+            ->andReturn($existingUser);
+
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceIdForUser')
+            ->with('invitee-id')
+            ->andReturn('other-space-id');
+
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpace')
+            ->with('other-space-id')
+            ->andReturn('other space');
+
         $this->sharedSpaceRepository->shouldReceive('createInvite')
             ->with($this->callback(function (MemberInvite $i) use ($memberInvite): bool {
                 $this->assertEquals($memberInvite->userId, $i->userId);
@@ -830,6 +850,7 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             'firstNames' => 'a',
             'lastName' => 'b',
             'email' => 'c',
+            'existingSharedSpaceName' => 'other space',
         ], $result);
     }
 
