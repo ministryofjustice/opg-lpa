@@ -37,7 +37,14 @@ class ServiceTest extends MockeryTestCase
         $this->service->setAwsSignatureV4($this->awsSignature);
         $this->service->setClient($this->httpClient);
         $this->service->setCredentials($this->credentials);
-        $this->service->setConfig(['processing-status' => ['endpoint' => 'http://thing/processing-status/']]);
+        $this->service->setConfig([
+            'processing-status' => ['endpoint' => 'http://thing/processing-status/'],
+            'sirius' => [
+                'lpaStatusesUrl' => 'http://sirius/statuses',
+                'sessionData' => 'blah@example.com',
+                'secretKey' => 'my-secret', // pragma: allowlist secret
+            ],
+        ]);
         $this->service->setLogger($this->logger);
     }
 

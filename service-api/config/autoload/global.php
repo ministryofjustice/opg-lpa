@@ -153,6 +153,12 @@ return [
         'endpoint' => str_replace('/lpa-online-tool/lpas/', '', getenv('OPG_LPA_PROCESSING_STATUS_ENDPOINT')),
     ],
 
+    'sirius' => [
+        'lpaStatusesUrl' => getenv('SIRIUS_LPA_STATUSES_URL'),
+        'sessionData' => getenv('SIRIUS_SESSION_DATA'),
+        'secretKey' => getenv('SIRIUS_SECRET_KEY'),
+    ],
+
     'telemetry' => [
         // fraction of requests which will be sampled, e.g. 0.05
         'requestsSampledFraction' => getenv('OPG_LPA_TELEMETRY_REQUESTS_SAMPLED_FRACTION') ?: null,

@@ -57,6 +57,14 @@ services:
     environment:
       - IMPOSTER_LOG_LEVEL=TRACE
 
+  mock-sirius:
+    build:
+      context: mock-sirius
+    ports:
+      - "8080:8080"
+    environment:
+      SECRET_KEY: "my-secret-key-that-is-at-least-32-characters-long" # pragma: allowlist secret
+
   ministack:
     container_name: lpa-ministack
     image: ministackorg/ministack:1.5@sha256:21dd9d52bd1e3308b55e5205945963eb024398f69e874ecc329f76783da01e62
@@ -237,6 +245,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      mock-sirius:
+        condition: service_started
     environment:
       OPG_LPA_STACK_NAME: "local"
       OPG_LPA_STACK_ENVIRONMENT: "dev"
@@ -264,6 +274,10 @@ services:
       # if you have opg-data-lpa running locally, this allows the front-app
       # /health-check/dependencies endpoint to return more realistic values
       OPG_LPA_PROCESSING_STATUS_ENDPOINT: "http://host.docker.internal:4343/v1/"
+
+      SIRIUS_LPA_STATUSES_URL: "http://mock-sirius:8080/api/v1/lpas/statuses"
+      SIRIUS_SESSION_DATA: "publicapi@opgtest.com"
+      SIRIUS_SECRET_KEY: "my-secret-key-that-is-at-least-32-characters-long" # pragma: allowlist secret
 
       # lifetime (in seconds) of authentication tokens
       OPG_LPA_AUTH_TOKEN_TTL: 4500
