@@ -2,6 +2,10 @@ data "aws_kms_key" "aurora_new_key" {
   key_id = "alias/opg-lpa-${var.account_name}-rds-encryption-key"
 }
 
+data "aws_kms_key" "rds_log_group_key" {
+  key_id = "alias/opg-lpa-${var.account_name}-rds-log-group-encryption-key"
+}
+
 locals {
   psql_parameter_group_family_list = [
     "postgres13",
@@ -41,6 +45,8 @@ module "api_aurora" {
   vpc_security_group_ids          = [aws_security_group.rds_api.id]
   tags                            = local.db_component_tag
   copy_tags_to_snapshot           = true
+  rds_log_retention_in_days       = 30
+  rds_log_group_kms_key_id        = data.aws_kms_key.rds_log_group_key.arn
 }
 
 resource "aws_security_group" "rds_client" {

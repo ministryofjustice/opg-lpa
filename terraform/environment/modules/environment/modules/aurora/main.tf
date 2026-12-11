@@ -132,3 +132,15 @@ resource "aws_rds_cluster_instance" "serverless_instances" {
     ]
   }
 }
+
+resource "aws_cloudwatch_log_group" "rds_instance_logs" {
+  name              = "/aws/rds/cluster/${var.cluster_identifier}-${var.environment}-cluster/postgresql"
+  retention_in_days = var.rds_log_retention_in_days
+  kms_key_id        = var.rds_log_group_kms_key_id
+  tags              = var.tags
+
+  depends_on = [
+    aws_rds_cluster.cluster,
+    aws_rds_cluster.cluster_serverless
+  ]
+}
