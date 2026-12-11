@@ -69,10 +69,6 @@ function logInToAdminViaCognitoHostedUi() {
   });
 }
 
-When(`I log in as standard test user`, () => {
-  logInAsStandardUser();
-});
-
 When(`I log in as appropriate test user`, () => {
   // if we're running under CI , use the newly signed up user, otherwise, use the seeded user
   if (Cypress.env('CI')) {

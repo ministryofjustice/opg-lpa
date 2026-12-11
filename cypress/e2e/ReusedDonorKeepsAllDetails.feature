@@ -9,9 +9,6 @@ Feature: ReusedDonorKeepsAllDetails
     Scenario: Create LPA with donor who can't sign; on reuse, donor "can't sign" checkbox is ticked
         # Sign up with an automatically generated test email
         Given I sign up "ReusedDonorKeepsAllDetailsUser" test user
-
-        # Log in
-        Given I log in as "ReusedDonorKeepsAllDetailsUser" test user
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page
 

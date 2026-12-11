@@ -8,7 +8,6 @@ Feature: DashboardDeleteLpa
 
     Scenario: Sign up with new user, create LPA, delete LPA (LPAL-840)
         Given I sign up "DashboardDeleteLpaUser" test user
-        And I log in as "DashboardDeleteLpaUser" test user
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page
 

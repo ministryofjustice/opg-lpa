@@ -13,6 +13,5 @@ Feature: Signup
 
     Scenario: Sign up through One Login with an automatically generated test email
         Given I sign up standard test user
-        When I log in as standard test user
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page

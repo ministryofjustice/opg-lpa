@@ -131,22 +131,15 @@ function signInAs(email, password) {
   });
 }
 
-// /auth/onelogin sends someone already signed in straight to their dashboard, never to One Login,
-// so drop the front-end session first (for example, signing in straight after signing up).
-function startSignedOut() {
-  cy.clearCookies({ domain: new URL(Cypress.config('baseUrl')).hostname });
-  cy.visit('/home');
-}
-
 export function signInThroughMockOneLogin(email, password) {
-  startSignedOut();
+  cy.visit('/home');
   startOneLoginSignIn();
   signInAs(email, password);
 }
 
 // Goes through mock One Login without linking, for an account that should no longer get in.
 export function tryToSignInThroughMockOneLogin(email) {
-  startSignedOut();
+  cy.visit('/home');
   startOneLoginSignIn();
   continueThroughMockOneLoginAs(email);
 }
@@ -159,7 +152,7 @@ export function signInThroughMockOneLoginFromCurrentPage(email, password) {
 
 // Creates a Make account the way a new user does, ending signed in on the dashboard.
 export function signUpThroughMockOneLogin(email) {
-  startSignedOut();
+  cy.visit('/home');
   startOneLoginSignIn();
   continueThroughMockOneLoginAs(email);
   sayIMakeLpasFor('myself, family or friends');
