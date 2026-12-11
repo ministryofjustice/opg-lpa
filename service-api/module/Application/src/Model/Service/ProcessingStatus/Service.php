@@ -5,14 +5,20 @@ namespace Application\Model\Service\ProcessingStatus;
 use Application\Model\Service\AbstractService;
 use Aws\Credentials\CredentialsInterface;
 use Aws\Signature\SignatureV4;
-use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Client as HttpClient;
+use GuzzleHttp\Pool;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Uri;
 use Http\Client\Exception as HttpException;
+use Jose\Component\Core\AlgorithmManager;
+use Jose\Component\KeyManagement\JWKFactory;
+use Jose\Component\Signature\Algorithm\HS256;
+use Jose\Component\Signature\JWSBuilder;
+use Jose\Component\Signature\Serializer\CompactSerializer;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\Logging\LoggerTrait;
-use GuzzleHttp\Pool;
-use GuzzleHttp\Client as HttpClient;
 use RuntimeException;
+use Throwable;
 
 class Service extends AbstractService
 {
@@ -47,6 +53,10 @@ class Service extends AbstractService
     /* @var $awsSignature SignatureV4 */
     private $awsSignature;
 
+    private string $lpaStatusesUrl;
+    private string $sessionData;
+    private string $secretKey;
+
     /**
      * @param HttpClient $httpClient
      * @return void
@@ -80,6 +90,10 @@ class Service extends AbstractService
 
         $this->processingStatusServiceUri = rtrim($config['processing-status']['endpoint'], '/');
         $this->processingStatusServiceUri .= '/lpa-online-tool/lpas/';
+
+        $this->lpaStatusesUrl = $config['sirius']['lpaStatusesUrl'];
+        $this->sessionData = $config['sirius']['sessionData'];
+        $this->secretKey = $config['sirius']['secretKey'];
     }
 
     /**
@@ -158,7 +172,7 @@ class Service extends AbstractService
             switch ($statusCode) {
                 case 200:
                     $responseBodyString = $result->getBody()->getContents();
-                    $response = $this->handleResponse($responseBodyString);
+                    $response = $this->handleResponseString($responseBodyString);
                     $siriusResponseArray[$lpaId] = [
                         'deleted'   => false,
                         'response'  => $response
@@ -202,7 +216,88 @@ class Service extends AbstractService
             ]);
         }
 
+        try {
+            $newResult = $this->getSiriusStatuses($ids);
+
+            $this->getLogger()->info('Compare', [
+                'new' => $newResult,
+                'old' => $siriusResponseArray,
+            ]);
+        } catch (Throwable $e) {
+            $this->getLogger()->warning('Could not do the new way', [
+                'exception' => $e,
+            ]);
+        }
+
         return $siriusResponseArray;
+    }
+
+    /**
+     * The new way...
+     *
+     * @param string[] $ids
+     * @return mixed
+     */
+    public function getSiriusStatuses(array $ids): mixed
+    {
+        $jwk = (new JWKFactory())->createFromSecret($this->secretKey, ['alg' => 'HS256']);
+
+        $claims = [
+            'session-data' => $this->sessionData,
+            'iat' => time(),
+            'exp' => time() + 60,
+        ];
+
+        $jws = (new JWSBuilder(new AlgorithmManager([new HS256()])))
+            ->create()
+            ->withPayload(json_encode($claims, JSON_THROW_ON_ERROR))
+            ->addSignature($jwk, ['alg' => 'HS256'])
+            ->build();
+
+        $headers = [
+            'Content-Type' => 'application/json',
+            'Authorization' => 'Bearer ' . (new CompactSerializer())->serialize($jws, 0),
+        ];
+
+        $request = new Request('POST', $this->lpaStatusesUrl, $headers, json_encode([
+            'lpa-online-tool-ids' => array_map(static fn ($id) => is_numeric($id) ? 'A' . sprintf('%011d', $id) : $id, $ids),
+        ]));
+
+        $response = $this->httpClient->send($request);
+        if ($response->getStatusCode() !== 200) {
+            throw new \RuntimeException('TODO: handle failure by using the DB statuses?');
+        }
+
+        $responseBody = json_decode($response->getBody()->getContents(), true);
+
+        $this->getLogger()->error('Got response from new of', ['body' => $responseBody]);
+
+        $results = [];
+        foreach ($responseBody as $lpa) {
+            $id = substr($lpa['onlineLpaId'], 1); // remove the A prefix
+
+            if (($lpa['deleted'] ?? false)) {
+                $results[$id] = [
+                    'deleted' => true,
+                    'response' => null,
+                ];
+            } else {
+                $results[$id] = [
+                    'deleted' => false,
+                    'response' => $this->handleResponse($lpa),
+                ];
+            }
+        }
+
+        $missed = array_diff($ids, array_keys($results));
+        foreach ($missed as $id) {
+            $results[$id] = [
+                'deleted' => false,
+                'response' => null,
+            ];
+        }
+
+        return $results;
     }
 
     /**
@@ -223,7 +318,7 @@ class Service extends AbstractService
      *
      * @psalm-return array{registrationDate?: mixed, receiptDate?: mixed, rejectedDate?: mixed, invalidDate?: mixed, withdrawnDate?: mixed, dispatchDate?: mixed|null, returnUnpaid?: true, status?: 'Checking'|'Processed'|'Received'}|null
      */
-    private function handleResponse(string $responseBodyString): array|null
+    private function handleResponseString(string $responseBodyString): array|null
     {
         $responseBody = json_decode($responseBodyString, true);
 
@@ -232,6 +327,16 @@ class Service extends AbstractService
             return null;
         }
 
+        return $this->handleResponse($responseBody);
+    }
+
+    /**
+     * @return (mixed|null|string|true)[]|null
+     *
+     * @psalm-return array{registrationDate?: mixed, receiptDate?: mixed, rejectedDate?: mixed, invalidDate?: mixed, withdrawnDate?: mixed, dispatchDate?: mixed|null, returnUnpaid?: true, status?: 'Checking'|'Processed'|'Received'}|null
+     */
+    private function handleResponse(array $responseBody): array|null
+    {
         $return = [];
 
         if (isset($responseBody['registrationDate'])) {

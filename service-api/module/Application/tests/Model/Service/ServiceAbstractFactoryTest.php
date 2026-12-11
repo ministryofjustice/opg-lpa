@@ -89,7 +89,14 @@ class ServiceAbstractFactoryTest extends MockeryTestCase
             'ProcessingStatusService' => [ProcessingStatusService::class,
                 [
                     GuzzleHttpClient::class => Mockery::mock(GuzzleHttpClient::class),
-                    'config' => ['processing-status' => ['endpoint' => 'test endpoint']],
+                    'config' => [
+                        'processing-status' => ['endpoint' => 'test endpoint'],
+                        'sirius' => [
+                            'lpaStatusesUrl' => 'http://sirius/statuses',
+                            'sessionData' => 'blah@example.com',
+                            'secretKey' => 'my-secret', // pragma: allowlist secret
+                        ],
+                    ],
                     CredentialsInterface::class => Mockery::mock(CredentialsInterface::class),
                     SignatureV4::class => Mockery::mock(SignatureV4::class),
                     'Logger' => Mockery::mock(LoggerInterface::class),
