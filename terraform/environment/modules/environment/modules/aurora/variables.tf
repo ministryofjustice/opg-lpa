@@ -146,3 +146,14 @@ variable "ca_cert_identifier" {
   description = "Specifies the identifier of the CA certificate for the DB instance"
   type        = string
 }
+
+variable "rds_log_retention_in_days" {
+  default     = 30
+  description = "Number of days to retain RDS logs in CloudWatch"
+  type        = number
+}
+
+variable "rds_log_group_kms_key_id" {
+  description = "The ARN of the KMS key to use for encrypting RDS log groups"
+  type        = string
+}
