@@ -331,7 +331,7 @@ class SharedSpaceService
     }
 
     /**
-     * @return array{id: int, sharedSpaceName: string, inviteCode: string, expires: string}
+     * @return array{id: int, sharedSpaceName: ?string, inviteCode: string, expires: string, existingSharedSpaceName: ?string}
      */
     public function invite(MemberInvite $memberInvite): array
     {
@@ -344,6 +344,7 @@ class SharedSpaceService
         }
 
         $sharedSpaceName = $this->sharedSpaceRepository->getSharedSpace($memberInvite->sharedSpaceId);
+        $existingSharedSpaceName = $this->existingSharedSpaceName($memberInvite->email);
         $id = $this->sharedSpaceRepository->createInvite($memberInvite);
 
         $this->metrics->sharedSpaceMemberInvited(
@@ -358,6 +359,7 @@ class SharedSpaceService
             'sharedSpaceName' => $sharedSpaceName,
             'inviteCode' => $memberInvite->code,
             'expires' => $memberInvite->expires->format('Y-m-d\TH:i:s.u0'),
+            'existingSharedSpaceName' => $existingSharedSpaceName,
         ];
     }
 
@@ -381,7 +383,7 @@ class SharedSpaceService
     }
 
     /**
-     * @return array{id: int, sharedSpaceName: string, inviteCode: string, expires: string, firstNames: string, email: string}
+     * @return array{id: int, sharedSpaceName: ?string, inviteCode: string, expires: string, firstNames: string, lastName: string, email: string, existingSharedSpaceName: ?string}
      * @throws Throwable
      */
     public function resendInvite(string $sharedSpaceId, int $inviteId, string $invitedByUserId): array
@@ -416,11 +418,27 @@ class SharedSpaceService
                 'firstNames' => $newInvite->firstNames,
                 'lastName' => $newInvite->lastName,
                 'email' => $newInvite->email,
+                'existingSharedSpaceName' => $this->existingSharedSpaceName($newInvite->email),
             ];
         } catch (Throwable $e) {
             $this->sharedSpaceRepository->rollback();
             throw $e;
         }
+    }
+
+    private function existingSharedSpaceName(string $email): ?string
+    {
+        $userId = $this->userRepository->getByOneLoginEmail($email)?->id();
+        if ($userId === null) {
+            return null;
+        }
+
+        $sharedSpaceId = $this->sharedSpaceRepository->getSharedSpaceIdForUser($userId);
+        if ($sharedSpaceId === null) {
+            return null;
+        }
+
+        return $this->sharedSpaceRepository->getSharedSpace($sharedSpaceId);
     }
 
     public function join(string $userId, string $sharedSpaceName, string $accessCode, string $userEmail): string
