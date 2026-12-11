@@ -5,7 +5,11 @@ import {
   Before,
   After,
 } from '@badeball/cypress-cucumber-preprocessor';
-import { oneLoginMockUrl, signInThroughMockOneLogin } from './onelogin';
+import {
+  oneLoginMockUrl,
+  signInThroughMockOneLogin,
+  tryToSignInThroughMockOneLogin,
+} from './onelogin';
 
 function createUserWithLpas(lpaCount, lpaType, name = '') {
   return cy
@@ -243,9 +247,15 @@ When(/I try to log in as "([^"]+)"/, (storedAs) => {
   });
 });
 
-When(`I (try to )log in as the member added to the shared space`, () => {
+When(`I log in as the member added to the shared space`, () => {
   cy.get('@addedMember').then(({ email, password }) => {
     login(email, password)
+  });
+});
+
+When(`I try to log in as the member added to the shared space`, () => {
+  cy.get('@addedMember').then(({ email }) => {
+    tryToSignInThroughMockOneLogin(email);
   });
 });
 

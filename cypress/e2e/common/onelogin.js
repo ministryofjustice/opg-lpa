@@ -127,14 +127,28 @@ function signInAs(email, password) {
     sayWhetherIHaveAnAccount('Yes, I already have an account');
     sayWhetherIKeepMyLpas('Yes');
     fillCredentialsAndSubmit(email, password);
-    cy.location('pathname').should('not.eq', '/link-account');
+    cy.location('pathname').should('not.be.oneOf', ['/link-account', '/cannot-link-account']);
   });
 }
 
-export function signInThroughMockOneLogin(email, password) {
+// /auth/onelogin sends someone already signed in straight to their dashboard, never to One Login,
+// so drop the front-end session first (for example, signing in straight after signing up).
+function startSignedOut() {
+  cy.clearCookies({ domain: new URL(Cypress.config('baseUrl')).hostname });
   cy.visit('/home');
+}
+
+export function signInThroughMockOneLogin(email, password) {
+  startSignedOut();
   startOneLoginSignIn();
   signInAs(email, password);
+}
+
+// Goes through mock One Login without linking, for an account that should no longer get in.
+export function tryToSignInThroughMockOneLogin(email) {
+  startSignedOut();
+  startOneLoginSignIn();
+  continueThroughMockOneLoginAs(email);
 }
 
 // For a page that has already sent a signed-out user to sign in, so it can send them back.
@@ -145,7 +159,7 @@ export function signInThroughMockOneLoginFromCurrentPage(email, password) {
 
 // Creates a Make account the way a new user does, ending signed in on the dashboard.
 export function signUpThroughMockOneLogin(email) {
-  cy.visit('/home');
+  startSignedOut();
   startOneLoginSignIn();
   continueThroughMockOneLoginAs(email);
   sayIMakeLpasFor('myself, family or friends');
@@ -259,15 +273,6 @@ Then(`I sign out and am signed out of One Login`, () => {
   );
 });
 
-function expectNoOneLoginLogout(navigate, expectedUrl) {
-  cy.intercept('GET', mockOneLoginLogoutPattern()).as('oneLoginLogout');
-
-  navigate();
-
-  cy.url().should('eq', expectedUrl);
-  cy.get('@oneLoginLogout.all').should('have.length', 0);
-}
-
 function returnTo(path) {
   return () => cy.window().then((win) => win.location.assign(path));
 }
@@ -276,23 +281,6 @@ Then(
   `I return to {string} after timing out and am signed out of One Login`,
   (path) => {
     expectOneLoginLogout(
-      returnTo(path),
-      Cypress.config().baseUrl + TIMEOUT_PAGE,
-    );
-  },
-);
-
-Then(`I sign out without going through One Login`, () => {
-  expectNoOneLoginLogout(
-    () => cy.get('[data-cy=sign-out]').click(),
-    Cypress.config().postLogoutUrl,
-  );
-});
-
-Then(
-  `I return to {string} after timing out without going through One Login`,
-  (path) => {
-    expectNoOneLoginLogout(
       returnTo(path),
       Cypress.config().baseUrl + TIMEOUT_PAGE,
     );
@@ -496,10 +484,6 @@ Then(`the JWKS endpoint publishes our signing key`, () => {
 
 Then(`the {string} link goes to {string}`, (dataCy, href) => {
   cy.get(`[data-cy=${dataCy}]`).should('have.attr', 'href', href);
-});
-
-Then(`the service navigation has a sign-out link`, () => {
-  cy.get('[data-cy=service-nav-list] [data-cy=sign-out]').should('be.visible');
 });
 
 // The GOV.UK One Login header carries the sign-out link, so the service navigation must not.

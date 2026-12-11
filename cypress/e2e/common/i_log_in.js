@@ -5,7 +5,7 @@ import {
 } from './onelogin';
 
 When(`I log in as {string} test user`, (name) => {
-  logIn(Cypress.env(name + '-user'), Cypress.env(name + '-password'));
+  logIn(Cypress.env(name + '-user'));
 });
 
 When(`I log in as seeded user`, () => {
@@ -84,7 +84,7 @@ When(`I log in as appropriate test user`, () => {
 
 function logInAsStandardUser() {
   // log in using the standard user that gets created by running Signup.feature
-  logIn(Cypress.env('email'), Cypress.env('password'));
+  logIn(Cypress.env('email'));
 }
 
 function logInAsSeededUser() {

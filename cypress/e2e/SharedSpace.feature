@@ -188,7 +188,7 @@ Feature: Shared Space
     And "Member 1" status should be "suspended"
     And I log out
 
-    When I try to log in as the member added to the shared space
+    When I log in as the member added to the shared space
     Then I should be on "/shared-space/dashboard"
     And I see a notification with title "Access suspended"
 

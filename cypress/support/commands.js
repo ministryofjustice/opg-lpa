@@ -41,32 +41,6 @@ Cypress.Commands.add("visitWithChecks", (url, options) => {
     checkLoadedPage();
 });
 
-// Like visitWithChecks, but when one of our pages is already loaded it navigates from that
-// page instead of using cy.visit().
-Cypress.Commands.add("openWithChecks", (path) => {
-    const target = Cypress.config().baseUrl + path;
-
-    cy.url().then((currentUrl) => {
-        const onOurSite = [Cypress.config().baseUrl, Cypress.env("adminUrl")]
-            .some((ourUrl) => ourUrl && currentUrl.startsWith(ourUrl));
-
-        if (onOurSite) {
-            // Mark the current page so we can wait for a new one to replace it. Waiting on the URL
-            // alone passes straight away when the target is the page already loaded.
-            cy.window().then((win) => {
-                win.openWithChecksPreviousPage = true;
-                win.location.assign(target);
-            });
-            cy.window().should((win) => expect(win.openWithChecksPreviousPage).to.be.undefined);
-            cy.url().should("eq", target);
-        } else {
-            cy.visit(path);
-        }
-    });
-
-    checkLoadedPage();
-});
-
 // window: DOM window instance
 // options: passed directly to axe
 // url: URL to potentially check

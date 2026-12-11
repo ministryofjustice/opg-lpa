@@ -39,7 +39,7 @@ Feature: Session
 
         When I hack the session to have 0 seconds remaining
         And I wait for 3 seconds
-        And I visit "/user/about-you"
+        And I return to "/user/about-you" after timing out and am signed out of One Login
 
         Then I see "We’ve signed you out" in the page text
         And I see "To continue, sign in again" in the page text

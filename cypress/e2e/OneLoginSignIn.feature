@@ -38,18 +38,6 @@ Feature: One Login Sign In
     And I return to "/user/about-you" after timing out and am signed out of One Login
     Then I see "We’ve signed you out" in the page text
 
-  Scenario: A password user who signs out is not sent to One Login
-    Given I log in as appropriate test user
-    Then I sign out without going through One Login
-
-  Scenario: A password user who times out is not sent to One Login
-    Given I ignore application exceptions
-    And I log in as appropriate test user
-    When I hack the session to have 0 seconds remaining
-    And I wait for 3 seconds
-    And I return to "/user/about-you" after timing out without going through One Login
-    Then I see "We’ve signed you out" in the page text
-
   Scenario: Callback with errors show the problem page
     When One Login returns a "access_denied" error
     Then I can return to sign in
@@ -69,12 +57,6 @@ Feature: One Login Sign In
     And the "one-login-account-link" link goes to "https://home.account.gov.uk"
     And the "sign-out" link goes to "/logout"
     And the service navigation has no sign-out link
-
-  Scenario: A password user keeps the GOV.UK header and the service navigation's sign-out link
-    Given I log in as appropriate test user
-    Then I can find "banner"
-    And I cannot find "one-login-header"
-    And the service navigation has a sign-out link
 
   Scenario: A returning user whose account is linked goes straight to their LPAs
     Given I create a new user with 1 LPA
