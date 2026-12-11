@@ -254,6 +254,7 @@ class SharedSpaceService
     public function invite(User $inviter, string $firstNames, string $lastName, string $email, bool $isAdmin): bool
     {
         try {
+            /** @var array{id: int, sharedSpaceName: string, inviteCode: string, expires: string, existingSharedSpaceName?: ?string} $result */
             $result = $this->client->httpPost(
                 '/v2/shared-space/invite',
                 [
@@ -303,6 +304,7 @@ class SharedSpaceService
     public function resendInvite(User $inviter, string $inviteId): ?string
     {
         try {
+            /** @var array{id: int, sharedSpaceName: string, inviteCode: string, expires: string, firstNames: string, lastName: string, email: string, existingSharedSpaceName?: ?string} $result */
             $result = $this->client->httpPost('/v2/shared-space/resend-invite/' . $inviteId);
         } catch (\Throwable $e) {
             $this->logger->warning('Resend invite failed', [

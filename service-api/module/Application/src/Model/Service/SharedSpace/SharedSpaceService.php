@@ -331,7 +331,7 @@ class SharedSpaceService
     }
 
     /**
-     * @return array{id: int, sharedSpaceName: string, inviteCode: string, expires: string, existingSharedSpaceName: ?string}
+     * @return array{id: int, sharedSpaceName: ?string, inviteCode: string, expires: string, existingSharedSpaceName: ?string}
      */
     public function invite(MemberInvite $memberInvite): array
     {
@@ -344,6 +344,7 @@ class SharedSpaceService
         }
 
         $sharedSpaceName = $this->sharedSpaceRepository->getSharedSpace($memberInvite->sharedSpaceId);
+        $existingSharedSpaceName = $this->existingSharedSpaceName($memberInvite->email);
         $id = $this->sharedSpaceRepository->createInvite($memberInvite);
 
         $this->metrics->sharedSpaceMemberInvited(
@@ -358,7 +359,7 @@ class SharedSpaceService
             'sharedSpaceName' => $sharedSpaceName,
             'inviteCode' => $memberInvite->code,
             'expires' => $memberInvite->expires->format('Y-m-d\TH:i:s.u0'),
-            'existingSharedSpaceName' => $this->existingSharedSpaceName($memberInvite->email),
+            'existingSharedSpaceName' => $existingSharedSpaceName,
         ];
     }
 
@@ -382,7 +383,7 @@ class SharedSpaceService
     }
 
     /**
-     * @return array{id: int, sharedSpaceName: string, inviteCode: string, expires: string, firstNames: string, email: string, existingSharedSpaceName: ?string}
+     * @return array{id: int, sharedSpaceName: ?string, inviteCode: string, expires: string, firstNames: string, lastName: string, email: string, existingSharedSpaceName: ?string}
      * @throws Throwable
      */
     public function resendInvite(string $sharedSpaceId, int $inviteId, string $invitedByUserId): array

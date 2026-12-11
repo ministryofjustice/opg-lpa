@@ -678,6 +678,21 @@ final class SharedSpaceServiceTest extends MockeryTestCase
         ], $result);
     }
 
+    public function testInviteIsNotSavedWhenExistingSharedSpaceLookupFails()
+    {
+        $memberInvite = MemberInvite::create('my user', 'my space', 'a', 'b', 'c', false);
+
+        $this->sharedSpaceRepository->shouldReceive('hasInvite')->andReturn(false);
+        $this->sharedSpaceRepository->shouldReceive('hasMemberWithEmail')->andReturn(false);
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpace')->andReturn('my space');
+        $this->userRepository->shouldReceive('getByOneLoginEmail')->andThrow(new RuntimeException('db down'));
+        $this->sharedSpaceRepository->shouldNotReceive('createInvite');
+
+        $this->expectException(RuntimeException::class);
+
+        $this->service->invite($memberInvite);
+    }
+
     public function testInviteWhenInviteExists()
     {
         $memberInvite = new MemberInvite(
