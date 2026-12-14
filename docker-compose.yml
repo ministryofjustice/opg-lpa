@@ -174,6 +174,7 @@ services:
 
   front-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-front-app-test
     build:
       context: ./
@@ -309,6 +310,7 @@ services:
 
   api-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-api-app-test
     build:
       context: ./
@@ -409,6 +411,7 @@ services:
 
   admin-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-admin-app-test
     build:
       context: ./
@@ -475,6 +478,7 @@ services:
 
   pdf-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-pdf-app-test
     build:
       context: ./
@@ -528,6 +532,7 @@ services:
 
   shared-test:
     profiles: ["test"]
+    init: true
     image: lpa-shared-test
     build:
       args:
