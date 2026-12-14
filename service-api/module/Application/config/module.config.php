@@ -1,5 +1,6 @@
 <?php
 
+use Application\Feature;
 use Application\Handler;
 use Application\Model\Service\OneLogin as OneLoginService;
 use Aws\SecretsManager\SecretsManagerClient;
@@ -919,7 +920,7 @@ $config = [
     ],
 ];
 
-if (getenv('FIXTURES_ENABLED') === '1' && getenv('OPG_LPA_STACK_ENVIRONMENT') !== 'production') {
+if (Feature::CypressFixtures->isEnabled() && getenv('OPG_LPA_STACK_ENVIRONMENT') !== 'production') {
     $config['controllers']['aliases']['Application\Controller\Fixture'] = Application\Controller\FixtureController::class;
 
     $config['router']['routes']['fixtures'] = [

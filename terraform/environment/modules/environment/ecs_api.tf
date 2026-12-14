@@ -341,7 +341,8 @@ locals {
         { name = "ONELOGIN_CLIENT_ID", value = var.environment.onelogin_client_id },
         { name = "ONELOGIN_DISCOVERY_URL", value = local.onelogin_discovery_url },
         { name = "ONELOGIN_SIGNING_KEYS_SECRET_NAME", value = data.aws_secretsmanager_secret.onelogin_signing_keys.name },
-        { name = "SHARED_SPACES_ENABLED", value = tostring(var.environment.feature_flags.shared_spaces_enabled) }
+        { name = "SHARED_SPACES_ENABLED", value = tostring(var.environment.feature_flags.shared_spaces_enabled) },
+        { name = "CYPRESS_FIXTURES_ENABLED", value = var.environment_name != "production" && var.environment.feature_flags.cypress_fixtures_enabled ? tostring("true") : tostring("false") }
       ]
     }
   )

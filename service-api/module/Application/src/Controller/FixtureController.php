@@ -13,7 +13,7 @@ use Laminas\Mvc\Controller\AbstractRestfulController;
 use MakeShared\OneLogin\UserType;
 
 /**
- * Test-only scaffolding endpoints, only routed when FIXTURES_ENABLED is set.
+ * Test-only scaffolding endpoints, only routed when CYPRESS_FIXTURES_ENABLED is set.
  *
  * @psalm-suppress PropertyNotSetInConstructor
  * @psalm-suppress DeprecatedClass
