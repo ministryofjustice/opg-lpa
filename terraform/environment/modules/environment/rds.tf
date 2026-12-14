@@ -45,7 +45,7 @@ module "api_aurora" {
   vpc_security_group_ids          = [aws_security_group.rds_api.id]
   tags                            = local.db_component_tag
   copy_tags_to_snapshot           = true
-  rds_log_retention_in_days       = 30
+  rds_log_retention               = 30
   rds_log_group_kms_key_id        = data.aws_kms_key.rds_log_group_key.arn
 }
 

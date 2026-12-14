@@ -147,7 +147,7 @@ variable "ca_cert_identifier" {
   type        = string
 }
 
-variable "rds_log_retention_in_days" {
+variable "rds_log_retention" {
   default     = 30
   description = "Number of days to retain RDS logs in CloudWatch"
   type        = number
