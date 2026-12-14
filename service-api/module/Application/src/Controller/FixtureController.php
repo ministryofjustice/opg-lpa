@@ -8,6 +8,7 @@ use Application\Library\ApiProblem\ApiProblem;
 use Application\Library\Http\Response\Json;
 use Application\Model\Service\Applications\Service as ApplicationsService;
 use Application\Model\Service\OneLogin\Service as OneLoginService;
+use Application\Model\Service\WhoAreYou\Service as WhoAreYouService;
 use InvalidArgumentException;
 use Laminas\Mvc\Controller\AbstractRestfulController;
 use MakeShared\OneLogin\UserType;
@@ -47,6 +48,7 @@ class FixtureController extends AbstractRestfulController
     public function __construct(
         private readonly OneLoginService $oneLoginService,
         private readonly ApplicationsService $applicationsService,
+        private readonly WhoAreYouService $whoAreYouService,
     ) {
     }
 
@@ -59,6 +61,10 @@ class FixtureController extends AbstractRestfulController
      *
      * Optional per user:
      * lpaCount (default 0, max MAX_LPAS_PER_USER) and lpaType (default property-and-financial)
+     *
+     * lpa: the data each LPA is created with, in the shape of the create LPA request (document, metadata,
+     * payment, repeatCaseNumber). Replaces the lpaType/default donor. May also hold whoAreYou, which is
+     * answered through its own resource once the LPA exists.
      *
      * @return Json|ApiProblem
      */
@@ -76,6 +82,10 @@ class FixtureController extends AbstractRestfulController
 
             if (!is_string($email) || $email === '') {
                 return new ApiProblem(400, 'users[' . $index . '] requires an email');
+            }
+
+            if (isset($userData['lpa']) && !is_array($userData['lpa'])) {
+                return new ApiProblem(400, 'users[' . $index . '] lpa must be an object');
             }
 
             $lpaCount = $userData['lpaCount'] ?? 0;
@@ -112,11 +122,29 @@ class FixtureController extends AbstractRestfulController
             $lpaCount = (int) ($userData['lpaCount'] ?? 0);
             $lpaType = (string) ($userData['lpaType'] ?? 'property-and-financial');
 
+            $lpaData = $userData['lpa'] ?? ['document' => ['type' => $lpaType, 'donor' => self::DONOR]];
+            $whoAreYou = $lpaData['whoAreYou'] ?? null;
+            unset($lpaData['whoAreYou']);
+
+            $lpaIds = [];
+
             for ($i = 0; $i < $lpaCount; $i++) {
-                $this->applicationsService->create(
-                    ['document' => ['type' => $lpaType, 'donor' => self::DONOR]],
-                    $result['userId'],
-                );
+                $created = $this->applicationsService->create($lpaData, $result['userId'])->toArray();
+
+                if ($whoAreYou !== null) {
+                    $answered = $this->whoAreYouService->update(
+                        (string) $created['id'],
+                        (int) $created['version'],
+                        $result['userId'],
+                        $whoAreYou,
+                    );
+
+                    if ($answered instanceof ApiProblem) {
+                        return $answered;
+                    }
+                }
+
+                $lpaIds[] = $created['id'];
             }
 
             $createdUsers[] = [
@@ -124,6 +152,7 @@ class FixtureController extends AbstractRestfulController
                 'sub' => $sub,
                 'userId' => $result['userId'],
                 'lpaCount' => $lpaCount,
+                'lpaIds' => $lpaIds,
             ];
         }
 

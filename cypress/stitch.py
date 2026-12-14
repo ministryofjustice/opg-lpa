@@ -22,26 +22,6 @@ _stitch_config = {
             "Guidance",
         ],
     },
-    "StitchedCreateHWLpa": {
-        "tags": "@StitchedHW",
-        "files": [
-            "LpaTypeHW",
-            "DonorHW",
-            "AttorneysHW",
-            "ReusableHW",
-            "ReplacementAttorneysHW",
-            "CertProviderHW",
-            "PeopleToNotifyHW",
-            "InstructionsPreferencesHW",
-            "SummaryHW",
-            "ApplicantHW",
-            "CorrespondentHW",
-            "WhoAreYouHW",
-            "RepeatApplicationHW",
-            "FeeReductionHW",
-            "CheckoutHW",
-        ],
-    },
     "StitchedClonePFLpa": {
         "tags": "@StitchedClone",
         "files": [

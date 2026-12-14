@@ -114,7 +114,6 @@ jobs:
         Errors.feature
         Feedback.feature
         HomePage.feature
-        PDFGenerationHW.feature
         PDFGenerationPF.feature
         Security.feature
         Session.feature

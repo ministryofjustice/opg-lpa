@@ -69,9 +69,9 @@ class CypressFixtureHandler implements RequestHandlerInterface
     /**
      * Either {"users": [{"email", "name", "dob", "address"}, ...]} (only email is required per user), or
      * {"count": N, "lpaCount": M} to create N default users with generated emails and M LPAs each.
-     * lpaCount (and lpaType) can also be set per user in "users".
+     * lpaCount (and lpaType) can also be set per user in "users", along with "lpa" - the data to create each LPA with.
      *
-     * Returns {"users": [{"email", "sub", "userId"}, ...]} on success, or 400 with {"error": "..."} on failure.
+     * Returns {"users": [{"email", "sub", "userId", "lpaIds"}, ...]} on success, or 400 with {"error": "..."} on failure.
      */
     private function createUsers(array $data): ResponseInterface
     {
