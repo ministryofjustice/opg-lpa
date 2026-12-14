@@ -9,7 +9,7 @@ Feature: Checkout for a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Checkout
-        When I log in as appropriate test user
+        When I log in through Onelogin as the newly created fixture user
         And I visit the checkout page for the test fixture lpa
         Then I am taken to the checkout page
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove

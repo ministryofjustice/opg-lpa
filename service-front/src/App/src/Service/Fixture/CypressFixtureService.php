@@ -202,10 +202,11 @@ class CypressFixtureService
 
     /**
      * Creates One Login linked users via the API's fixtures endpoint. Users without an email are given a
-     * unique one; name, dob and address default API-side when omitted.
+     * unique one; name, dob and address default API-side when omitted. A user's "lpa" (document, metadata, payment,
+     * repeatCaseNumber, whoAreYou) is the data each of its "lpaCount" LPAs is created with.
      *
      * @param array<int, array<string, mixed>> $users
-     * @return array{users: array<int, array{email: string, sub: string, userId: string}>}
+     * @return array{users: array<int, array{email: string, sub: string, userId: string, lpaIds: array<int, int>}>}
      * @throws ClientExceptionInterface
      */
     public function createUsers(array $users): array

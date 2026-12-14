@@ -4,6 +4,7 @@ import { SharedArray } from 'k6/data';
 
 const VUS = parseInt(__ENV.VUS || '10');
 const HOST = (__ENV.HOST || '').replace(/\/$/, '');
+const SCRIPT_NAME = (__ENV.LOADTEST_SCRIPT || 'dashboard_lay').replace(/\.js$/, '');
 
 // Created by `make loadtest-seed`
 const users = new SharedArray('users', () =>
@@ -71,6 +72,7 @@ function login() {
   }
 }
 
+// The test script that runs
 export default function () {
   if (!loggedIn) {
     login();
@@ -82,14 +84,27 @@ export default function () {
 
   const res = http.get(`${HOST}/user/dashboard`, { tags: { name: 'lay dashboard' }, redirects: 0 });
 
-  const ok = check(res, {
-    'dashboard 200': (r) => r.status === 200,
-    'pagination rendered': (r) => r.body.includes('pager-items'),
-  });
+  const ok = check(res, { 'dashboard 200': (r) => r.status === 200 });
 
+  // The dashboard only shows a pager beyond one page (10 LPAs), so only test for its presence if > 10 LPAs.
+  if (ok && users[__VU - 1].lpaCount > 10) {
+    check(res, { 'pagination rendered': (r) => r.body.includes('pager-items') });
+  }
+
+  // Only a non-200 means the session is gone. Logging in again with a live session signs the user out.
   if (!ok) {
-    loggedIn = false
+    loggedIn = false;
   }
 
   sleep(Math.random() * 4 + 1);
+}
+
+// custom summary handler so we can include the host the test was run against. Can be expanded with other data as needed.
+// See https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/#syntax
+export function handleSummary(data) {
+  data.host = HOST;
+
+  return {
+    [`/results/${SCRIPT_NAME}-${VUS}vu.json`]: JSON.stringify(data),
+  };
 }
