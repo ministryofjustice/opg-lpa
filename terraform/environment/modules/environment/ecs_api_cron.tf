@@ -178,13 +178,12 @@ resource "aws_cloudwatch_event_target" "api_ecs_cron_event_mop_up_payments" {
     }
   }
 
-  // TODO remove "--dry-run" when we are happy with how this is working on production
   input = jsonencode(
     {
       containerOverrides = [
         {
           name    = "app",
-          command = ["php", "/app/vendor/bin/laminas", "service-api:mop-up-payments", "--dry-run"],
+          command = ["php", "/app/vendor/bin/laminas", "service-api:mop-up-payments"],
         }
       ]
   })
