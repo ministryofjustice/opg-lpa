@@ -61,6 +61,7 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
                 'method' => 'card',
                 'reference' => null,
                 'amount' => 82,
+                'reducedFeeLowIncome' => true,
                 'gatewayReference' => self::GATEWAY_REFERENCE,
             ],
         ];
@@ -215,8 +216,8 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
 
                 return $payment->getGatewayReference() === null
                     && $payment->getReference() === null
-                    && $payment->getMethod() === null
-                    && $payment->getDate() === null;
+                    && $payment->getAmount() === 82.0
+                    && $payment->isReducedFeeLowIncome() === true;
             })
         );
         $this->metricsLogger->shouldReceive('paymentUnsuccessfulMopUp')
@@ -237,9 +238,6 @@ class MopUpPaymentsCommandTest extends MockeryTestCase
         $this->logger->shouldReceive('info')
             ->once()
             ->with('Dry run: would reset payment for LPA', ['lpa_id' => self::LPA_ID]);
-        $this->metricsLogger->shouldReceive('paymentUnsuccessfulMopUp')
-            ->once()
-            ->with((string) self::LPA_ID, self::GATEWAY_REFERENCE, Mockery::type(PaymentResponse::class));
 
         $this->assertSame(0, $this->runCommand(true));
     }

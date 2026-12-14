@@ -135,24 +135,24 @@ class MopUpPaymentsCommand extends Command
 
     private function resetUnsuccessfulPayment(mixed $dryRun, Lpa $lpa, ?string $gatewayReference, PaymentResponse $payment): void
     {
-        try {
-            if ($dryRun) {
-                $this->logger->info('Dry run: would reset payment for LPA', ['lpa_id' => $lpa->getId()]);
-            } else {
-                $lpa->setPayment(new Payment());
+        if ($dryRun) {
+            $this->logger->info('Dry run: would reset payment for LPA', ['lpa_id' => $lpa->getId()]);
+        } else {
+            try {
+                $lpa->getPayment()->setGatewayReference(null);
                 $this->applicationData->update($lpa);
+            } catch (\Throwable $e) {
+                $this->logger->error('Failed to reset LPA payment', [
+                    'lpa_id' => $lpa->getId(),
+                    'exception' => $e,
+                ]);
             }
-        } catch (\Throwable $e) {
-            $this->logger->error('Failed to reset LPA payment', [
-                'lpa_id' => $lpa->getId(),
-                'exception' => $e,
-            ]);
-        }
 
-        $this->metricsLogger->paymentUnsuccessfulMopUp(
-            (string)$lpa->getId(),
-            $gatewayReference,
-            $payment,
-        );
+            $this->metricsLogger->paymentUnsuccessfulMopUp(
+                (string)$lpa->getId(),
+                $gatewayReference,
+                $payment,
+            );
+        }
     }
 }
