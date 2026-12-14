@@ -260,43 +260,23 @@ dc-down:
 
 .PHONY: dc-front-unit-tests
 dc-front-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-front/build/coverage:/app/build/coverage front-app-test vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-front/build/coverage:/app/build/coverage front-app-test vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-front/build/coverage:/app/build/coverage front-app-test vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-admin-unit-tests
 dc-admin-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-admin/build/coverage:/app/build/coverage admin-app-test /app/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-admin/build/coverage:/app/build/coverage admin-app-test /app/vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-admin/build/coverage:/app/build/coverage admin-app-test /app/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-api-unit-tests
 dc-api-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-api/build/coverage:/app/build/coverage api-app-test /app/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-api/build/coverage:/app/build/coverage api-app-test /app/vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-api/build/coverage:/app/build/coverage api-app-test /app/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-pdf-unit-tests
 dc-pdf-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-pdf/build/coverage:/app/build/coverage pdf-app-test /app/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-pdf/build/coverage:/app/build/coverage pdf-app-test /app/vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-pdf/build/coverage:/app/build/coverage pdf-app-test /app/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-shared-unit-tests
 dc-shared-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/shared/build/coverage:/app/build/coverage shared-test /shared/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/shared/build/coverage:/app/build/coverage shared-test /shared/vendor/bin/phpunit /shared/module/MakeShared/tests
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/shared/build/coverage:/app/build/coverage shared-test /shared/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-unit-tests
 dc-unit-tests: dc-front-unit-tests dc-admin-unit-tests dc-api-unit-tests dc-pdf-unit-tests dc-shared-unit-tests
