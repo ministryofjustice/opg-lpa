@@ -8,7 +8,6 @@ use Application\Model\DataAccess\Repository\SharedSpace as SharedSpaceRepository
 use Application\Model\DataAccess\Repository\Stats as StatsRepository;
 use Application\Model\DataAccess\Repository\User as UserRepository;
 use Application\Model\Service\Applications\Service as ApplicationsService;
-use Application\Model\Service\Authentication\Service as AuthenticationService;
 use Application\Model\Service\SharedSpace\SharedSpaceService;
 use Application\Model\Service\Users\Service as UsersService;
 use Aws\Credentials\CredentialsInterface;
@@ -44,9 +43,6 @@ class ServiceAbstractFactory implements AbstractFactoryInterface
         ],
         Feedback\Service::class => [
             'setFeedbackValidator' => 'FeedbackValidator',
-        ],
-        Password\Service::class => [
-            'setAuthenticationService' => AuthenticationService::class,
         ],
         Pdfs\Service::class => [
             'setPdfConfig'         => 'config',

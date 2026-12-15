@@ -495,36 +495,10 @@ return [
                         ],
                         'may_terminate' => true,
                         'child_routes' => [
-                            'email-change' => [
-                                'type'    => 'Segment',
-                                'options' => [
-                                    'route'       => '/:userId/email',
-                                    'constraints' => [
-                                        'userId'  => '[a-zA-Z0-9]+',
-                                    ],
-                                    'defaults' => [
-                                        'controller' => 'EmailController',
-                                        'action'     => 'change',
-                                    ],
-                                ],
-                            ],
-                            'email-verify' => [
-                                'type'    => 'Segment',
-                                'options' => [
-                                    'route'    => '/email',
-                                    'defaults' => [
-                                        'controller' => 'EmailController',
-                                        'action'     => 'verify',
-                                    ],
-                                ],
-                            ],
                             'password-change' => [
                                 'type'    => 'Segment',
                                 'options' => [
-                                    'route'    => '[/:userId]/password',
-                                    'constraints' => [
-                                        'userId' => '[a-zA-Z0-9]+',
-                                    ],
+                                    'route'    => '/password',
                                     'defaults' => [
                                         'controller' => 'PasswordController',
                                         'action'     => 'change',

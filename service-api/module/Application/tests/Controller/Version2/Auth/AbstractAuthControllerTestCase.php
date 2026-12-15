@@ -129,12 +129,4 @@ abstract class AbstractAuthControllerTestCase extends MockeryTestCase
 
         return $controller;
     }
-
-    protected function setToken($token, $userId, $authSuccess = true)
-    {
-        $this->authenticationService->shouldReceive('authenticateUserToken')
-            ->with($this->request, $userId)
-            ->andReturn($authSuccess)
-            ->once();
-    }
 }

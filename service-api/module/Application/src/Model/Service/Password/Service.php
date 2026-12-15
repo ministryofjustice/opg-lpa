@@ -5,7 +5,6 @@ namespace Application\Model\Service\Password;
 use Application\Model\DataAccess\Repository\User\UserRepositoryTrait;
 use Application\Model\DataAccess\Repository\User\UserInterface as User;
 use Application\Model\Service\AbstractService;
-use Application\Model\Service\Authentication\Service as AuthenticationService;
 use Application\Model\Service\PasswordValidatorTrait;
 use Application\Model\Service\TokenGenerationTrait;
 use DateTime;
@@ -20,43 +19,6 @@ class Service extends AbstractService
     public const TOKEN_TTL = 86400; // 24 hours
 
     public const string ACCOUNT_USES_ONE_LOGIN = 'account-uses-one-login';
-
-    /**
-     * @var AuthenticationService
-     */
-    private $authenticationService;
-
-    /**
-     * @param string $userId
-     * @param string $oldPassword
-     * @param string $newPassword
-     * @return array|string
-     */
-    public function changePassword(#[\SensitiveParameter] string $userId, #[\SensitiveParameter] string $oldPassword, #[\SensitiveParameter] string $newPassword): array|string
-    {
-        $user = $this->getUserRepository()->getById($userId);
-
-        if (is_null($user)) {
-            return 'user-not-found';
-        }
-
-        // Ensure the new password is valid
-        if (!$this->isPasswordValid($newPassword)) {
-            return 'invalid-new-password';
-        }
-
-        $currentPasswordHash = $user->password();
-
-        if ($user->oneLoginSub() !== null || $currentPasswordHash === null || !password_verify($oldPassword, $currentPasswordHash)) {
-            return 'invalid-user-credentials';
-        }
-
-        $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
-
-        $this->getUserRepository()->setNewPassword($user->id(), $passwordHash);
-
-        return $this->authenticationService->withPassword($user->username(), $newPassword, true);
-    }
 
     /**
      * @param string $username
@@ -141,14 +103,5 @@ class Service extends AbstractService
 
         // Else return the error message
         return $error->message();
-    }
-
-    /**
-     * @param AuthenticationService $authenticationService
-     * @psalm-suppress PossiblyUnusedMethod
-     */
-    public function setAuthenticationService(AuthenticationService $authenticationService): void
-    {
-        $this->authenticationService = $authenticationService;
     }
 }

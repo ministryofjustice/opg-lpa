@@ -1,7 +1,7 @@
 @SignupAndChangeDetails @SignupIncluded
 Feature: SignupAndChangeDetails
 
-    I want to be able to sign up and immediately change my password and email address
+    I want to be able to sign up and change my details
 
     Background:
         Given I ignore application exceptions
@@ -70,32 +70,6 @@ Feature: SignupAndChangeDetails
         Then I see "Your details" in the page text
         And I see "Cancel" in the page text
 
-        When I visit "/user/change-password"
-        Then I see "Change your password" in the page text
-        And I see "Cancel" in the page text
-
-        When I visit link containing "Cancel"
-        Then I am taken to "/user/about-you"
-
-        When I visit "/user/change-email-address"
-        Then I see "Change your sign-in email address" in the page text
-        Then I see "Cancel" in the page text
-
-        When I visit link containing "Cancel"
-        Then I am taken to "/user/about-you"
-
         When I visit link containing "Cancel"
         And If I am on dashboard I click to create lpa
         Then I am taken to the lpa type page
-
-    Scenario: Mismatched passwords in password change screen result in error message instead of raw 500 page (LPAL-651)
-        Given I log in as "SignupAndChangeDetailsUser" test user
-        When I visit "/user/change-password"
-        When I try to change password for "SignupAndChangeDetailsUser" with a mismatch
-        Then I see "Enter matching passwords" in the page text
-
-    Scenario: Mismatched email addresses in email change screen result in error message instead of raw 500 page (LPAL-651)
-        Given I log in as "SignupAndChangeDetailsUser" test user
-        When I visit "/user/change-email-address"
-        And I try to change email address for "SignupAndChangeDetailsUser" with a mismatch
-        Then I see "Enter matching email addresses" in the page text

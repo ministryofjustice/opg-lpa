@@ -6,7 +6,6 @@ namespace App\Service;
 
 use App\Authentication\AuthenticationService;
 use App\Service\Mail\Transport\MailTransportInterface;
-use App\Storage\MezzioSessionStorage;
 use App\Service\ApiClient\Client as ApiClient;
 use Mezzio\Helper\UrlHelper;
 use Psr\Container\ContainerInterface;
@@ -26,7 +25,6 @@ class UserDetailsFactory
         );
         $userService->setUrlHelper($container->get(UrlHelper::class));
         $userService->setApiClient($container->get(ApiClient::class));
-        $userService->setSessionStorage($container->get(MezzioSessionStorage::class));
 
         return $userService;
     }

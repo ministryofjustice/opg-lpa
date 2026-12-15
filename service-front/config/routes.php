@@ -5,8 +5,6 @@ declare(strict_types=1);
 use App\Handler\AboutYouHandler;
 use App\Handler\AccessibilityHandler;
 use App\Handler\CannotLinkAccountHandler;
-use App\Handler\ChangeEmailAddressHandler;
-use App\Handler\ChangePasswordHandler;
 use App\Handler\ConfirmRegistrationHandler;
 use App\Handler\ContactHandler;
 use App\Handler\CookiesHandler;
@@ -109,7 +107,6 @@ use App\Handler\TermsChangedHandler;
 use App\Handler\TermsHandler;
 use App\Handler\Testing\CypressFixtureHandler;
 use App\Handler\TypeHandler;
-use App\Handler\VerifyEmailAddressHandler;
 use App\Handler\WhichBestDescribesYouHandler;
 use App\Handler\YourDetailsHandler;
 use App\Middleware\LpaLoaderMiddleware;
@@ -260,8 +257,6 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
 
     $app->get('/deleted', DeletedAccountHandler::class, 'deleted')
         ->setOptions(['unauthenticated_route' => true]);
-    $app->get('/user/change-email-address/verify/{token:[a-zA-Z0-9]+}', $passwordPage(VerifyEmailAddressHandler::class), 'user/change-email-address/verify')
-        ->setOptions(['unauthenticated_route' => true]);
 
     // Authenticated routes
     $app->get('/user/dashboard', $factory->pipeline(LpaLoaderMiddleware::class, DashboardHandler::class), 'user/dashboard');
@@ -269,8 +264,6 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
     $app->route('/user/dashboard/create[/{lpa-id:\d+}]', CreateLpaHandler::class, ['GET', 'POST'], 'user/dashboard/create-lpa');
     $app->route('/user/about-you[/{new}]', AboutYouHandler::class, ['GET', 'POST'], 'user/about-you')
         ->setOptions(['allowIncompleteUser' => true]);
-    $app->route('/user/change-password', $passwordPage(ChangePasswordHandler::class), ['GET', 'POST'], 'user/change-password');
-    $app->route('/user/change-email-address', $passwordPage(ChangeEmailAddressHandler::class), ['GET', 'POST'], 'user/change-email-address');
     $app->route('/user/delete', DeleteAccountHandler::class, ['GET', 'POST'], 'user/delete');
     $app->route('/user/delete/confirm', DeleteAccountConfirmHandler::class, ['GET', 'POST'], 'user/delete-confirm');
     $app->route('/user/dashboard/new-terms', TermsChangedHandler::class, ['GET', 'POST'], 'user/dashboard/terms-changed');
