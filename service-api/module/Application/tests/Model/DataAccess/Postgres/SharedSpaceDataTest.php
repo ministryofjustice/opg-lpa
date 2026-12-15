@@ -1495,6 +1495,73 @@ class SharedSpaceDataTest extends MockeryTestCase
         $this->assertFalse($actual);
     }
 
+    public function testGetSharedSpaceNameForMemberEmail(): void
+    {
+        $selectMock = Mockery::mock(Select::class);
+        $selectMock->shouldReceive('from')
+            ->with(['members' => SharedSpaceData::SHARED_SPACE_MEMBERS])
+            ->andReturn($selectMock);
+        $selectMock->shouldReceive('join')
+            ->with(['space' => SharedSpaceData::SHARED_SPACE], 'members.sharedSpaceId = space.id', ['name'])
+            ->andReturn($selectMock);
+        $selectMock->shouldReceive('join')
+            ->with(['user' => UserData::USERS_TABLE], 'members.userId = user.id', [])
+            ->andReturn($selectMock);
+        $selectMock->shouldReceive('where')
+            ->with(['user.one_login_email' => 'a@example.com'])
+            ->andReturn($selectMock);
+        $selectMock->shouldReceive('columns')
+            ->with([])
+            ->andReturn($selectMock);
+        $selectMock->shouldReceive('limit')
+            ->with(1)
+            ->andReturn($selectMock);
+
+        $resultMock = Mockery::mock(Result::class);
+        $resultMock->shouldReceive('isQueryResult')->andReturn(true);
+        $resultMock->shouldReceive('count')->andReturn(1);
+        $resultMock->shouldReceive('current')->andReturn(['name' => 'Space A']);
+
+        $statementMock = Mockery::mock(StatementInterface::class);
+        $statementMock->shouldReceive('execute')->andReturn($resultMock);
+
+        $sqlMock = Mockery::mock(Sql::class);
+        $sqlMock->shouldReceive('select')->andReturn($selectMock);
+        $sqlMock->shouldReceive('prepareStatementForSqlObject')
+            ->with($selectMock)
+            ->andReturn($statementMock);
+
+        $dbWrapperMock = Mockery::mock(DbWrapper::class);
+        $dbWrapperMock->shouldReceive('createSql')->andReturn($sqlMock);
+
+        $sharedSpaceData = new SharedSpaceData($dbWrapperMock, []);
+        $this->assertSame('Space A', $sharedSpaceData->getSharedSpaceNameForMemberEmail('a@example.com'));
+    }
+
+    #[DataProvider('noResultsProvider')]
+    public function testGetSharedSpaceNameForMemberEmailWhenNotAMember(bool $isQueryResult, int $count): void
+    {
+        $selectMock = Mockery::mock(Select::class);
+        $selectMock->shouldReceive('from', 'join', 'where', 'columns', 'limit')->andReturn($selectMock);
+
+        $resultMock = Mockery::mock(Result::class);
+        $resultMock->shouldReceive('isQueryResult')->andReturn($isQueryResult);
+        $resultMock->shouldReceive('count')->andReturn($count);
+
+        $statementMock = Mockery::mock(StatementInterface::class);
+        $statementMock->shouldReceive('execute')->andReturn($resultMock);
+
+        $sqlMock = Mockery::mock(Sql::class);
+        $sqlMock->shouldReceive('select')->andReturn($selectMock);
+        $sqlMock->shouldReceive('prepareStatementForSqlObject')->andReturn($statementMock);
+
+        $dbWrapperMock = Mockery::mock(DbWrapper::class);
+        $dbWrapperMock->shouldReceive('createSql')->andReturn($sqlMock);
+
+        $sharedSpaceData = new SharedSpaceData($dbWrapperMock, []);
+        $this->assertNull($sharedSpaceData->getSharedSpaceNameForMemberEmail('a@example.com'));
+    }
+
     public function testHasInvite(): void
     {
         $resultMock = Mockery::mock(Result::class);

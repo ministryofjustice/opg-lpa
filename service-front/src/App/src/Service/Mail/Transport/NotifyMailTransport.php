@@ -21,9 +21,10 @@ class NotifyMailTransport implements MailTransportInterface
         PaymentCommunication::EMAIL_LPA_REGISTRATION_WITH_NO_PAYMENT     => 'b84aa41d-c94e-4bb7-8747-28b9d6ed0d6c',
         PaymentCommunication::EMAIL_LPA_REGISTRATION_WITH_PAYMENT_PAYER  => 'c722fd68-b363-44f6-8b6c-f3071ac5a6c5',
 
-        SharedSpaceService::EMAIL_INVITE_MEMBER  => '9c62363d-549f-435c-a99d-5ae7a2fb646c',
-        SharedSpaceService::EMAIL_SUSPEND_MEMBER => '9a0c93a8-fbdf-485f-a9cc-123af872bbed',
-        SharedSpaceService::EMAIL_DELETE_MEMBER  => '1f864b05-d0b7-4419-a82d-f5013962d45c',
+        SharedSpaceService::EMAIL_INVITE_MEMBER                     => '9c62363d-549f-435c-a99d-5ae7a2fb646c',
+        SharedSpaceService::EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE => '6a489be3-b86e-4b7e-978e-de80e9f4754c',
+        SharedSpaceService::EMAIL_SUSPEND_MEMBER                    => '9a0c93a8-fbdf-485f-a9cc-123af872bbed',
+        SharedSpaceService::EMAIL_DELETE_MEMBER                     => '1f864b05-d0b7-4419-a82d-f5013962d45c',
 
         UserDetails::EMAIL_FEEDBACK                    => '3fb12879-7665-4ffe-a76f-ed90cde7a35d',
         UserDetails::EMAIL_ACCOUNT_ACTIVATE            => '32aea199-3b82-4e2d-8228-f2cd8b58c40a',

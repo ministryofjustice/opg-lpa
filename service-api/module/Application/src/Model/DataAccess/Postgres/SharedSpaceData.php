@@ -305,6 +305,27 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
         return ($result->isQueryResult() && $result->count() === 1);
     }
 
+    public function getSharedSpaceNameForMemberEmail(string $email): ?string
+    {
+        $sql = $this->dbWrapper->createSql();
+        $select = $sql
+            ->select()
+            ->from(['members' => self::SHARED_SPACE_MEMBERS])
+            ->join(['space' => self::SHARED_SPACE], 'members.sharedSpaceId = space.id', ['name'])
+            ->join(['user' => UserData::USERS_TABLE], 'members.userId = user.id', [])
+            ->where(['user.one_login_email' => $email])
+            ->columns([])
+            ->limit(1);
+
+        $result = $sql->prepareStatementForSqlObject($select)->execute();
+
+        if (!$result->isQueryResult() || $result->count() !== 1) {
+            return null;
+        }
+
+        return $result->current()['name'];
+    }
+
     /**
      * @inheritDoc
      */

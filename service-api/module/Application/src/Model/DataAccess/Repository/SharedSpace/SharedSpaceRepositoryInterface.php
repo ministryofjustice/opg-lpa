@@ -93,6 +93,8 @@ interface SharedSpaceRepositoryInterface
      */
     public function hasMemberWithEmail(string $sharedSpaceId, string $email): bool;
 
+    public function getSharedSpaceNameForMemberEmail(string $email): ?string;
+
     /**
      * Whether the given user is an admin member of the given shared space.
      * Returns false if the user is not a member of the shared space at all.

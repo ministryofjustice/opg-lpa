@@ -653,6 +653,10 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             ->with($memberInvite->sharedSpaceId, $memberInvite->email)
             ->andReturn(false);
 
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceNameForMemberEmail')
+            ->with($memberInvite->email)
+            ->andReturn(null);
+
         $this->sharedSpaceRepository->shouldReceive('getSharedSpace')
             ->with($memberInvite->sharedSpaceId)
             ->andReturn('my space');
@@ -670,7 +674,23 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             'sharedSpaceName' => 'my space',
             'inviteCode' => $memberInvite->code,
             'expires' => '2024-01-02T12:13:14.0000000',
+            'existingSharedSpaceName' => null,
         ], $result);
+    }
+
+    public function testInviteIsNotSavedWhenExistingSharedSpaceLookupFails()
+    {
+        $memberInvite = MemberInvite::create('my user', 'my space', 'a', 'b', 'c', false);
+
+        $this->sharedSpaceRepository->shouldReceive('hasInvite')->andReturn(false);
+        $this->sharedSpaceRepository->shouldReceive('hasMemberWithEmail')->andReturn(false);
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpace')->andReturn('my space');
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceNameForMemberEmail')->andThrow(new RuntimeException('db down'));
+        $this->sharedSpaceRepository->shouldNotReceive('createInvite');
+
+        $this->expectException(RuntimeException::class);
+
+        $this->service->invite($memberInvite);
     }
 
     public function testInviteWhenInviteExists()
@@ -795,6 +815,10 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             ->with($memberInvite->sharedSpaceId)
             ->andReturn('my space');
 
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceNameForMemberEmail')
+            ->with($memberInvite->email)
+            ->andReturn('other space');
+
         $this->sharedSpaceRepository->shouldReceive('createInvite')
             ->with($this->callback(function (MemberInvite $i) use ($memberInvite): bool {
                 $this->assertEquals($memberInvite->userId, $i->userId);
@@ -830,6 +854,7 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             'firstNames' => 'a',
             'lastName' => 'b',
             'email' => 'c',
+            'existingSharedSpaceName' => 'other space',
         ], $result);
     }
 
