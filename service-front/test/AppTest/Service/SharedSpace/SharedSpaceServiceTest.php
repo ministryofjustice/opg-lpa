@@ -286,6 +286,41 @@ final class SharedSpaceServiceTest extends TestCase
         $this->assertTrue($result);
     }
 
+    public function testInviteWhenInviteeIsInAnotherSharedSpace(): void
+    {
+        $user = new User([
+            'id' => 1,
+            'name' => ['first' => 'Inv', 'last' => 'Ite'],
+            'email' => ['address' => 'inv@example.com'],
+        ]);
+
+        $this->client->expects($this->once())
+            ->method('httpPost')
+            ->willReturn([
+                'sharedSpaceName' => 'my space',
+                'inviteCode' => '12341234',
+                'expires' => '2024-12-11T12:11:10',
+                'existingSharedSpaceName' => 'other space',
+            ]);
+
+        $this->mailTransport->expects($this->once())
+            ->method('send')
+            ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE, [
+                'inviteeFirstName' => 'a',
+                'inviteeEmailAddress' => 'you@example.com',
+                'inviterFullName' => 'Inv Ite',
+                'inviterEmailAddress' => 'inv@example.com',
+                'newSharedSpaceName' => 'my space',
+                'existingSharedSpaceName' => 'other space',
+                'joiningCode' => '12341234',
+                'expiryDate' => '11 December 2024',
+            ]));
+
+        $result = $this->service->invite($user, 'a', 'b', 'you@example.com', true);
+
+        $this->assertTrue($result);
+    }
+
     public function testJoin(): void
     {
         $this->client->expects($this->once())
@@ -330,6 +365,44 @@ final class SharedSpaceServiceTest extends TestCase
                 'inviterFullName' => 'Inv Ite',
                 'inviterEmail' => 'inv@example.com',
                 'sharedSpaceName' => 'my space',
+                'joiningCode' => '12341234',
+                'expiryDate' => '11 December 2024',
+            ]));
+
+        $result = $this->service->resendInvite($user, '987');
+
+        $this->assertEquals('a b', $result);
+    }
+
+    public function testResendInviteWhenInviteeIsInAnotherSharedSpace(): void
+    {
+        $user = new User([
+            'id' => 1,
+            'name' => ['first' => 'Inv', 'last' => 'Ite'],
+            'email' => ['address' => 'inv@example.com'],
+        ]);
+
+        $this->client->expects($this->once())
+            ->method('httpPost')
+            ->willReturn([
+                'sharedSpaceName' => 'my space',
+                'inviteCode' => '12341234',
+                'expires' => '2024-12-11T12:11:10',
+                'firstNames' => 'a',
+                'lastName' => 'b',
+                'email' => 'you@example.com',
+                'existingSharedSpaceName' => 'other space',
+            ]);
+
+        $this->mailTransport->expects($this->once())
+            ->method('send')
+            ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE, [
+                'inviteeFirstName' => 'a',
+                'inviteeEmailAddress' => 'you@example.com',
+                'inviterFullName' => 'Inv Ite',
+                'inviterEmailAddress' => 'inv@example.com',
+                'newSharedSpaceName' => 'my space',
+                'existingSharedSpaceName' => 'other space',
                 'joiningCode' => '12341234',
                 'expiryDate' => '11 December 2024',
             ]));
