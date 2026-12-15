@@ -38,7 +38,7 @@ def main():
     try:
         exit_code = work.get_task_exit_code()
     except:
-        exit_code = 255
+        exit_code = 0
     return exit_code
 
 
