@@ -344,7 +344,7 @@ class SharedSpaceService
         }
 
         $sharedSpaceName = $this->sharedSpaceRepository->getSharedSpace($memberInvite->sharedSpaceId);
-        $existingSharedSpaceName = $this->existingSharedSpaceName($memberInvite->email);
+        $existingSharedSpaceName = $this->sharedSpaceRepository->getSharedSpaceNameForMemberEmail($memberInvite->email);
         $id = $this->sharedSpaceRepository->createInvite($memberInvite);
 
         $this->metrics->sharedSpaceMemberInvited(
@@ -418,27 +418,12 @@ class SharedSpaceService
                 'firstNames' => $newInvite->firstNames,
                 'lastName' => $newInvite->lastName,
                 'email' => $newInvite->email,
-                'existingSharedSpaceName' => $this->existingSharedSpaceName($newInvite->email),
+                'existingSharedSpaceName' => $this->sharedSpaceRepository->getSharedSpaceNameForMemberEmail($newInvite->email),
             ];
         } catch (Throwable $e) {
             $this->sharedSpaceRepository->rollback();
             throw $e;
         }
-    }
-
-    private function existingSharedSpaceName(string $email): ?string
-    {
-        $userId = $this->userRepository->getByOneLoginEmail($email)?->id();
-        if ($userId === null) {
-            return null;
-        }
-
-        $sharedSpaceId = $this->sharedSpaceRepository->getSharedSpaceIdForUser($userId);
-        if ($sharedSpaceId === null) {
-            return null;
-        }
-
-        return $this->sharedSpaceRepository->getSharedSpace($sharedSpaceId);
     }
 
     public function join(string $userId, string $sharedSpaceName, string $accessCode, string $userEmail): string

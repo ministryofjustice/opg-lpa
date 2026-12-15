@@ -653,7 +653,7 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             ->with($memberInvite->sharedSpaceId, $memberInvite->email)
             ->andReturn(false);
 
-        $this->userRepository->shouldReceive('getByOneLoginEmail')
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceNameForMemberEmail')
             ->with($memberInvite->email)
             ->andReturn(null);
 
@@ -685,7 +685,7 @@ final class SharedSpaceServiceTest extends MockeryTestCase
         $this->sharedSpaceRepository->shouldReceive('hasInvite')->andReturn(false);
         $this->sharedSpaceRepository->shouldReceive('hasMemberWithEmail')->andReturn(false);
         $this->sharedSpaceRepository->shouldReceive('getSharedSpace')->andReturn('my space');
-        $this->userRepository->shouldReceive('getByOneLoginEmail')->andThrow(new RuntimeException('db down'));
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceNameForMemberEmail')->andThrow(new RuntimeException('db down'));
         $this->sharedSpaceRepository->shouldNotReceive('createInvite');
 
         $this->expectException(RuntimeException::class);
@@ -815,19 +815,8 @@ final class SharedSpaceServiceTest extends MockeryTestCase
             ->with($memberInvite->sharedSpaceId)
             ->andReturn('my space');
 
-        $existingUser = Mockery::mock(UserInterface::class);
-        $existingUser->shouldReceive('id')->andReturn('invitee-id');
-
-        $this->userRepository->shouldReceive('getByOneLoginEmail')
+        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceNameForMemberEmail')
             ->with($memberInvite->email)
-            ->andReturn($existingUser);
-
-        $this->sharedSpaceRepository->shouldReceive('getSharedSpaceIdForUser')
-            ->with('invitee-id')
-            ->andReturn('other-space-id');
-
-        $this->sharedSpaceRepository->shouldReceive('getSharedSpace')
-            ->with('other-space-id')
             ->andReturn('other space');
 
         $this->sharedSpaceRepository->shouldReceive('createInvite')
