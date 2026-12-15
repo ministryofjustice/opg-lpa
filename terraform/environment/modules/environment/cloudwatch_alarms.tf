@@ -528,7 +528,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_readthroughput_anomaly" {
       }
       metric_name = "ReadThroughput"
       namespace   = "AWS/RDS"
-      period      = 300
+      period      = 60
       stat        = "Sum"
     }
   }
@@ -566,7 +566,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_writethroughput_anomaly" {
       }
       metric_name = "WriteThroughput"
       namespace   = "AWS/RDS"
-      period      = 300
+      period      = 60
       stat        = "Maximum"
     }
   }
