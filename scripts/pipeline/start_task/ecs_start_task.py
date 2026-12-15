@@ -35,7 +35,11 @@ def main():
     # we check for this
 
     # get the task exit code and use this as the exit code for this script
-    return work.get_task_exit_code()
+    try:
+        exit_code = work.get_task_exit_code()
+    except:
+        exit_code = 255
+    return exit_code
 
 
 if __name__ == "__main__":
