@@ -5,9 +5,7 @@ namespace Application\Controller\Version2\Auth;
 use Application\Library\ApiProblem\ApiProblem;
 use Application\Library\Http\Response\Json;
 use Application\Library\Http\Response\NoContent;
-use Application\Model\Service\Authentication\Service as AuthenticationService;
 use Application\Model\Service\Password\Service;
-use DateTime;
 use Laminas\Mvc\Controller\AbstractRestfulController;
 use MakeShared\Logging\MetricsLogger;
 use Psr\Log\LoggerInterface;
@@ -18,36 +16,22 @@ class PasswordController extends AbstractRestfulController
 {
     public function __construct(
         private readonly Service $service,
-        private readonly AuthenticationService $authenticationService,
         private readonly MetricsLogger $metrics,
         private readonly LoggerInterface $logger,
     ) {
     }
 
     /**
-     * Change the user password either by providing the existing password or a password token
+     * Change the user password using the token from a password reset email
      */
     public function changeAction(): Json|ApiProblem
     {
-        $userId = $this->params()->fromRoute('userId');
-
         $newPassword = $this->getBodyContent('newPassword');
 
         if (empty($newPassword)) {
             return new ApiProblem(400, 'Missing New Password');
         }
 
-        if (!empty($userId)) {
-            $currentPassword = $this->getBodyContent('currentPassword');
-
-            if (empty($currentPassword)) {
-                return new ApiProblem(400, 'Missing Current Password');
-            }
-
-            return $this->changeWithPassword($userId, $currentPassword, $newPassword);
-        }
-
-        //  Change the password using a token value
         $passwordToken = $this->getBodyContent('passwordToken');
 
         if (empty($passwordToken)) {
@@ -55,32 +39,6 @@ class PasswordController extends AbstractRestfulController
         }
 
         return $this->changeWithToken($passwordToken, $newPassword);
-    }
-
-    /**
-     * Change the user password by providing the existing password
-     * NOTE: This also re-executes the login so that the calling function has access to a new authentication token
-     */
-    private function changeWithPassword(#[SensitiveParameter] string $userId, #[SensitiveParameter] string $currentPassword, #[SensitiveParameter] string $newPassword): Json|ApiProblem
-    {
-        if (!$this->authenticationService->authenticateUserToken($this->getRequest(), $userId)) {
-            return new ApiProblem(401, 'invalid-token');
-        }
-
-        $result = $this->service->changePassword($userId, $currentPassword, $newPassword);
-
-        if (is_string($result)) {
-            return new ApiProblem(401, $result);
-        }
-
-        $this->logger->info('User successfully changed their password');
-
-        // Map DateTimes to strings
-        $result = array_map(function ($v) {
-            return ($v instanceof DateTime ? $v->format('Y-m-d\TH:i:sO') : $v);
-        }, $result);
-
-        return new Json($result);
     }
 
     /**

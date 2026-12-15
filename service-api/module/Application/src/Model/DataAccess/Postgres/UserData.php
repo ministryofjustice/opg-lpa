@@ -3,8 +3,6 @@
 namespace Application\Model\DataAccess\Postgres;
 
 use Application\Model\DataAccess\Repository\User as UserRepository;
-use Application\Model\DataAccess\Repository\User\UpdateEmailUsingTokenResponse;
-use DateMalformedStringException;
 use DateTime;
 use Exception;
 use Laminas\Db\Adapter\Exception\RuntimeException as LaminasDbAdapterRuntimeException;
@@ -511,24 +509,6 @@ class UserData extends AbstractBase implements UserRepository\UserRepositoryInte
     }
 
     /**
-     * Updates a user's password.
-     *
-     * @param string $userId
-     * @param string $passwordHash
-     */
-    public function setNewPassword(string $userId, string $passwordHash): void
-    {
-        $this->updateRow(
-            ['id' => $userId],
-            [
-                'password_hash' => $passwordHash,
-                'updated' => gmdate(DbWrapper::TIME_FORMAT),
-                'auth_token' => null,
-            ]
-        );
-    }
-
-    /**
      * Sets a new auth token.
      *
      * @param string $userId
@@ -630,79 +610,6 @@ class UserData extends AbstractBase implements UserRepository\UserRepositoryInte
 
         // All went well; no error to return.
         return null;
-    }
-
-    /**
-     * @param string $id
-     * @param array $token
-     * @param string $newEmail
-     */
-    public function addEmailUpdateTokenAndNewEmail(string $id, array $token, string $newEmail): void
-    {
-        // Map DateTimes to Strings
-        $token = array_map(function ($v) {
-            return ($v instanceof DateTime) ? $v->format(DbWrapper::TIME_FORMAT) : $v;
-        }, $token);
-
-        $this->updateRow(
-            ['id' => $id],
-            [
-                'email_update_request' => json_encode([
-                    'token' => $token,
-                    'email' => $newEmail,
-                ]),
-            ]
-        );
-    }
-
-    /**
-     * @param string $token
-     * @return UpdateEmailUsingTokenResponse
-     * @throws DateMalformedStringException
-     */
-    public function updateEmailUsingToken(string $token): UserRepository\UpdateEmailUsingTokenResponse
-    {
-        $user = $this->getByField([new Expression("users.email_update_request -> 'token' ->> 'token' = ?", $token)]);
-
-        if (!is_array($user)) {
-            return new UserRepository\UpdateEmailUsingTokenResponse('invalid-token');
-        }
-
-        $request = json_decode($user['email_update_request'], true);
-        $expires = new DateTime($request['token']['expiresAt']);
-
-        if ($expires < new DateTime()) {
-            // Token has expired
-            return new UserRepository\UpdateEmailUsingTokenResponse('invalid-token');
-        }
-
-        //-------------
-
-        $newEmail = $request['email'];
-
-        $clashUser = $this->getByField(['users.identity' => $newEmail]);
-
-        if (is_array($clashUser)) {
-            return new UserRepository\UpdateEmailUsingTokenResponse('username-already-exists');
-        }
-
-        //-------------
-
-        $result = $this->updateRow(
-            ['id' => $user['id']],
-            [
-                'identity' => $newEmail,
-                'updated' => gmdate(DbWrapper::TIME_FORMAT),
-                'email_update_request' => null,
-            ]
-        );
-
-        if (!$result) {
-            return new UserRepository\UpdateEmailUsingTokenResponse('nothing-modified');
-        }
-
-        // Returns the User, wrapped in a Response object.
-        return new UserRepository\UpdateEmailUsingTokenResponse(new UserModel($user));
     }
 
     /**

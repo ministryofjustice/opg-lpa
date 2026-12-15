@@ -36,13 +36,12 @@ Feature: PasswordReset
       When I log in as "PasswordResetUser" test user
       Then I see "Email and password combination not recognised" in the page text
 
-      # change password back to old one.
+      # the new password is accepted
       When I visit the login page
       And I log in as "PasswordResetUser" with new password
       And I visit link containing "Your details"
       Then I am taken to "/user/about-you/new"
 
-      # have to fill out personal details to enable changing password back
       And I force fill out
         | name-title| Mr |
         | name-first| Chris |
@@ -55,10 +54,6 @@ Feature: PasswordReset
       And I click "save"
       And If I am on dashboard I click to create lpa
       Then I am taken to the lpa type page
-
-      Then I visit "/user/change-password"
-      When I change password for "PasswordResetUser" back to my old one
-      Then I see "Your new password has been saved" in the page text
 
       When I visit "/forgot-password/reset/aaaaaaaaaaaaaaaaaaaa"
       And I see "Enter a new password for your existing Make a lasting power of attorney account" in the title
