@@ -508,8 +508,8 @@ resource "aws_cloudwatch_metric_alarm" "rds_readthroughput_anomaly" {
   alarm_name        = "${var.environment_name} RDS read throughput anomaly"
   alarm_description = "Anomalies detected for RDS cluster read throughput on ${var.environment_name}"
 
-  evaluation_periods  = 1
-  datapoints_to_alarm = 1
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
   threshold_metric_id = "ad1"
   comparison_operator = "GreaterThanUpperThreshold"
 
@@ -546,8 +546,8 @@ resource "aws_cloudwatch_metric_alarm" "rds_writethroughput_anomaly" {
   alarm_name        = "${var.environment_name} RDS write throughput anomaly"
   alarm_description = "Anomalies detected for RDS cluster write throughput on ${var.environment_name}"
 
-  evaluation_periods  = 1
-  datapoints_to_alarm = 1
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
   threshold_metric_id = "ad1"
   comparison_operator = "GreaterThanUpperThreshold"
 
