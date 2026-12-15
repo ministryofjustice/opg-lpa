@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Handler;
 
-use App\Feature;
 use App\Handler\Traits\CommonTemplateVariablesTrait;
 use App\Service\SignInPage;
 use App\Service\UserDetails as UserService;
@@ -78,7 +77,7 @@ class ResetPasswordHandler implements RequestHandlerInterface
                 if ($result === true) {
                     /** @var FlashMessagesInterface $flash */
                     $flash = $request->getAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE);
-                    $message = Feature::OneLogin->isEnabled() ? 'You’ve reset the password for your existing account. ' : 'Password successfully reset';
+                    $message = 'You’ve reset the password for your existing account. ';
                     $flash->flash(FlashMessenger::SUCCESS, [$message]);
 
                     return new RedirectResponse(SignInPage::path());
@@ -105,8 +104,7 @@ class ResetPasswordHandler implements RequestHandlerInterface
                     [
                         'form'  => $form,
                         'error' => $error,
-                        'title' => Feature::OneLogin->isEnabled() ?
-                            'Enter a new password for your existing Make a lasting power of attorney account' : 'Reset your password'
+                        'title' => 'Enter a new password for your existing Make a lasting power of attorney account',
                     ],
                 ),
             )

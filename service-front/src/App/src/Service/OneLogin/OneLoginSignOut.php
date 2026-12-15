@@ -16,7 +16,6 @@ use RuntimeException;
 class OneLoginSignOut
 {
     public function __construct(
-        private readonly bool $oneLoginEnabled,
         private readonly OneLoginService $oneLoginService,
         private readonly LoggerInterface $logger,
     ) {
@@ -33,7 +32,7 @@ class OneLoginSignOut
         string $postLogoutRedirectUri,
         ?string $mockRedirectUri = null,
     ): ?string {
-        if (!$this->oneLoginEnabled || $idToken === null) {
+        if ($idToken === null) {
             return null;
         }
 

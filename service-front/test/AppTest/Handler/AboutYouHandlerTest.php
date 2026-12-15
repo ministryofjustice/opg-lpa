@@ -32,13 +32,9 @@ class AboutYouHandlerTest extends TestCase
     private FormInterface&MockObject $form;
     private FlashMessagesInterface&MockObject $flash;
     private AboutYouHandler $handler;
-    private string|false $oneLoginEnabled;
 
     protected function setUp(): void
     {
-        $this->oneLoginEnabled = getenv('ONELOGIN_ENABLED');
-        putenv('ONELOGIN_ENABLED=false');
-
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->formElementManager = $this->createMock(FormElementManager::class);
         $this->userService = $this->createMock(UserService::class);
@@ -55,11 +51,6 @@ class AboutYouHandlerTest extends TestCase
             $this->formElementManager,
             $this->userService,
         );
-    }
-
-    protected function tearDown(): void
-    {
-        putenv($this->oneLoginEnabled === false ? 'ONELOGIN_ENABLED' : 'ONELOGIN_ENABLED=' . $this->oneLoginEnabled);
     }
 
     private function createUserWithName(): UserModel
@@ -109,7 +100,7 @@ class AboutYouHandlerTest extends TestCase
         return $request;
     }
 
-    public function testUnauthenticatedUserIsRedirectedToLogin(): void
+    public function testUnauthenticatedUserIsRedirectedToTheSignInPage(): void
     {
         $unauthSession = $this->createMock(SessionInterface::class);
         $unauthSession->method('has')->willReturn(false);
@@ -120,29 +111,19 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/login', $response->getHeaderLine('Location'));
+        $this->assertEquals('/home', $response->getHeaderLine('Location'));
     }
 
-    public function testMissingSessionAttributeRedirectsToLogin(): void
+    public function testMissingSessionAttributeRedirectsToTheSignInPage(): void
     {
         $response = $this->handler->handle(new ServerRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/login', $response->getHeaderLine('Location'));
-    }
-
-    public function testWithOneLoginOnAMissingSessionRedirectsToTheOneLoginStartPage(): void
-    {
-        putenv('ONELOGIN_ENABLED=true');
-
-        $response = $this->handler->handle(new ServerRequest());
-
         $this->assertEquals('/home', $response->getHeaderLine('Location'));
     }
 
     public function testGetRequestRendersForm(): void
     {
-        putenv('ONELOGIN_ENABLED=true');
         putenv('SHARED_SPACES_ENABLED=true');
 
         $this->form->expects($this->once())
@@ -158,7 +139,6 @@ class AboutYouHandlerTest extends TestCase
                     $params['form'] === $this->form
                     && $params['isNew'] === false
                     && $params['cancelUrl'] === '/user/dashboard'
-                    && $params['oneLoginEnabled'] === true
                     && $params['sharedSpacesEnabled'] === true)
             )
             ->willReturn('<html>about you form</html>');

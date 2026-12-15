@@ -243,10 +243,6 @@ class LegacyCompatExtension extends AbstractExtension
 
     public function showOneLoginHeader(): bool
     {
-        if (!Feature::OneLogin->isEnabled()) {
-            return false;
-        }
-
         $session = $this->sessionStorage->session();
 
         if ($session === null) {

@@ -3,6 +3,7 @@ SHELL := '/bin/bash'
 # Used by service-front for making payments.
 # Can be disabled in dev, just don't offer to pay when completing LPA.
 GOVPAY ?= $(shell aws-vault exec moj-lpa-dev -- aws secretsmanager get-secret-value --secret-id development/opg_lpa_front_gov_pay_key | jq -r .'SecretString')
+DUMMY_PAY := dummy-fake-pay-api-key
 
 # Used by service-front for postcode lookup.
 ORDNANCESURVEY ?= $(shell aws-vault exec moj-lpa-dev -- aws secretsmanager get-secret-value --secret-id development/opg_lpa_front_os_places_hub_license_key | jq -r .'SecretString')
@@ -469,6 +470,11 @@ dc-account-cleanup:
 .PHONY: dc-deletion-log-cleanup
 dc-deletion-log-cleanup:
 	@docker compose exec api-app sh -c 'export OPG_LPA_API_NOTIFY_API_KEY="$${OPG_LPA_API_NOTIFY_API_KEY:-${DUMMY_NOTIFY}}"; php /app/vendor/bin/laminas service-api:deletion-log-cleanup; echo "exit code: $$?"'
+
+dc-mop-up-payments:
+	@curl -s -o /dev/null -w "Seeded mock-pay abandoned payment: HTTP %{http_code}\n" -X POST -d 'action=fail' \
+		http://localhost:4547/card_details/abandoned-payment-gateway-ref
+	@docker compose exec api-app sh -c 'export OPG_LPA_API_GOV_PAY_KEY="$${OPG_LPA_API_GOV_PAY_KEY:-${DUMMY_PAY}}"; php /app/vendor/bin/laminas service-api:mop-up-payments $(if ${DRY_RUN},--dry-run); echo "exit code: $$?"'
 
 # Run one-off jobs as an api-cron ECS task in a development-account environment.
 # Needs aws-vault (profile below); production/preproduction are refused by the script.

@@ -51,10 +51,9 @@ class DeleteAccountHandlerTest extends TestCase
     public static function featureEnabledProvider(): array
     {
         return [
-            'shared spaces enabled' => [true, 5, false, null],
-            'shared spaces disabled' => [false, null, false, null],
-            'one login, shared space with other members' => [true, 5, true, 'My space'],
-            'one login, last member of a shared space' => [true, 1, true, null],
+            'shared spaces disabled' => [false, null, null],
+            'shared space with other members' => [true, 5, 'My space'],
+            'last member of a shared space' => [true, 1, null],
         ];
     }
 
@@ -62,7 +61,6 @@ class DeleteAccountHandlerTest extends TestCase
     public function testGetRendersDeleteAccountPageWithCommonTemplateVariables(
         bool $sharedSpacesEnabled,
         ?int $memberCount,
-        bool $oneLoginEnabled,
         ?string $sharedSpaceName,
     ): void {
         if ($sharedSpacesEnabled) {
@@ -82,7 +80,6 @@ class DeleteAccountHandlerTest extends TestCase
             $this->sharedSpaceService,
             $this->userService,
             $sharedSpacesEnabled,
-            $oneLoginEnabled,
         );
 
         $this->renderer
@@ -97,7 +94,6 @@ class DeleteAccountHandlerTest extends TestCase
                     'currentRouteName' => null,
                     'csrfToken' => 'test-token',
                     'memberCount' => $memberCount,
-                    'oneLoginEnabled' => $oneLoginEnabled,
                     'sharedSpaceName' => $sharedSpaceName,
                 ]
             )
@@ -162,7 +158,6 @@ class DeleteAccountHandlerTest extends TestCase
             $this->authenticationService,
             $this->sharedSpaceService,
             $this->userService,
-            true,
             true,
         );
 

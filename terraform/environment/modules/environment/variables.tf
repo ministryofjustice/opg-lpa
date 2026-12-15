@@ -16,6 +16,7 @@ variable "environment" {
     associate_alb_with_waf_web_acl_enabled = bool
     public_access_enabled                  = bool
     proxy_jwks                             = bool
+    enable_read_only_endpoint              = bool
     cloudwatch_alarms = object({
       http_5xx_alarms_enabled                      = bool
       ecs_resource_alarms_enabled                  = bool
@@ -39,7 +40,6 @@ variable "environment" {
     onelogin_redirect_base_url = string
     session_cookie_name        = string
     feature_flags = object({
-      onelogin_enabled         = bool
       onelogin_use_mock        = bool
       shared_spaces_enabled    = bool
       cypress_fixtures_enabled = bool
@@ -184,6 +184,7 @@ variable "front_cognito" {
   })
   sensitive = true
 }
+
 
 variable "tags" {
   type = object({

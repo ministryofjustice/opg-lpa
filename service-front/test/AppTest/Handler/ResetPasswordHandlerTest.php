@@ -31,13 +31,9 @@ class ResetPasswordHandlerTest extends TestCase
     private FlashMessagesInterface&MockObject $flash;
     private FormInterface&MockObject $form;
     private ResetPasswordHandler $handler;
-    private string|false $originalOneLoginEnabled;
 
     protected function setUp(): void
     {
-        $this->originalOneLoginEnabled = getenv('ONELOGIN_ENABLED');
-        putenv('ONELOGIN_ENABLED=false');
-
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->formElementManager = $this->createMock(FormElementManager::class);
         $this->userService = $this->createMock(UserService::class);
@@ -55,17 +51,6 @@ class ResetPasswordHandlerTest extends TestCase
             $this->formElementManager,
             $this->userService,
         );
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->originalOneLoginEnabled === false) {
-            putenv('ONELOGIN_ENABLED');
-        } else {
-            putenv('ONELOGIN_ENABLED=' . $this->originalOneLoginEnabled);
-        }
-
-        parent::tearDown();
     }
 
     private function createRequest(string $method = 'GET', ?string $token = 'abc123', ?array $parsedBody = null): ServerRequest
@@ -131,18 +116,8 @@ class ResetPasswordHandlerTest extends TestCase
         $this->assertEquals('/forgot-password/reset/validtoken', $response->getHeaderLine('Location'));
     }
 
-    public static function getRequestDisplaysForm(): array
+    public function testGetRequestDisplaysForm(): void
     {
-        return [
-            'oneLoginEnabled' => ['true', 'Enter a new password for your existing Make a lasting power of attorney account'],
-            'oneLoginDisabled' => ['false', 'Reset your password'],
-        ];
-    }
-
-    #[DataProvider('getRequestDisplaysForm')]
-    public function testGetRequestDisplaysForm(string $oneLoginEnabled, string $expectedTitle): void
-    {
-        putenv('ONELOGIN_ENABLED=' . $oneLoginEnabled);
         $this->session->method('has')->with('identity')->willReturn(false);
 
         $this->renderer
@@ -151,7 +126,7 @@ class ResetPasswordHandlerTest extends TestCase
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
                 fn($data) => isset($data['form']) &&
                     $data['error'] === null &&
-                    $data['title'] === $expectedTitle
+                    $data['title'] === 'Enter a new password for your existing Make a lasting power of attorney account'
             ))
             ->willReturn('<html>form</html>');
 
@@ -160,23 +135,8 @@ class ResetPasswordHandlerTest extends TestCase
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
-    /** @return array<string, array{string, string, string}> */
-    public static function successfulResetProvider(): array
+    public function testSuccessfulResetRedirectsWithFlash(): void
     {
-        return [
-            'oneLoginDisabled' => ['false', '/login', 'Password successfully reset'],
-            'oneLoginEnabled'  => ['true', '/home', 'You’ve reset the password for your existing account. '],
-        ];
-    }
-
-    #[DataProvider('successfulResetProvider')]
-    public function testSuccessfulResetRedirectsWithFlash(
-        string $oneLoginEnabled,
-        string $expectedLocation,
-        string $expectedMessage,
-    ): void {
-        putenv('ONELOGIN_ENABLED=' . $oneLoginEnabled);
-
         $this->session->method('has')->with('identity')->willReturn(false);
 
         $this->form->method('isValid')->willReturn(true);
@@ -191,13 +151,13 @@ class ResetPasswordHandlerTest extends TestCase
         $this->flash
             ->expects($this->once())
             ->method('flash')
-            ->with(FlashMessenger::SUCCESS, [$expectedMessage]);
+            ->with(FlashMessenger::SUCCESS, ['You’ve reset the password for your existing account. ']);
 
         $request = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!', 'password_confirm' => 'NewPass123!']); // pragma: allowlist secret
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals($expectedLocation, $response->getHeaderLine('Location'));
+        $this->assertEquals('/home', $response->getHeaderLine('Location'));
     }
 
     public function testInvalidTokenResultShowsInvalidTokenPage(): void

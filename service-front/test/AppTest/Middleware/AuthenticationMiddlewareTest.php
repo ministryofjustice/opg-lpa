@@ -37,16 +37,12 @@ class AuthenticationMiddlewareTest extends TestCase
     private LoggerInterface&MockObject $logger;
     private OneLoginSignOut&MockObject $oneLoginSignOut;
     private AuthenticationMiddleware $middleware;
-    private string|false $oneLoginEnabled;
 
     private const string ID_TOKEN = 'header.payload.sig';
     private const string ONE_LOGIN_LOGOUT_URL = 'https://oidc.example.com/logout?id_token_hint=header.payload.sig';
 
     protected function setUp(): void
     {
-        $this->oneLoginEnabled = getenv('ONELOGIN_ENABLED');
-        putenv('ONELOGIN_ENABLED=false');
-
         $this->authenticationService = $this->createMock(AuthenticationService::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
@@ -58,11 +54,6 @@ class AuthenticationMiddlewareTest extends TestCase
             $this->oneLoginSignOut,
             new RedirectUriBuilder('https://front.example.com'),
         );
-    }
-
-    protected function tearDown(): void
-    {
-        putenv($this->oneLoginEnabled === false ? 'ONELOGIN_ENABLED' : 'ONELOGIN_ENABLED=' . $this->oneLoginEnabled);
     }
 
     private function stubMiddleware(): MiddlewareInterface
@@ -198,7 +189,7 @@ class AuthenticationMiddlewareTest extends TestCase
             ->withAttribute(RouteResult::class, $routeResult)
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
-        $expectedUrl = '/login/' . $expectedState;
+        $expectedUrl = '/home/' . $expectedState;
 
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
@@ -310,7 +301,6 @@ class AuthenticationMiddlewareTest extends TestCase
 
     public function testTimedOutOneLoginUserIsSentToOneLoginLogoutAndBackToTheTimeoutPage(): void
     {
-        putenv('ONELOGIN_ENABLED=true');
         $unset   = [];
         $request = $this->unauthenticatedRequest(['onelogin_id_token' => self::ID_TOKEN], $unset);
 
@@ -340,7 +330,7 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
 
-        $this->assertEquals('/login/timeout', $result->getHeaderLine('Location'));
+        $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset, 'The ID token is kept so a later sign-out can still end the One Login session');
     }
 
@@ -353,33 +343,8 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
 
-        $this->assertEquals('/login/timeout', $result->getHeaderLine('Location'));
-        $this->assertSame([], $unset);
-    }
-
-    public function testWithOneLoginOnASignedOutUserIsSentToTheOneLoginStartPage(): void
-    {
-        putenv('ONELOGIN_ENABLED=true');
-        $unset   = [];
-        $request = $this->unauthenticatedRequest([], $unset);
-
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
-
         $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
-    }
-
-    public function testWithOneLoginOnAnInternalSystemErrorIsShownOnTheOneLoginStartPage(): void
-    {
-        putenv('ONELOGIN_ENABLED=true');
-        $unset   = [];
-        $request = $this->unauthenticatedRequest(
-            [IdentityTokenRefreshMiddleware::SESSION_KEY_AUTH_FAILURE_CODE => 503],
-            $unset,
-        );
-
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
-
-        $this->assertEquals('/home/internal-system-error', $result->getHeaderLine('Location'));
+        $this->assertSame([], $unset);
     }
 
     public function testTimedOutPasswordUserGoesStraightToTheTimeoutPage(): void
@@ -391,7 +356,7 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
 
-        $this->assertEquals('/login/timeout', $result->getHeaderLine('Location'));
+        $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
     }
 
@@ -407,31 +372,28 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
 
-        $this->assertEquals('/login/internal-system-error', $result->getHeaderLine('Location'));
+        $this->assertEquals('/home/internal-system-error', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
     }
 
     /**
-     * @return array<string, array{bool, bool, bool, bool}>
+     * @return array<string, array{bool, bool, bool}>
      */
     public static function oneLoginOnboardingProvider(): array
     {
         return [
-            'onboarding user on a route that allows it' => [true, true, true, true],
-            'no pending One Login link'                  => [true, true, false, false],
-            'route does not allow onboarding users'      => [true, false, true, false],
-            'One Login turned off'                       => [false, true, true, false],
+            'onboarding user on a route that allows it' => [true, true, true],
+            'no pending One Login link'                  => [true, false, false],
+            'route does not allow onboarding users'      => [false, true, false],
         ];
     }
 
     #[DataProvider('oneLoginOnboardingProvider')]
     public function testARouteCanBeOpenedToOneLoginUsersStillOnboarding(
-        bool $oneLoginEnabled,
         bool $routeAllowsOnboarding,
         bool $hasPendingLink,
         bool $allowed,
     ): void {
-        putenv('ONELOGIN_ENABLED=' . ($oneLoginEnabled ? 'true' : 'false'));
         $this->authenticationService->method('getIdentity')->willReturn(null);
 
         $session = $this->createMock(SessionInterface::class);

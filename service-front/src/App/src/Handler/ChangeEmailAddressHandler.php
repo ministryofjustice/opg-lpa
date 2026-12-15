@@ -60,7 +60,7 @@ class ChangeEmailAddressHandler implements RequestHandlerInterface
                     $newEmailAddress = $validated['email'];
                 }
 
-                $result = $this->userService->requestEmailUpdate($newEmailAddress, $currentEmailAddress);
+                $result = $this->userService->requestEmailUpdate($newEmailAddress);
 
                 if ($result === true) {
                     $html = $this->renderer->render(

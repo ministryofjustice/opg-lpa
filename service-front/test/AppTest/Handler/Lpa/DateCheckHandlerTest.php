@@ -350,7 +350,7 @@ class DateCheckHandlerTest extends TestCase
 
     public function testPostWithApplicantDatesForCompletedLpa(): void
     {
-        $lpa = $this->createLpa('2024-01-01');
+        $lpa = $this->createLpa();
         $lpa->document->whoIsRegistering = 'donor';
         $lpa->document->donor->name = new \MakeShared\DataModel\Common\LongName([
             'title' => 'Mr',

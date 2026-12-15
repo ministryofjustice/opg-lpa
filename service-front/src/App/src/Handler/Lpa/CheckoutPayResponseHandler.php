@@ -8,13 +8,14 @@ use App\Handler\Traits\CommonTemplateVariablesTrait;
 use App\Middleware\RequestAttribute;
 use App\Service\Lpa\Application as LpaApplicationService;
 use App\Service\Lpa\PaymentCommunication;
-use App\Service\Payment\GovPay\Client as GovPayClient;
-use App\Service\Payment\Helper\CheckoutHelper;
 use App\Service\Payment\CardPayments;
+use App\Service\Payment\Helper\CheckoutHelper;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Form\FormElementManager;
 use MakeShared\DataModel\Lpa\Lpa;
+use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\Logging\MetricsLogger;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -39,7 +40,8 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
         private readonly TemplateRendererInterface $renderer,
         private readonly LoggerInterface $logger,
         private readonly CardPayments $cardPayments,
-        private readonly CheckoutHelper $checkoutHelper
+        private readonly CheckoutHelper $checkoutHelper,
+        private readonly MetricsLogger $metricsLogger,
     ) {
     }
 
@@ -60,9 +62,9 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
             'lpa_id'            => $lpa->getId(),
             'gateway_reference' => $gatewayReference,
             'response_is_null'   => $paymentResponse === null,
-            'status'           => $paymentResponse?->state->status ?? null,
-            'finished'         => $paymentResponse?->state->finished ?? null,
-            'state_code'        => $paymentResponse?->state->code ?? null,
+            'status'           => $paymentResponse?->state->status,
+            'finished'         => $paymentResponse?->state->finished,
+            'state_code'        => $paymentResponse?->state->code,
         ]);
 
         if ($paymentResponse === null) {
@@ -77,11 +79,11 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
         }
 
         if (!$paymentResponse->isSuccess()) {
-            $this->logger->info('PayResponse: payment not successful, rendering failure/cancel page', [
-                'lpa_id'     => $lpa->getId(),
-                'state_code' => $paymentResponse->state->code ?? null,
-                'status'    => $paymentResponse->state->status ?? null,
-            ]);
+            $this->metricsLogger->paymentUnsuccessful(
+                (string) $lpa->getId(),
+                $gatewayReference,
+                $paymentResponse
+            );
 
             /** @var \App\Form\Lpa\BlankMainFlowForm $form */
             $form = $this->formElementManager->get('App\Form\Lpa\BlankMainFlowForm', [
@@ -93,7 +95,7 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
                 $this->urlHelper->generate('lpa/checkout', ['lpa-id' => $lpa->getId()])
             );
 
-            $template = ($paymentResponse->state->code ?? null) === 'P0030'
+            $template = $paymentResponse->state->code === 'P0030'
                 ? 'application/authenticated/lpa/checkout/govpay-cancel.twig'
                 : 'application/authenticated/lpa/checkout/govpay-failure.twig';
 
@@ -108,19 +110,14 @@ class CheckoutPayResponseHandler implements RequestHandlerInterface
             return new HtmlResponse($html);
         }
 
-        $this->logger->info('PayResponse: payment successful, recording on LPA', [
-            'lpa_id'            => $lpa->getId(),
-            'gateway_reference' => $gatewayReference,
-            'has_email'        => isset($paymentResponse->email) && $paymentResponse->email !== '',
-        ]);
-
         // Payment succeeded at GovPay — record it on the LPA.
         $recorded = $this->cardPayments->recordSuccessfulPayment($lpa, $paymentResponse, $lpa->getVersion());
 
-        $this->logger->info('PayResponse: updateApplication result', [
-            'lpa_id'   => $lpa->getId(),
-            'success' => $recorded,
-        ]);
+        $this->metricsLogger->paymentSucceeded(
+            (string) $lpa->getId(),
+            $gatewayReference,
+            $paymentResponse,
+        );
 
         return $this->checkoutHelper->finishCheckout($lpa, $request, $lpa->getVersion() + 1);
     }

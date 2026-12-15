@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Payment\GovPay\Response;
+namespace MakeShared\GovPay\Response;
 
 use GuzzleHttp\Psr7\Uri;
 use Psr\Http\Message\UriInterface;
 
-class Payment extends AbstractData
+/**
+ * Properties are read by service-api and service-front, which Psalm can't see when analysing shared.
+ *
+ * @psalm-suppress PossiblyUnusedProperty
+ */
+class Payment
 {
     use IncludeResponseTrait;
 
@@ -19,9 +24,29 @@ class Payment extends AbstractData
     public const STATUS_CANCELLED = 'cancelled';
     public const STATUS_ERROR     = 'error';
 
+    public readonly string $payment_id;
+    public readonly ?string $reference;
+    public readonly ?int $amount;
+    public readonly ?string $email;
+    public readonly PaymentState $state;
+    private readonly ?string $nextUrl;
+
+    public function __construct(array $details)
+    {
+        $this->payment_id = (string) ($details['payment_id'] ?? '');
+        $this->reference  = isset($details['reference']) ? (string) $details['reference'] : null;
+        $this->amount     = isset($details['amount']) ? (int) $details['amount'] : null;
+        $this->email      = isset($details['email']) ? (string) $details['email'] : null;
+        $this->state      = new PaymentState($details['state'] ?? []);
+
+        $links         = (array) ($details['_links'] ?? []);
+        $nextUrl       = (array) ($links['next_url'] ?? []);
+        $this->nextUrl = isset($nextUrl['href']) ? (string) $nextUrl['href'] : null;
+    }
+
     public function isFinished(): bool
     {
-        return (bool) $this->state->finished;
+        return $this->state->finished;
     }
 
     public function isCreated(): bool
@@ -66,10 +91,10 @@ class Payment extends AbstractData
      */
     public function getPaymentPageUrl(): ?UriInterface
     {
-        if ($this->isFinished() || !isset($this->_links->next_url->href)) {
+        if ($this->isFinished() || $this->nextUrl === null) {
             return null;
         }
 
-        return new Uri($this->_links->next_url->href);
+        return new Uri($this->nextUrl);
     }
 }

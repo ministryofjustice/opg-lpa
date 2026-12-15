@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Handler\Lpa;
 
+use App\Form\Lpa\DateCheckForm;
 use App\Handler\Traits\CommonTemplateVariablesTrait;
 use App\Middleware\RequestAttribute;
 use App\Service\DateCheckViewModelHelper;
@@ -51,8 +52,8 @@ class DateCheckHandler implements RequestHandlerInterface
             }
         }
 
-        /** @var \App\Form\Lpa\DateCheckForm $form */
-        $form = $this->formElementManager->get('App\Form\Lpa\DateCheckForm', [
+        /** @var DateCheckForm $form */
+        $form = $this->formElementManager->get(DateCheckForm::class, [
             'lpa' => $lpa,
         ]);
 

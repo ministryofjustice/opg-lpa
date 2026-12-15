@@ -810,10 +810,12 @@ return [
             'Laminas\ServiceManager\AbstractFactory\ReflectionBasedAbstractFactory',
         ],
         'factories' => [
-            'Application\Command\GenerateStatsCommand' => 'Application\Command\GenerateStatsCommand',
-            'Application\Command\AccountCleanupCommand' => 'Application\Command\AccountCleanupCommand',
-            'Application\Command\DeletionLogCleanupCommand' => 'Application\Command\DeletionLogCleanupCommand',
-            'Application\Command\LockCommand' => 'Application\Command\LockCommand',
+            Application\Command\GenerateStatsCommand::class => Application\Command\GenerateStatsCommand::class,
+            Application\Command\AccountCleanupCommand::class => Application\Command\AccountCleanupCommand::class,
+            Application\Command\DeletionLogCleanupCommand::class => Application\Command\DeletionLogCleanupCommand::class,
+            Application\Command\MopUpPaymentsCommand::class =>
+                Application\Command\MopUpPaymentsCommandFactory::class,
+            Application\Command\LockCommand::class => Application\Command\LockCommand::class,
             Application\Model\Service\DeletionLogCleanupService::class =>
                 Application\Model\Service\DeletionLogCleanupServiceFactory::class,
             LoggerInterface::class => LoggerFactory::class,
@@ -936,6 +938,7 @@ return [
             'service-api:generate-stats' => Application\Command\GenerateStatsCommand::class,
             'service-api:account-cleanup' => Application\Command\AccountCleanupCommand::class,
             'service-api:deletion-log-cleanup' => Application\Command\DeletionLogCleanupCommand::class,
+            'service-api:mop-up-payments' => Application\Command\MopUpPaymentsCommand::class,
             'service-api:lock' => Application\Command\LockCommand::class,
         ],
     ],

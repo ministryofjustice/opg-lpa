@@ -7,12 +7,13 @@ namespace App\Service\Payment\Helper;
 use App\Service\Lpa\Application as LpaApplicationService;
 use App\Service\Lpa\PaymentCommunication;
 use App\Service\Payment\CardPayments;
-use App\Service\Payment\GovPay\Client as GovPayClient;
 use GuzzleHttp\Psr7\Uri;
 use Laminas\Diactoros\Response\RedirectResponse;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Calculator;
 use MakeShared\DataModel\Lpa\Payment\Payment;
+use MakeShared\GovPay\Client as GovPayClient;
+use MakeShared\Logging\MetricsLogger;
 use Mezzio\Helper\UrlHelper;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -29,7 +30,8 @@ class CheckoutHelper
         private readonly UrlHelper $urlHelper,
         private readonly GovPayClient $paymentClient,
         private readonly CardPayments $cardPayments,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly MetricsLogger $metricsLogger,
     ) {
     }
 
@@ -86,12 +88,12 @@ class CheckoutHelper
                 // Payment already completed — record it and finish.
                 $this->cardPayments->recordSuccessfulPayment($lpa, $payment, $ifMatchVersion);
 
-                $this->logger->info('user returned to checkout with successful payment and updated LPA', [
-                    'lpa_id'            => $lpa->getId(),
-                    'gateway_reference' => $gatewayReference,
-                    'payment_method'    => $lpa->getPayment()->getMethod(),
-                    'has_email'         => $lpa->getPayment()->getEmail()?->getAddress() !== '',
-                ]);
+                $this->metricsLogger->paymentSucceeded(
+                    (string) $lpa->getId(),
+                    $gatewayReference,
+                    $payment,
+                    'user returned to checkout with successful payment and updated LPA'
+                );
 
                 return $this->finishCheckout($lpa, $request, $ifMatchVersion + 1);
             }
@@ -124,7 +126,6 @@ class CheckoutHelper
             new Uri($callback)
         );
 
-        /** @psalm-suppress UndefinedPropertyFetch */
         $lpa->getPayment()->setGatewayReference($payment->payment_id);
 
         $this->logger->info('payment created with GOV UK Pay', [

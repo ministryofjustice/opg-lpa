@@ -47,13 +47,11 @@ class DateCheckForm extends AbstractLpaForm
             $this->addDataCheckFieldset('sign-date-replacement-attorney-' . $idx);
         }
 
-        if ($this->lpa->completedAt !== null) {
-            if ($this->lpa->document->whoIsRegistering === 'donor') {
-                $this->addDataCheckFieldset('sign-date-applicant-0');
-            } elseif (is_array($this->lpa->document->whoIsRegistering)) {
-                for ($i = 0; $i < count($this->lpa->document->whoIsRegistering); $i++) {
-                    $this->addDataCheckFieldset('sign-date-applicant-' . $i);
-                }
+        if ($this->lpa->document->whoIsRegistering === 'donor') {
+            $this->addDataCheckFieldset('sign-date-applicant-0');
+        } elseif (is_array($this->lpa->document->whoIsRegistering)) {
+            for ($i = 0; $i < count($this->lpa->document->whoIsRegistering); $i++) {
+                $this->addDataCheckFieldset('sign-date-applicant-' . $i);
             }
         }
 

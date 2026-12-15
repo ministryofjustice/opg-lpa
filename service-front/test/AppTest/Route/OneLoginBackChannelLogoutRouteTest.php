@@ -23,10 +23,8 @@ class OneLoginBackChannelLogoutRouteTest extends TestCase
 {
     private const string PATH = 'http://localhost/auth/onelogin/backchannel-logout';
 
-    private function routerWithOneLogin(bool $enabled): FastRouteRouter
+    private function router(): FastRouteRouter
     {
-        putenv('ONELOGIN_ENABLED=' . ($enabled ? 'true' : 'false'));
-
         $router    = new FastRouteRouter();
         $container = $this->createMock(ContainerInterface::class);
         $factory   = new MiddlewareFactory(new MiddlewareContainer($container));
@@ -50,16 +48,9 @@ class OneLoginBackChannelLogoutRouteTest extends TestCase
         );
     }
 
-    protected function tearDown(): void
-    {
-        putenv('ONELOGIN_ENABLED');
-
-        parent::tearDown();
-    }
-
     public function testOneLoginsPostReachesTheBackChannelLogoutHandler(): void
     {
-        $result = $this->match($this->routerWithOneLogin(true), 'POST');
+        $result = $this->match($this->router(), 'POST');
 
         $this->assertTrue($result->isSuccess(), 'One Login POST should match a route');
         $this->assertSame('auth.onelogin.backchannel-logout', $result->getMatchedRouteName());
@@ -75,7 +66,7 @@ class OneLoginBackChannelLogoutRouteTest extends TestCase
 
     public function testRouteIsExemptFromCsrfAndAuthentication(): void
     {
-        $result = $this->match($this->routerWithOneLogin(true), 'POST');
+        $result = $this->match($this->router(), 'POST');
 
         $route = $result->getMatchedRoute();
         $this->assertInstanceOf(Route::class, $route);
@@ -87,15 +78,8 @@ class OneLoginBackChannelLogoutRouteTest extends TestCase
 
     public function testGetIsNotAllowed(): void
     {
-        $result = $this->match($this->routerWithOneLogin(true), 'GET');
+        $result = $this->match($this->router(), 'GET');
 
         $this->assertTrue($result->isFailure());
-    }
-
-    public function testRouteIsAbsentWhenOneLoginIsDisabled(): void
-    {
-        $result = $this->match($this->routerWithOneLogin(false), 'POST');
-
-        $this->assertTrue($result->isFailure(), 'Route must not exist while the flag is off');
     }
 }

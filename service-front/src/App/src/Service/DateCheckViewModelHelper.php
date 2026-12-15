@@ -13,24 +13,22 @@ final class DateCheckViewModelHelper
     {
         $applicants = [];
 
-        if ($lpa->completedAt !== null) {
-            if ($lpa->document->whoIsRegistering === 'donor') {
-                $applicants[0] = [
-                    'name'    => $lpa->document->donor->name,
-                    'isDonor' => true,
-                    'isHuman' => true,
-                ];
-            } elseif (is_array($lpa->document->whoIsRegistering)) {
-                foreach ($lpa->document->whoIsRegistering as $id) {
-                    foreach ($lpa->document->primaryAttorneys as $primaryAttorney) {
-                        if ($id == $primaryAttorney->id) {
-                            $applicants[] = [
-                                'name'    => $primaryAttorney->name,
-                                'isDonor' => false,
-                                'isHuman' => isset($primaryAttorney->dob),
-                            ];
-                            break;
-                        }
+        if ($lpa->document->whoIsRegistering === 'donor') {
+            $applicants[0] = [
+                'name'    => $lpa->document->donor->name,
+                'isDonor' => true,
+                'isHuman' => true,
+            ];
+        } elseif (is_array($lpa->document->whoIsRegistering)) {
+            foreach ($lpa->document->whoIsRegistering as $id) {
+                foreach ($lpa->document->primaryAttorneys as $primaryAttorney) {
+                    if ($id == $primaryAttorney->id) {
+                        $applicants[] = [
+                            'name'    => $primaryAttorney->name,
+                            'isDonor' => false,
+                            'isHuman' => isset($primaryAttorney->dob),
+                        ];
+                        break;
                     }
                 }
             }

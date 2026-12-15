@@ -29,7 +29,6 @@ class DeleteAccountHandler implements RequestHandlerInterface
         private readonly SharedSpaceService $sharedSpaceService,
         private readonly UserService $userService,
         private readonly bool $sharedSpacesEnabled = false,
-        private readonly bool $oneLoginEnabled = false,
     ) {
     }
 
@@ -62,14 +61,13 @@ class DeleteAccountHandler implements RequestHandlerInterface
 
         $memberCount = $this->sharedSpacesEnabled ? $this->sharedSpaceService->getMemberCount() : null;
 
-        $sharedSpaceName = $this->oneLoginEnabled && $memberCount > 1 ? $this->sharedSpaceName($request) : null;
+        $sharedSpaceName = $memberCount > 1 ? $this->sharedSpaceName($request) : null;
 
         $html = $this->renderer->render(
             'application/authenticated/delete/index.twig',
             array_merge(
                 [
                     'memberCount' => $memberCount,
-                    'oneLoginEnabled' => $this->oneLoginEnabled,
                     'sharedSpaceName' => $sharedSpaceName,
                 ],
                 $this->getTemplateVariables($request)

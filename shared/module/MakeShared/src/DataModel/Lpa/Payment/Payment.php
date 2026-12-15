@@ -36,9 +36,14 @@ class Payment extends AbstractData
      * null = The amount it undecided.
      * 0 = The donor does not need to pay.
      *
-     * The amount that has or should be charged.
+     * The amount that should be charged.
      */
     protected ?float $amount = null;
+
+    /**
+     * Amount paid in pence, as returned from the GOV.UK Pay response.
+     */
+    protected ?int $amountPaid = null;
 
     /**
      * The OPG payment reference number.
@@ -192,6 +197,18 @@ class Payment extends AbstractData
         return $this;
     }
 
+    public function getAmountPaid(): ?int
+    {
+        return $this->amountPaid;
+    }
+
+    public function setAmountPaid(?int $amountPaid): Payment
+    {
+        $this->amountPaid = $amountPaid;
+
+        return $this;
+    }
+
     public function getReference(): ?string
     {
         return $this->reference;
@@ -274,5 +291,10 @@ class Payment extends AbstractData
         $this->reducedFeeUniversalCredit = $reducedFeeUniversalCredit;
 
         return $this;
+    }
+
+    public function amountPaidMismatch(): bool
+    {
+        return intval(round($this->getAmount())) * 100 !== $this->getAmountPaid();
     }
 }

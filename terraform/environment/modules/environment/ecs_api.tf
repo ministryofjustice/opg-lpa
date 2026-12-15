@@ -303,6 +303,7 @@ locals {
       },
       secrets = [
         { name = "OPG_LPA_API_NOTIFY_API_KEY", valueFrom = "/aws/reference/secretsmanager/${data.aws_secretsmanager_secret.opg_lpa_api_notify_api_key.name}" },
+        { name = "OPG_LPA_API_GOV_PAY_KEY", valueFrom = "/aws/reference/secretsmanager/${data.aws_secretsmanager_secret.opg_lpa_front_gov_pay_key.name}" },
         { name = "OPG_LPA_POSTGRES_USERNAME", valueFrom = "/aws/reference/secretsmanager/${data.aws_secretsmanager_secret.api_rds_username.name}" },
         { name = "OPG_LPA_POSTGRES_PASSWORD", valueFrom = "/aws/reference/secretsmanager/${data.aws_secretsmanager_secret.api_rds_password.name}" },
         { name = "OPG_LPA_COMMON_ACCOUNT_CLEANUP_NOTIFICATION_RECIPIENTS", valueFrom = "/aws/reference/secretsmanager/${data.aws_secretsmanager_secret.opg_lpa_common_account_cleanup_notification_recipients.name}" },
@@ -317,6 +318,7 @@ locals {
         { name = "OPG_LPA_POSTGRES_NAME", value = module.api_aurora[0].database_name },
         { name = "OPG_LPA_PROCESSING_STATUS_ENDPOINT", value = var.environment.sirius_api_gateway_endpoint },
         { name = "OPG_LPA_API_TRACK_FROM_DATE", value = local.track_from_date },
+        { name = "OPG_LPA_API_GOV_PAY_URL", value = "https://publicapi.payments.service.gov.uk" },
         { name = "OPG_LPA_STACK_NAME", value = var.environment_name },
         { name = "OPG_DOCKER_TAG", value = var.container_version },
         { name = "OPG_LPA_STACK_ENVIRONMENT", value = var.account_name },
@@ -336,7 +338,6 @@ locals {
         { name = "OPG_LPA_TELEMETRY_HOST", value = "127.0.0.1" },
         { name = "OPG_LPA_TELEMETRY_PORT", value = "2000" },
         { name = "AWS_REGION", value = data.aws_region.current.region },
-        { name = "ONELOGIN_ENABLED", value = tostring(var.environment.feature_flags.onelogin_enabled) },
         { name = "ONELOGIN_CLIENT_ID", value = var.environment.onelogin_client_id },
         { name = "ONELOGIN_DISCOVERY_URL", value = local.onelogin_discovery_url },
         { name = "ONELOGIN_SIGNING_KEYS_SECRET_NAME", value = data.aws_secretsmanager_secret.onelogin_signing_keys.name },

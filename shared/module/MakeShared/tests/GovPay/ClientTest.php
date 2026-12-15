@@ -2,34 +2,35 @@
 
 declare(strict_types=1);
 
-namespace AppTest\Service\Payment\GovPay;
+namespace MakeSharedTest\GovPay;
 
-use App\Service\Payment\GovPay\Client;
-use App\Service\Payment\GovPay\Exception\ApiException;
-use App\Service\Payment\GovPay\Exception\InvalidArgumentException;
-use App\Service\Payment\GovPay\Exception\PayException;
-use App\Service\Payment\GovPay\Response\Events;
-use App\Service\Payment\GovPay\Response\Payment;
-use App\Service\Payment\GovPay\Response\Payments;
-use App\Service\Payment\GovPay\Response\Refund;
-use App\Service\Payment\GovPay\Response\Refunds;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use GuzzleHttp\Psr7\Uri;
-use Http\Client\HttpClient as HttpClientInterface;
+use MakeShared\GovPay\Client;
+use MakeShared\GovPay\Exception\ApiException;
+use MakeShared\GovPay\Exception\InvalidArgumentException;
+use MakeShared\GovPay\Exception\PayException;
+use MakeShared\GovPay\Response\Events;
+use MakeShared\GovPay\Response\Payment;
+use MakeShared\GovPay\Response\Payments;
+use MakeShared\GovPay\Response\Refund;
+use MakeShared\GovPay\Response\Refunds;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use RuntimeException;
 
 #[CoversClass(Client::class)]
 class ClientTest extends TestCase
 {
-    private HttpClientInterface&MockObject $httpClient;
+    private ClientInterface&MockObject $httpClient;
 
     protected function setUp(): void
     {
-        $this->httpClient = $this->createMock(HttpClientInterface::class);
+        $this->httpClient = $this->createMock(ClientInterface::class);
     }
 
     // -------------------------------------------------------------------------
@@ -453,12 +454,15 @@ class ClientTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // RuntimeException wrapping
+    // ClientExceptionInterface wrapping
 
     public function testHttpClientRuntimeExceptionIsWrappedAsPayException(): void
     {
         $this->httpClient->method('sendRequest')
-            ->willThrowException(new RuntimeException('Connection refused', 0));
+            ->willThrowException(new class ('Connection refused') extends RuntimeException implements
+                ClientExceptionInterface
+            {
+            });
 
         $this->expectException(PayException::class);
         $this->expectExceptionMessage('Connection refused');
@@ -469,7 +473,10 @@ class ClientTest extends TestCase
     public function testHttpClientRuntimeExceptionWrappedOnPost(): void
     {
         $this->httpClient->method('sendRequest')
-            ->willThrowException(new RuntimeException('Timeout', 0));
+            ->willThrowException(new class ('Timeout') extends RuntimeException implements
+                ClientExceptionInterface
+            {
+            });
 
         $this->expectException(PayException::class);
         $this->expectExceptionMessage('Timeout');
