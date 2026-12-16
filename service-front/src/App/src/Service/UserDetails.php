@@ -10,7 +10,6 @@ use App\Service\ApiClient\ApiClientTrait;
 use App\Service\ApiClient\Exception\ApiException;
 use App\Service\Mail\MailParameters;
 use App\Service\Mail\Transport\MailTransportInterface;
-use App\Storage\MezzioSessionStorage;
 use App\View\Twig\Traits\MoneyFormatterTrait;
 use Exception;
 use MakeShared\DataModel\User\User;
@@ -26,16 +25,12 @@ class UserDetails implements ApiClientAwareInterface
     // Email template identifiers (mirrored from AbstractEmailService)
     public const EMAIL_ACCOUNT_ACTIVATE                      = 'email-account-activate';
     public const EMAIL_FEEDBACK                              = 'email-feedback';
-    public const EMAIL_NEW_EMAIL_ADDRESS_NOTIFY              = 'email-new-email-address-notify';
-    public const EMAIL_NEW_EMAIL_ADDRESS_VERIFY              = 'email-new-email-address-verify';
-    public const EMAIL_PASSWORD_CHANGED                      = 'email-password-changed';
     public const EMAIL_PASSWORD_RESET                        = 'email-password-reset';
     public const EMAIL_PASSWORD_RESET_NO_ACCOUNT             = 'email-password-reset-no-account';
     public const EMAIL_ACCOUNT_HAS_NO_PASSWORD               = 'email-account-has-no-password';
     public const EMAIL_ACCOUNT_DUPLICATION_WARNING           = 'email-account-duplication-warning';
 
     private UrlHelper $urlHelper;
-    private ?MezzioSessionStorage $sessionStorage = null;
 
     public function __construct(
         private readonly AuthenticationService $authenticationService,
@@ -72,11 +67,6 @@ class UserDetails implements ApiClientAwareInterface
     public function setUrlHelper(UrlHelper $urlHelper): void
     {
         $this->urlHelper = $urlHelper;
-    }
-
-    public function setSessionStorage(MezzioSessionStorage $storage): void
-    {
-        $this->sessionStorage = $storage;
     }
 
     /**
@@ -149,109 +139,6 @@ class UserDetails implements ApiClientAwareInterface
 
             throw $ex;
         }
-    }
-
-    public function requestEmailUpdate(#[\SensitiveParameter] string $email): bool|string
-    {
-        $identity = $this->authenticationService->getIdentity();
-
-        $this->logger->info('Requesting email update to new email');
-
-        try {
-            $this->apiClient->updateToken($identity->token());
-
-            $result = $this->apiClient->httpPost(
-                sprintf('/v2/users/%s/email', $this->getUserId()),
-                ['newEmail' => strtolower($email)]
-            );
-
-            if (is_array($result) && isset($result['token'])) {
-                $this->logRetiredPasswordAccountEmail(self::EMAIL_NEW_EMAIL_ADDRESS_VERIFY);
-
-                return true;
-            }
-        } catch (ApiException $ex3) {
-            $this->logger->error('Failed to request email update via API', [
-                'exception' => $ex3,
-            ]);
-
-            return match ($ex3->getMessage()) {
-                'User already has this email'          => 'user-already-has-email',
-                'Email already exists for another user' => 'email-already-exists',
-                default                                => 'unknown-error',
-            };
-        }
-
-        return 'unknown-error';
-    }
-
-    public function updateEmailUsingToken(#[\SensitiveParameter] string $emailUpdateToken): bool
-    {
-        $this->logger->info('Update email using token');
-
-        try {
-            $this->apiClient->httpPost('/v2/users/email', [
-                'emailUpdateToken' => $emailUpdateToken,
-            ]);
-
-            return true;
-        } catch (ApiException $ex) {
-            $this->logger->error('Failed to request email update using token', [
-                'exception' => $ex,
-            ]);
-        }
-
-        return false;
-    }
-
-    public function updatePassword(
-        #[\SensitiveParameter] string $currentPassword,
-        #[\SensitiveParameter] string $newPassword,
-    ): bool|string {
-        $identity = $this->authenticationService->getIdentity();
-
-        $this->logger->info('Updating password');
-
-        try {
-            $this->apiClient->updateToken($identity->token());
-
-            $result = $this->apiClient->httpPost(
-                sprintf('/v2/users/%s/password', $this->getUserId()),
-                [
-                    'currentPassword' => $currentPassword,
-                    'newPassword'     => $newPassword,
-                ]
-            );
-
-            if (is_array($result) && isset($result['token'])) {
-                // Get email from live API instead of MVC session container
-                $liveUser = $this->getUserDetails();
-                $email = $liveUser instanceof User
-                    ? (string) $liveUser->email->address
-                    : '';
-
-                if ($email !== '') {
-                    $this->logRetiredPasswordAccountEmail(self::EMAIL_PASSWORD_CHANGED);
-                }
-
-                // Update the in-memory identity token
-                $identity->setToken($result['token']);
-
-                // Persist the new token into the Mezzio session so the user
-                // stays authenticated after the redirect
-                if ($this->sessionStorage !== null) {
-                    $this->sessionStorage->write($identity);
-                }
-
-                return true;
-            }
-        } catch (ApiException $ex) {
-            $this->logger->error('Password update request failed', [
-                'exception' => $ex,
-            ]);
-        }
-
-        return 'unknown-error';
     }
 
     public function getTokenInfo(#[\SensitiveParameter] string $token): array

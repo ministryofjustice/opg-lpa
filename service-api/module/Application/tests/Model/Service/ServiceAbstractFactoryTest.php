@@ -8,7 +8,6 @@ use Application\Model\DataAccess\Repository\Application\ApplicationRepositoryInt
 use Application\Model\DataAccess\Repository\User\UserRepositoryInterface;
 use Application\Model\Service\AccountCleanup\Service as AccountCleanupService;
 use Application\Model\Service\Applications\Service as ApplicationsService;
-use Application\Model\Service\Authentication\Service as AuthenticationService;
 use Application\Model\Service\Password\Service as PasswordService;
 use Application\Model\Service\Pdfs\Service as PdfsService;
 use Application\Model\Service\ProcessingStatus\Service as ProcessingStatusService;
@@ -66,7 +65,6 @@ class ServiceAbstractFactoryTest extends MockeryTestCase
             'PasswordService' => [PasswordService::class,
                 [
                     UserRepositoryInterface::class => Mockery::mock(UserRepositoryInterface::class),
-                    AuthenticationService::class => Mockery::mock(AuthenticationService::class),
                     'config' => ['authentication_tokens' => ['use_hash_tokens' => false]],
                 ]
             ],

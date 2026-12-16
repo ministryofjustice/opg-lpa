@@ -9,7 +9,6 @@ use App\Service\UserDetailsFactory;
 use App\Service\ApiClient\Client as ApiClient;
 use App\Authentication\AuthenticationService;
 use App\Service\UserDetails as UserService;
-use App\Storage\MezzioSessionStorage;
 use Mezzio\Helper\UrlHelper;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -23,7 +22,6 @@ final class UserDetailsFactoryTest extends TestCase
     private ApiClient&MockObject $apiClient;
     private UrlHelper&MockObject $urlHelper;
     private LoggerInterface&MockObject $logger;
-    private MezzioSessionStorage&MockObject $sessionStorage;
     private MailTransportInterface&MockObject $mailTransport;
 
     protected function setUp(): void
@@ -33,7 +31,6 @@ final class UserDetailsFactoryTest extends TestCase
         $this->apiClient      = $this->createMock(ApiClient::class);
         $this->urlHelper      = $this->createMock(UrlHelper::class);
         $this->logger         = $this->createMock(LoggerInterface::class);
-        $this->sessionStorage = $this->createMock(MezzioSessionStorage::class);
         $this->mailTransport  = $this->createMock(MailTransportInterface::class);
 
         $this->container->method('get')->willReturnMap([
@@ -41,7 +38,6 @@ final class UserDetailsFactoryTest extends TestCase
             [ApiClient::class,              $this->apiClient],
             [UrlHelper::class,              $this->urlHelper],
             [LoggerInterface::class,        $this->logger],
-            [MezzioSessionStorage::class,   $this->sessionStorage],
             [MailTransportInterface::class, $this->mailTransport],
             ['config',                      ['email' => ['notify' => ['key' => null]]]],
         ]);

@@ -116,7 +116,6 @@ jobs:
         HomePage.feature
         PDFGenerationHW.feature
         PDFGenerationPF.feature
-        Password.feature
         Security.feature
         Session.feature
         SignOut.feature

@@ -28,6 +28,7 @@ Given(
     Cypress.env(name + '-password', password);
 
     signUp(user, password);
+    cy.title().should('include', 'Please check your email');
   },
 );
 
