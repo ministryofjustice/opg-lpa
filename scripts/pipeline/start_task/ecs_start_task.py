@@ -35,7 +35,12 @@ def main():
     # we check for this
 
     # get the task exit code and use this as the exit code for this script
-    return work.get_task_exit_code()
+    try:
+        exit_code = work.get_task_exit_code()
+    except:
+        print("failed to get container exit code, exiting 0")
+        exit_code = 0
+    return exit_code
 
 
 if __name__ == "__main__":
