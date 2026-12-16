@@ -1,0 +1,108 @@
+$app-card-small: 590px;
+$app-card-md: 768px;
+
+.app-card {
+  border: 1px solid #d9dadb;
+  padding: govuk-spacing(4);
+  margin-bottom: govuk-spacing(5);
+}
+
+.app-card__summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: govuk-spacing(3) govuk-spacing(4);
+  margin-bottom: govuk-spacing(4);
+
+  @include govuk-media-query($from: $app-card-small) {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.app-card__name {
+  grid-column: 1 / -1;
+  margin: 0;
+
+  @include govuk-media-query($from: $app-card-small) {
+    grid-column: auto;
+  }
+}
+
+.app-card__tag {
+  @include govuk-media-query($from: $app-card-small) {
+    justify-self: end;
+  }
+}
+
+.app-card__link {
+  @include govuk-media-query($from: $app-card-small) {
+    justify-self: end;
+    align-self: start;
+  }
+}
+
+.app-card__ref-type {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: govuk-spacing(3);
+
+  @include govuk-media-query($from: $app-card-small) {
+    grid-column: auto;
+  }
+
+  @include govuk-media-query($from: $app-card-md) {
+    flex-direction: row;
+    gap: govuk-spacing(4);
+  }
+}
+
+.app-card__last-saved {
+  grid-column: 1 / -1;
+}
+
+.app-card__tag { order: 1; }
+.app-card__link { order: 2; }
+.app-card__ref-type { order: 3; }
+.app-card__last-saved { order: 4; }
+
+@include govuk-media-query($from: $app-card-small) {
+  .app-card__tag,
+  .app-card__link,
+  .app-card__ref-type,
+  .app-card__last-saved {
+    order: 0;
+  }
+}
+
+.app-card__actions {
+  display: flex;
+  flex-direction: column;
+
+  @include govuk-media-query($from: $app-card-md) {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items:center;
+  }
+}
+
+.app-card__button {
+  order: 1;
+  width: fit-content;
+
+  @include govuk-media-query($from: $app-card-md) {
+    order: 0;
+  }
+}
+
+.app-card__links {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: govuk-spacing(4);
+  gap: govuk-spacing(2) govuk-spacing(4);
+
+  @include govuk-media-query($from: $app-card-small) {
+    flex-direction: row;
+    align-items:center;
+    gap: govuk-spacing(2) govuk-spacing(4);
+  }
+}
