@@ -116,38 +116,6 @@
     }
 }
 
-.icon-phone {
-    @include icon(icon-phone, 36, 36);
-    @include govuk-media-query($until: tablet) {
-        @include icon(icon-phone, 27, 27);
-        background-size: contain;
-    }
-}
-
-.icon-email {
-    @include icon(icon-email, 36, 36);
-    @include govuk-media-query($until: tablet) {
-        @include icon(icon-email, 27, 27);
-        background-size: contain;
-    }
-}
-
-.icon-post {
-    @include icon(icon-post, 36, 36);
-    @include govuk-media-query($until: tablet) {
-        @include icon(icon-post, 27, 27);
-        background-size: contain;
-    }
-}
-
-.icon-fax {
-    @include icon(icon-fax, 36, 36);
-    @include govuk-media-query($until: tablet) {
-        @include icon(icon-fax, 27, 27);
-        background-size: contain;
-    }
-}
-
 .icon-bin {
     @include icon(icon-bin, 27, 27);
     @include govuk-media-query($until: tablet) {
