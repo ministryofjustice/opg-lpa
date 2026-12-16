@@ -11,7 +11,7 @@ Sections must be signed in this order:
     * section 5, if it’s a health and welfare LPA
     * section 9, followed by their witness
 2. The certificate provider signs and dates section 10
-3. The attorneys and any replacement attorneys sign and date section 11, followed by their witnesses
+3. The attorneys and any replacement attorneys sign and date section 11, followed by their witnesses. If a trust corporation is appointed, its authorised person signs and dates continuation sheet 4.
 4. The [person applying to register the LPA](/help/#topic-applicant) (either the donor or attorney) signs and dates section 15
 
 If the attorneys are appointed jointly and they are applying to register the LPA, they all need to sign section 15.
@@ -45,7 +45,7 @@ If someone is signing a health and welfare LPA on the donor’s behalf, they mus
 
 ### Check your signing dates
 
-Once you’ve completed your LPA, you'll see a link to the ‘check signing dates’ service on the [your LPAs](/user/dashboard) page.
+Once you’ve completed your LPA, you'll see a link to the ‘check signing dates’ service on the [Your LPAs](/user/dashboard) page.
 
 You can use this service to check the LPA has been signed in the correct order, before you send it for registration.
 

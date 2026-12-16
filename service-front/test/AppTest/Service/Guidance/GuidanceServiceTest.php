@@ -79,4 +79,33 @@ final class GuidanceServiceTest extends TestCase
         $this->assertStringStartsWith('<article id="topic-mental-capacity">', $html);
         $this->assertStringEndsWith('</article>', $html);
     }
+
+    // -------------------------------------------------------------------------
+    // Your LPAs / Shared LPAs links
+    // -------------------------------------------------------------------------
+
+    public function testParseMarkdownLinksToYourLpasOutsideASharedSpace(): void
+    {
+        $html = $this->sectionHtml($this->service->parseMarkdown(), 'signing-the-lpa');
+
+        $this->assertStringContainsString('<a href="/user/dashboard" class="govuk-link">Your LPAs</a>', $html);
+    }
+
+    public function testParseMarkdownLinksToSharedLpasInASharedSpace(): void
+    {
+        $html = $this->sectionHtml($this->service->parseMarkdown(true), 'signing-the-lpa');
+
+        $this->assertStringContainsString('<a href="/shared-space/dashboard" class="govuk-link">Shared LPAs</a>', $html);
+        $this->assertStringNotContainsString('Your LPAs', $html);
+    }
+
+    /**
+     * @param array{sections: array<array{id: string, html: string}>} $data
+     */
+    private function sectionHtml(array $data, string $sectionId): string
+    {
+        $sections = array_column($data['sections'], 'html', 'id');
+
+        return $sections[$sectionId];
+    }
 }

@@ -8,3 +8,9 @@ Then(`I can see popup`, () => {
 Then(`I cannot see popup`, () => {
   cy.get('[data-cy=popup]').should('not.exist');
 });
+
+Then(`the popup is scrolled to the top`, () => {
+  cy.get('[data-cy=popup]').should(($popup) => {
+    expect($popup[0].scrollTop).to.equal(0);
+  });
+});

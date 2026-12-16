@@ -144,7 +144,7 @@
       $('#' + slug + ' + .link-back').removeClass('hidden');
 
       // Scroll back to top of help
-      $('#mask').scrollTop(0);
+      $('#popup').scrollTop(0);
 
       // shift focus to the help content
       $('#help-sections').trigger('focus');

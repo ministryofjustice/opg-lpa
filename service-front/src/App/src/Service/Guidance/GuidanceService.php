@@ -21,7 +21,7 @@ class GuidanceService
      *
      * @return array{sections: array}
      */
-    public function parseMarkdown(): array
+    public function parseMarkdown(bool $inSharedSpace = false): array
     {
         $sectionArray = [];
         $orderFileName = '/order.md';
@@ -43,7 +43,7 @@ class GuidanceService
                 $sectionArray[] = [
                     'id' => $sectionId,
                     'title' => $sectionTitle,
-                    'html' => $this->processSection($sectionFilename, $sectionId),
+                    'html' => $this->processSection($sectionFilename, $sectionId, $inSharedSpace),
                     'url' => '/' . self::GUIDANCE_ROUTE . '#topic-' . $sectionId,
                     'dataJourney' => 'guidance:link:navigation: ' . $sectionTitle,
                     'dataCy' => $sectionId . '-nav-link',
@@ -56,9 +56,17 @@ class GuidanceService
         ];
     }
 
-    public function processSection(string $filename, string $sectionId): string
+    public function processSection(string $filename, string $sectionId, bool $inSharedSpace = false): string
     {
         $md = Markdown::defaultTransform(file_get_contents($this->markdownFolder . '/' . $filename));
+
+        if ($inSharedSpace) {
+            $md = str_replace(
+                '<a href="/user/dashboard">Your LPAs</a>',
+                '<a href="/shared-space/dashboard">Shared LPAs</a>',
+                $md
+            );
+        }
 
         $html = '<article id="topic-' . $sectionId . '">';
 
