@@ -201,6 +201,8 @@ class CypressFixtureHandler implements RequestHandlerInterface
             return new EmptyResponse(400);
         }
 
-        return new JsonResponse($this->fixtureService->createUserWithLpasInStatuses($statuses), 201);
+        $lpaType = (string) ($data['lpaType'] ?? 'property-and-financial');
+
+        return new JsonResponse($this->fixtureService->createUserWithLpasInStatuses($statuses, $lpaType), 201);
     }
 }
