@@ -18,7 +18,7 @@ resource "aws_cloudwatch_metric_alarm" "front_5xx_errors" {
   period                    = 60
   statistic                 = "Sum"
   tags                      = local.front_component_tag
-  threshold                 = 0
+  threshold                 = 2
   treat_missing_data        = "notBreaching"
 }
 
@@ -62,7 +62,7 @@ resource "aws_cloudwatch_metric_alarm" "application_5xx_errors" {
   ok_actions                = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
   period                    = 60
   statistic                 = "Sum"
-  threshold                 = 0
+  threshold                 = 2
   treat_missing_data        = "notBreaching"
 }
 
@@ -538,6 +538,20 @@ resource "aws_cloudwatch_metric_alarm" "rds_readthroughput_anomaly" {
     label       = "ReadThroughput (expected)"
     period      = 0
     return_data = true
+  }
+}
+
+resource "aws_cloudwatch_alarm_mute_rule" "rds_readthroughput_anomaly_10am_scheduled_jobs" {
+  count = var.environment.cloudwatch_alarms.rds_throughput_anomaly_alarms_enabled ? 1 : 0
+  name  = "mute for account cleanup and deletion log cleanup"
+  rule {
+    schedule {
+      duration   = "PT5M"
+      expression = "cron(00 10 * * *)"
+    }
+  }
+  mute_targets {
+    alarm_names = [aws_cloudwatch_metric_alarm.rds_readthroughput_anomaly[0].alarm_name]
   }
 }
 
