@@ -2,7 +2,7 @@ FROM composer:2.10.3@sha256:af98f42dfff7c68ba8d53c2164fd9fde1087b7d449514baa38c4
 
 FROM pdftk/pdftk:3.3.3@sha256:9f74d786872a6a98a6540adbd83457e4f037be2d30d14f5d4a71c1600851b3cd AS pdftk
 
-FROM php:8.4-fpm-alpine3.23@sha256:c83f71367cd5c109727a8b544a0a8450e5c58eb87b1f7ce024955962eea54ba0 AS base
+FROM php:8.4-fpm-alpine3.24@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS base
 
 
 RUN adduser -D -g '' appuser && \
@@ -11,7 +11,7 @@ RUN adduser -D -g '' appuser && \
 RUN apk add --upgrade --no-cache apk-tools
 RUN apk upgrade --no-cache
 # TODO Remove this once alpine upgrade available as it patches a vulnerability
-RUN apk update && apk add --upgrade "glib==2.86.5-r0" "zlib==1.4-r0" "tiff==4.7.2-r0" "libexpat==2.11.0-r0" "krb5-libs==1.22.4-r0" "libxml2=2.13.9-r2"
+RUN apk update && apk add --upgrade "zlib==1.4-r0" "tiff==4.7.2-r0" "libexpat==2.11.0-r0" "krb5-libs==1.22.4-r0" "sqlite-libs>=3.54.1-r0"
 
 RUN apk update \
     && apk add --no-cache openjdk8-jre libpng \
