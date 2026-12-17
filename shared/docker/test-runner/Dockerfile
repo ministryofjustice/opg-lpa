@@ -7,7 +7,7 @@ COPY --chown=root:root shared/docker/php-mitigations.ini /usr/local/etc/php/conf
 RUN apk add --upgrade --no-cache apk-tools "libxml2=2.13.9-r2"
 RUN apk upgrade --no-cache
 
-RUN apk update && apk add --upgrade "zlib==1.4-r0" "libxml2=2.13.9-r2"
+RUN apk update && apk add --upgrade "zlib==1.4-r0" "libxml2=2.13.9-r2" sqlite-libs
 
 COPY --from=ghcr.io/php/pie:bin@sha256:65d91cecb73cb1fd03ae2a892d8ec76b25d34468532c0c2032afa9c412cf8b43 /pie /usr/bin/pie
 
