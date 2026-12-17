@@ -119,7 +119,8 @@ data "aws_iam_policy_document" "execution_role" {
       "ecr:BatchGetImage"
     ]
     resources = [
-      "arn:aws:ecr:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:repository/aws-guardduty-agent-fargate",
+      "arn:aws:ecr:eu-west-1:694911143906:repository/aws-guardduty-agent-fargate",
+      "arn:aws:ecr:eu-west-2:892757235363:repository/aws-guardduty-agent-fargate",
     ]
   }
 }
