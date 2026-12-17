@@ -18,7 +18,7 @@ resource "aws_cloudwatch_metric_alarm" "front_5xx_errors" {
   period                    = 60
   statistic                 = "Sum"
   tags                      = local.front_component_tag
-  threshold                 = 0
+  threshold                 = 2
   treat_missing_data        = "notBreaching"
 }
 
@@ -62,7 +62,7 @@ resource "aws_cloudwatch_metric_alarm" "application_5xx_errors" {
   ok_actions                = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
   period                    = 60
   statistic                 = "Sum"
-  threshold                 = 0
+  threshold                 = 2
   treat_missing_data        = "notBreaching"
 }
 
