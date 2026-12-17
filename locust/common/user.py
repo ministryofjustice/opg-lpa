@@ -180,7 +180,7 @@ class User:
 
         soup = BeautifulSoup(response.text, "html.parser")
         lists = soup.find(
-            "li", attrs={"class": "list-item list-item--v3 status-container--started"}
+            "li", attrs={"class": "list-item app-card status-container--started"}
         )
         if lists:
             return lists["data-cy"][4:]
