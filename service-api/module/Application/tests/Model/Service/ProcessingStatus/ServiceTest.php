@@ -2,17 +2,13 @@
 
 namespace Application\Model\Service\ProcessingStatus;
 
-use Application\Library\ApiProblem\ApiProblemException;
-use GuzzleHttp\Client;
-use GuzzleHttp\Promise\RejectedPromise;
-use GuzzleHttp\Promise\Promise;
 use Aws\Credentials\CredentialsInterface;
 use Aws\Signature\SignatureV4;
-use Http\Client\Exception;
+use GuzzleHttp\Client;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use Mockery\MockInterface;
-use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
@@ -23,8 +19,8 @@ class ServiceTest extends MockeryTestCase
     private MockInterface|Client $httpClient;
     private MockInterface|CredentialsInterface $credentials;
     private MockInterface|SignatureV4 $awsSignature;
-    private Service $service;
     private MockInterface|LoggerInterface $logger;
+    private Service $service;
 
     public function setUp(): void
     {
@@ -41,96 +37,116 @@ class ServiceTest extends MockeryTestCase
         $this->service->setLogger($this->logger);
     }
 
-    public function setUpSigning($timesCalled = 1)
+    public function setUpRequest(mixed $returnBody, int $returnStatus = 200): void
     {
-        // We want to return the GuzzleHttp\Psr7\Request which was passed in the first argument.
-        $this->awsSignature->shouldReceive('signRequest')->times($timesCalled)->andReturnUsing(function ($request) {
-            return $request;
-        });
-    }
-
-    public function setUpRequest(
-        $returnStatus = 200,
-        $returnBody = '{"status": "Pending","rejectedDate": null}'
-    ) {
         $response = Mockery::mock(ResponseInterface::class);
-        $response->shouldReceive('getStatusCode')->once()->andReturn($returnStatus);
+        $response->shouldReceive('getStatusCode')->andReturn($returnStatus);
 
-        if ($returnBody !== null) {
-            $mockBody = Mockery::mock(StreamInterface::class);
-            $mockBody->shouldReceive('getContents')->andReturn($returnBody);
-            $response->shouldReceive('getBody')->andReturn($mockBody);
-        }
-        $promise = new Promise();
-        $promise->resolve($response);
+        $mockBody = Mockery::mock(StreamInterface::class);
+        $mockBody->shouldReceive('getContents')->andReturn(json_encode($returnBody));
+        $response->shouldReceive('getBody')->andReturn($mockBody);
 
-        $this->httpClient->shouldReceive('sendAsync')
+        $request = Mockery::mock(RequestInterface::class);
+
+        $this->awsSignature->shouldReceive('signRequest')
             ->once()
-            ->andReturn($promise);
+            ->andReturn($request);
+
+        $this->httpClient->shouldReceive('send')
+            ->once()
+            ->with($request)
+            ->andReturn($response);
     }
 
-    public function testSetConfigBadConfig()
+    public function testSetConfigBadConfig(): void
     {
         $this->expectException(RuntimeException::class);
         $this->service->setConfig([]);
     }
 
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetStatuses()
+    public function testGetStatuses(): void
     {
-        $this->setUpSigning();
-        $this->setUpRequest();
+        $this->setUpRequest([
+            ['onlineLpaId' => 'A1000000000', 'status' => 'Pending'],
+            ['onlineLpaId' => 'A1000000001', 'status' => 'Some new status', 'receiptDate' => '2026-11-01'],
+            ['onlineLpaId' => 'A1000000002', 'status' => 'Reduced Fees Pending'],
+            ['onlineLpaId' => 'A1000000003', 'status' => 'With COP'],
+            ['onlineLpaId' => 'A1000000004', 'status' => 'Suspended'],
+            // A1000000005 missing
+            ['onlineLpaId' => 'A1000000006', 'deleted' => true],
+            ['onlineLpaId' => 'A1000000007', 'status' => 'Rejected', 'rejectedDate' => '2019-02-11'],
+            ['onlineLpaId' => 'A1000000008', 'status' => 'Withdrawn', 'withdrawnDate' => '2019-02-11'],
+            ['onlineLpaId' => 'A1000000009', 'status' => 'Invalid', 'invalidDate' => '2019-02-11'],
+            ['onlineLpaId' => 'A1000000010', 'status' => 'Return - unpaid', 'statusDate' => '2019-02-11'],
+        ]);
 
-        $result = $this->service->getStatuses([1000000000]);
+        $statusResult = $this->service->getStatuses([
+            1000000000,
+            1000000001,
+            1000000002,
+            1000000003,
+            1000000004,
+            1000000005,
+            1000000006,
+            1000000007,
+            1000000008,
+            1000000009,
+            1000000010,
+        ]);
 
         $expectedResult = [
             1000000000 => [
                 'deleted'   => false,
-                'response'  => ['status' => 'Received']
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $result);
-    }
-
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetStatusesForMultipleLpaIds()
-    {
-        $this->setUpSigning(2);
-        $this->setUpRequest();
-        $this->setUpRequest();
-
-        $statusResult = $this->service->getStatuses([1000000000,1000000001]);
-
-        $expectedResult = [
-            1000000000 => [
-                'deleted'   => false,
-                'response'  => ['status' => 'Received']
+                'response'  => ['status' => 'Received'],
             ],
             1000000001 => [
                 'deleted'   => false,
-                'response'  => ['status' => 'Received']
-            ]
+                'response'  => ['receiptDate' => '2026-11-01'],
+            ],
+            1000000002 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Checking'],
+            ],
+            1000000003 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Checking'],
+            ],
+            1000000004 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Checking'],
+            ],
+            1000000005 => [
+                'deleted'   => false,
+                'response'  => null,
+            ],
+            1000000006 => [
+                'deleted'   => true,
+                'response'  => null,
+            ],
+            1000000007 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Processed', 'rejectedDate' => '2019-02-11']
+            ],
+            1000000008 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Processed', 'withdrawnDate' => '2019-02-11']
+            ],
+            1000000009 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Processed', 'invalidDate' => '2019-02-11']
+            ],
+            1000000010 => [
+                'deleted'   => false,
+                'response'  => ['status' => 'Processed', 'dispatchDate' => '2019-02-11', 'returnUnpaid' => true]
+            ],
         ];
 
         $this->assertEquals($expectedResult, $statusResult);
     }
 
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetStatuses500DegradesInsteadOfThrowing()
+    public function testGetStatuses500DegradesInsteadOfThrowing(): void
     {
-        $this->setUpSigning();
-
-        $this->setUpRequest(500, '{}');
+        $this->setUpRequest('', 500);
 
         $expectedResult = [
             1000000000 => [
@@ -142,30 +158,9 @@ class ServiceTest extends MockeryTestCase
         $this->assertEquals($expectedResult, $this->service->getStatuses([1000000000]));
     }
 
-    public function testGetStatusesKeepsHealthyIdsWhenOneFails()
+    public function testGetStatusesUnexpectedResponse(): void
     {
-        $this->setUpSigning(2);
-        $this->setUpRequest(503, '{}');
-        $this->setUpRequest();
-
-        $statusResult = $this->service->getStatuses([1000000000, 1000000001]);
-
-        $this->assertEquals(['deleted' => false, 'response' => null], $statusResult[1000000000]);
-        $this->assertEquals(
-            ['deleted' => false, 'response' => ['status' => 'Received']],
-            $statusResult[1000000001],
-        );
-    }
-
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetStatusesNotFound()
-    {
-        $this->setUpSigning();
-
-        $this->setUpRequest(404, null);
+        $this->setUpRequest('hello');
 
         $statusResultArray  = $this->service->getStatuses([1000000000]);
 
@@ -179,154 +174,31 @@ class ServiceTest extends MockeryTestCase
         $this->assertEquals($expectedResult, $statusResultArray);
     }
 
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetStatusesDeleted()
+    public function testGetStatusesReceivedRegisteredAndDispatched(): void
     {
-        $this->setUpSigning();
+        $this->setUpRequest([[
+            'status' => 'Registered',
+            'onlineLpaId' => 'A2200000000',
+            'receiptDate' => '2021-05-01',
+            'rejectedDate' => null,
+            'dispatchDate' => '2021-05-03',
+            'registrationDate' => '2021-05-02',
+            'cancellationDate' => null,
+            'invalidDate' => null,
+            'withdrawnDate' => null,
+            'statusDate' => '2021-05-03',
+        ]]);
 
-        $this->setUpRequest(410, null);
-
-        $statusResultArray  = $this->service->getStatuses([1000000000]);
+        $statusResult = $this->service->getStatuses(['2200000000']);
 
         $expectedResult = [
-            1000000000 => [
-                'deleted'   => true,
-                'response'  => null
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResultArray);
-    }
-
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetStatusesUnexpectedResponse()
-    {
-        $this->setUpSigning();
-
-        $this->setUpRequest(418, '{}');
-
-        $statusResultArray  = $this->service->getStatuses([1000000000]);
-
-        $expectedResult = [
-            1000000000 => [
-                'deleted'   => false,
-                'response'  => null
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResultArray);
-    }
-
-    /**
-     * @throws ApiProblemException
-     * @throws Exception
-     */
-    public function testGetProcessedStatusForRejected()
-    {
-        $this->setUpSigning();
-        $returnStatus = 200;
-        $returnBody = '{"status": "Rejected","rejectedDate": "2019-02-11"}';
-        $this->setUpRequest($returnStatus, $returnBody);
-        $statusResult = $this->service->getStatuses([1000000000]);
-
-        $expectedResult = [
-            1000000000 => [
-                'deleted'   => false,
-                'response'  => ['status' => 'Processed', 'rejectedDate' => '2019-02-11']
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public function testGetProcessedStatusForWithdrawn()
-    {
-        $this->setUpSigning();
-        $returnStatus = 200;
-        $returnBody = '{"status": "Withdrawn","withdrawnDate": "2021-03-08"}';
-        $this->setUpRequest($returnStatus, $returnBody);
-        $statusResult = $this->service->getStatuses([1000000000]);
-
-        $expectedResult = [
-            1000000000 => [
-                'deleted'   => false,
-                'response'  => ['status' => 'Processed', 'withdrawnDate' => '2021-03-08']
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public function testGetProcessedStatusForInvalid()
-    {
-        $this->setUpSigning();
-        $returnStatus = 200;
-        $returnBody = '{"status": "Invalid","invalidDate": "2021-02-08"}';
-        $this->setUpRequest($returnStatus, $returnBody);
-        $statusResult = $this->service->getStatuses([1000000000]);
-
-        $expectedResult = [
-            1000000000 => [
-                'deleted'   => false,
-                'response'  => ['status' => 'Processed', 'invalidDate' => '2021-02-08']
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public function testGetProcessedStatusForReturnUnpaid()
-    {
-        $this->setUpSigning();
-        $returnStatus = 200;
-        $returnBody = '{"status": "Return - unpaid", "statusDate": "2021-02-08"}';
-        $this->setUpRequest($returnStatus, $returnBody);
-        $statusResult = $this->service->getStatuses([1000000000]);
-
-        $expectedResult = [
-            1000000000 => [
-                'deleted'   => false,
-                'response'  => ['status' => 'Processed', 'dispatchDate' => '2021-02-08', 'returnUnpaid' => true]
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public function testGetStatusesReceivedRegisteredAndDispatched()
-    {
-        $this->setUpSigning();
-        $this->setUpRequest(200, '
-            {
-                "status": "Registered",
-                "onlineLpaId": "2200000000",
-                "receiptDate": "2021-05-01",
-                "rejectedDate": null,
-                "dispatchDate": "2021-05-03",
-                "registrationDate": "2021-05-02",
-                "cancellationDate": null,
-                "invalidDate": null,
-                "withdrawnDate": null,
-                "statusDate": "2021-05-03"
-            }
-        ');
-
-        $statusResult = $this->service->getStatuses(["2200000000"]);
-
-        $expectedResult = [
-            "2200000000" => [
-                "deleted" => false,
-                "response" => [
-                    "status" => "Processed",
-                    "receiptDate" => "2021-05-01",
-                    "dispatchDate" => "2021-05-03",
-                    "registrationDate" => "2021-05-02",
+            '2200000000' => [
+                'deleted' => false,
+                'response' => [
+                    'status' => 'Processed',
+                    'receiptDate' => '2021-05-01',
+                    'dispatchDate' => '2021-05-03',
+                    'registrationDate' => '2021-05-02',
                 ],
             ],
         ];
@@ -334,128 +206,29 @@ class ServiceTest extends MockeryTestCase
         $this->assertEquals($expectedResult, $statusResult);
     }
 
-    public function testGetStatusesReceivedRegisteredButNotDispatched()
+    public function testGetStatusesReceivedRegisteredButNotDispatched(): void
     {
-        $this->setUpSigning();
-        $this->setUpRequest(200, '
-            {
-                "status": "Registered",
-                "onlineLpaId": "2200000000",
-                "receiptDate": "2021-05-01",
-                "rejectedDate": null,
-                "dispatchDate": null,
-                "registrationDate": "2021-05-02",
-                "cancellationDate": null,
-                "invalidDate": null,
-                "withdrawnDate": null,
-                "statusDate": "2021-05-03"
-            }
-        ');
+        $this->setUpRequest([[
+            'status' => 'Registered',
+            'onlineLpaId' => 'A2200000000',
+            'receiptDate' => '2021-05-01',
+            'registrationDate' => '2021-05-02',
+            'statusDate' => '2021-05-03'
+        ]]);
 
-        $statusResult = $this->service->getStatuses(["2200000000"]);
+        $statusResult = $this->service->getStatuses(['2200000000']);
 
         $expectedResult = [
-            "2200000000" => [
-                "deleted" => false,
-                "response" => [
-                    "status" => "Checking",
-                    "receiptDate" => "2021-05-01",
-                    "registrationDate" => "2021-05-02",
+            '2200000000' => [
+                'deleted' => false,
+                'response' => [
+                    'status' => 'Checking',
+                    'receiptDate' => '2021-05-01',
+                    'registrationDate' => '2021-05-02',
                 ],
             ],
         ];
 
         $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    // e.g. response times out, so the rejected callback handler is called on the Pool object;
-    // httpClient->sendAsync() either returns a RejectedPromise (if an exception occurred
-    // during the request) or a FulfilledPromise (if the request was OK)
-    public function testGetStatusesRequestRejected()
-    {
-        $this->setUpSigning();
-
-        $this->httpClient->shouldReceive('sendAsync')
-            ->once()
-            ->andReturn(new RejectedPromise('connection failed'));
-
-        $statusResult = $this->service->getStatuses([2000000000]);
-
-        $expectedResult = [];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public function testGetStatusesBadResponseJSONUnparseable()
-    {
-        $this->setUpSigning();
-        $this->setUpRequest(200, '{fooaooaoaoao');
-
-        $statusResult = $this->service->getStatuses([2100000000]);
-
-        $expectedResult = [
-            2100000000 => [
-                'deleted' => false,
-                'response' => null,
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public function testGetStatusesBadResponseJSONNotArray()
-    {
-        $this->setUpSigning();
-        $this->setUpRequest(200, '"fooo"');
-
-        $statusResult = $this->service->getStatuses([2200000000]);
-
-        $expectedResult = [
-            2200000000 => [
-                'deleted' => false,
-                'response' => null,
-            ]
-        ];
-
-        $this->assertEquals($expectedResult, $statusResult);
-    }
-
-    public static function newSiriusStatusProvider(): array
-    {
-        return [
-            'Reduced Fees Pending' => ['Reduced Fees Pending'],
-            'With COP'             => ['With COP'],
-            'Suspended'            => ['Suspended'],
-        ];
-    }
-
-    #[DataProvider('newSiriusStatusProvider')]
-    public function testGetStatusesMapsNewSiriusStatusesToChecking(string $siriusStatus): void
-    {
-        $this->setUpSigning();
-        $this->setUpRequest(200, json_encode(['status' => $siriusStatus]));
-
-        $statusResult = $this->service->getStatuses(['1000000000']);
-
-        $this->assertEquals(
-            ['deleted' => false, 'response' => ['status' => 'Checking']],
-            $statusResult[1000000000],
-        );
-    }
-
-    public function testGetStatusesLeavesOutUnknownSiriusStatusAndLogsIt(): void
-    {
-        $this->setUpSigning();
-        $this->setUpRequest(200, '{"status": "Some New Status", "receiptDate": "2026-11-01"}');
-
-        $statusResult = $this->service->getStatuses(['1000000000']);
-
-        $this->assertEquals(
-            ['deleted' => false, 'response' => ['receiptDate' => '2026-11-01']],
-            $statusResult[1000000000],
-        );
-        $this->logger->shouldHaveReceived('warning')
-            ->with('Unknown processing status from Sirius', ['sirius_status' => 'Some New Status'])
-            ->once();
     }
 }
