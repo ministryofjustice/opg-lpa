@@ -227,8 +227,8 @@ jobs:
       cypress_tags: "@StitchedPF"
       oidc_ingress_management_role: ${{ vars.OIDC_INGRESS_MANAGEMENT_PREPRODUCTION }}
 
-  cypress_tests_Signup_StitchedHW:
-    name: Run Cypress tests - @Signup,@StitchedHW
+  cypress_tests_Signup_CreateHW:
+    name: Run Cypress tests to create a HW LPA
     uses: ./.github/workflows/cypress_tests.yml
     needs:
       - preprod_terraform_outputs
@@ -236,9 +236,27 @@ jobs:
     with:
       admin_url: https://${{ needs.preprod_terraform_outputs.outputs.admin_fqdn }}
       front_url: https://${{ needs.preprod_terraform_outputs.outputs.front_fqdn }}
+      onelogin_mock_url: ${{ needs.preprod_terraform_outputs.outputs.mock_onelogin_url }}
       account_id: "987830934591"
-      cypress_tags: "@StitchedHW"
       oidc_ingress_management_role: ${{ vars.OIDC_INGRESS_MANAGEMENT_PREPRODUCTION }}
+      suite_name: "Create a HW LPA"
+      cypress_specs: |
+        ApplicantHW.feature
+        AttorneysHW.feature
+        CertProviderHW.feature
+        CheckoutHW.feature
+        CorrespondentHW.feature
+        DonorHW.feature
+        FeeReductionHW.feature
+        InstructionsPreferencesHW.feature
+        LpaTypeHW.feature
+        PDFGenerationHW.feature
+        PeopleToNotifyHW.feature
+        RepeatApplicationHW.feature
+        ReplacementAttorneysHW.feature
+        ReusableHW.feature
+        SummaryHW.feature
+        WhoAreYouHW.feature
 
   cypress_tests_SignupIncluded:
     name: Run Cypress tests - @SignupIncluded
@@ -304,7 +322,7 @@ jobs:
       - preprod_terraform_outputs
       - set_variables
       - cypress_tests_Signup_StitchedPF
-      - cypress_tests_Signup_StitchedHW
+      - cypress_tests_Signup_CreateHW
       - cypress_tests_SignupIncluded
       - cypress_tests_Remaining
       - cypress_smoke_test
@@ -320,7 +338,7 @@ jobs:
           if ${{ contains(needs.terraform_environment_preproduction.result, 'success')}} &&
             ${{ contains(needs.preprod_terraform_outputs.result, 'success')}} &&
             ${{ contains(needs.cypress_tests_Signup_StitchedPF.result, 'success')}} &&
-            ${{ contains(needs.cypress_tests_Signup_StitchedHW.result, 'success')}} &&
+            ${{ contains(needs.cypress_tests_Signup_CreateHW.result, 'success')}} &&
             ${{ contains(needs.cypress_tests_SignupIncluded.result, 'success')}} &&
             ${{ contains(needs.cypress_tests_Remaining.result, 'success')}} &&
             ${{ contains(needs.locust_tests.result, 'success')}}; then

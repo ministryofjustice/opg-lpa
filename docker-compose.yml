@@ -164,7 +164,7 @@ services:
       ONELOGIN_MOCK_AUTHORIZATION_URLS: '{"https://localhost:7002/auth/redirect":"http://localhost:4549/authorize","https://front-ssl/auth/redirect":"http://mock-onelogin:8080/authorize"}'
       MEZZIO_DEBUG: "1"
       SHARED_SPACES_ENABLED: true
-      CYPRESS_FIXTURES_ENABLED: true
+      CYPRESS_FIXTURES_ENABLED: "true"
     healthcheck:
       test: ["CMD", "/usr/local/bin/health-check.sh"]
       interval: 10s
@@ -293,6 +293,7 @@ services:
       # get XDEBUG_TRIGGER set per-request via the nginx fastcgi_param instead.
       XDEBUG_MODE: ${XDEBUG_MODE:-develop,debug,coverage}
 
+      CYPRESS_FIXTURES_ENABLED: "true"
       ONELOGIN_CLIENT_ID: "theClientId"
       ONELOGIN_DISCOVERY_URL: "http://mock-onelogin:8080/.well-known/openid-configuration"
       # Our signing keys come from a ministack secret, created in ministack/ministack-init.sh

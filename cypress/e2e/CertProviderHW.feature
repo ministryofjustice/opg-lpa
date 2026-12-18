@@ -9,7 +9,7 @@ Feature: Add a Certificate Provider to a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Add Certificate Provider
-        When I log in as appropriate test user
+        When I log in through Onelogin as the newly created fixture user
         And I visit the certificate provider page for the test fixture lpa
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove
 
