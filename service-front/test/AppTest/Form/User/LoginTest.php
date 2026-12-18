@@ -69,4 +69,16 @@ final class LoginTest extends TestCase
         $data = $this->form->getData();
         $this->assertEquals('user@example.com', $data['email']);
     }
+
+    public function testPasswordKeepsSurroundingWhitespace(): void
+    {
+        $this->form->setData([
+            'email'    => 'a@b.com',
+            'password' => ' P@55word ', // pragma: allowlist secret
+        ]);
+
+        $this->form->isValid();
+        $this->assertSame(' P@55word ', $this->form->getInputFilter()->getValue('password')); // pragma: allowlist secret
+        $this->assertSame(' P@55word ', $this->form->get('password')->getValue()); // pragma: allowlist secret
+    }
 }

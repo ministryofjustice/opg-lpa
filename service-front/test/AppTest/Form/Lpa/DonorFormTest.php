@@ -150,6 +150,16 @@ final class DonorFormTest extends TestCase
         $this->form->isValid();
         $result = $this->form->getData();
         $this->assertSame('John', $result['name-first']);
+        $this->assertSame('John', $this->form->get('name-first')->getValue());
+    }
+
+    public function testModelValidationChecksTheTrimmedValue(): void
+    {
+        $data = $this->validDonorData();
+        $data['name-first'] = '  ' . str_repeat('a', 50) . '  ';
+        $this->form->setData($data);
+
+        $this->assertTrue($this->form->isValid());
     }
 
     public function testGetModelDataFromValidatedFormHandlesReuseDataWithNullNestedFields(): void
