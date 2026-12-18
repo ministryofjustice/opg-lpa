@@ -28,13 +28,6 @@
       <code><![CDATA[$formData]]></code>
     </MoreSpecificImplementedParamType>
   </file>
-  <file src="src/App/src/Form/User/AboutYou.php">
-    <MoreSpecificImplementedParamType>
-      <code><![CDATA[$data]]></code>
-      <code><![CDATA[$data]]></code>
-      <code><![CDATA[$data]]></code>
-    </MoreSpecificImplementedParamType>
-  </file>
   <file src="src/App/src/Form/Validator/Date.php">
     <RedundantCondition>
       <code><![CDATA[is_int($value)]]></code>

@@ -6,7 +6,7 @@ RUN apk del freetype nginx-module-image-filter nginx-module-njs nginx-module-xsl
 # Upgrade vulnerable packages
 RUN apk upgrade --no-cache
 # TODO Remove this once alpine upgrade available as it patches a vulnerability
-RUN apk update && apk add --upgrade "zlib==1.4-r0"
+RUN apk update && apk add --upgrade "zlib==1.4-r0" "busybox" "ssl_client"
 
 RUN chown -R nginx:nginx /etc/nginx/conf.d
 

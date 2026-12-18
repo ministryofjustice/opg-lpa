@@ -1,13 +1,13 @@
 FROM composer:2.10.3@sha256:af98f42dfff7c68ba8d53c2164fd9fde1087b7d449514baa38c418b1f6bc4bac AS composer
 
-FROM php:8.4-fpm-alpine3.24@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS base
+FROM php:8.4-fpm-alpine@sha256:ff9e382560ae37f74671aacae0803d72bb60604a6b06e196be4adc3bf80a9b5c AS base
 
 RUN adduser -D -g '' appuser && chown appuser:appuser /tmp
 COPY --chown=root:root shared/docker/php-mitigations.ini /usr/local/etc/php/conf.d/
 RUN apk add --upgrade --no-cache apk-tools
 RUN apk upgrade --no-cache
 
-RUN apk update && apk add --upgrade "zlib==1.4-r0" "sqlite-libs>=3.54.1-r0"
+RUN apk update && apk add --upgrade "zlib==1.4-r0" "sqlite-libs>=3.54.1-r0" "busybox" "ssl_client"
 
 COPY --from=ghcr.io/php/pie:bin@sha256:65d91cecb73cb1fd03ae2a892d8ec76b25d34468532c0c2032afa9c412cf8b43 /pie /usr/bin/pie
 
