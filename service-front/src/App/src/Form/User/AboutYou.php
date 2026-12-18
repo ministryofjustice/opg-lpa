@@ -48,9 +48,6 @@ class AboutYou extends AbstractActorForm
         parent::init();
     }
 
-    /**
-     * @psalm-param iterable<string, mixed> $data
-     */
     public function setData(iterable $data): static
     {
         $dataArray = is_array($data) ? $data : iterator_to_array($data);
