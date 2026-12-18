@@ -17,7 +17,7 @@ Feature: Guidance
     # following a link from the bottom of a long topic shows the next topic from its heading (LPAL-2663)
     When I click "signing-the-lpa-nav-link"
     And I click "if-you-find-a-mistake-link"
-    Then the popup is scrolled to the top
+    Then the "if-you-find-a-mistake" topic heading is in view in the popup
     And I am using a viewport which is 400 pixels wide
     When I visit "/home"
     And I click "guidance"
