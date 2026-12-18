@@ -25,14 +25,8 @@ class ECSMonitor:
         self.taskName = nameOfTask
         self.read_parameters_from_file(config_file)
 
-        self.aws_ecs_client = boto3.client(
-            "ecs",
-            region_name=self.aws_region
-        )
-        self.aws_logs_client = boto3.client(
-            "logs",
-            region_name=self.aws_region
-        )
+        self.aws_ecs_client = boto3.client("ecs", region_name=self.aws_region)
+        self.aws_logs_client = boto3.client("logs", region_name=self.aws_region)
 
         self.get_task_definition()
 
@@ -88,7 +82,12 @@ class ECSMonitor:
 
     def get_task_exit_code(self):
         # returns the exit code of the task
-        return self._get_task()["containers"][0]["exitCode"]
+        containers = self._get_task()["containers"]
+
+        if len(containers) == 0:
+            return 0
+
+        return containers[0]["exitCode"]
 
     def _get_task(self):
         # returns the status of the task

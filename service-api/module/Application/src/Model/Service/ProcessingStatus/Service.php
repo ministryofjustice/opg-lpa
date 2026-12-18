@@ -5,12 +5,10 @@ namespace Application\Model\Service\ProcessingStatus;
 use Application\Model\Service\AbstractService;
 use Aws\Credentials\CredentialsInterface;
 use Aws\Signature\SignatureV4;
-use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\Request;
 use Http\Client\Exception as HttpException;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\Logging\LoggerTrait;
-use GuzzleHttp\Pool;
 use GuzzleHttp\Client as HttpClient;
 use RuntimeException;
 
@@ -78,8 +76,7 @@ class Service extends AbstractService
             throw new RuntimeException("Missing config: ['processing-status']['endpoint']");
         }
 
-        $this->processingStatusServiceUri = rtrim($config['processing-status']['endpoint'], '/');
-        $this->processingStatusServiceUri .= '/lpa-online-tool/lpas/';
+        $this->processingStatusServiceUri = $config['processing-status']['endpoint'] . 'lpa-online-tool/lpa-statuses';
     }
 
     /**
@@ -103,162 +100,104 @@ class Service extends AbstractService
      */
     public function getStatuses(array $ids)
     {
-        // build request loop
-        $requests = [];
-        $siriusResponseArray = [];
+        $prefixedIds = array_map(static fn ($id) => is_numeric($id) ? 'A' . sprintf("%011d", $id) : $id, $ids);
 
-        foreach ($ids as $id) {
-            $prefixedId = $id;
-
-            if (is_numeric($id)) {
-                $prefixedId = 'A' . sprintf("%011d", $id);
-            }
-
-            $url = new Uri($this->processingStatusServiceUri . $prefixedId);
-
-            $requests[$id] = new Request('GET', $url, $this->buildHeaders());
-            $requests[$id] = $this->awsSignature->signRequest($requests[$id], $this->credentials);
-        }
-
-        // build pool
-        $results = [];
-
-        $pool = new Pool($this->httpClient, $requests, [
-            'concurrency' => 50,
-            'options' => [
-                'http_errors' => false,
+        $request = new Request(
+            'POST',
+            $this->processingStatusServiceUri,
+            [
+                'Accept' => 'application/json',
+                'Accept-Language' => 'en',
+                'Content-Type' => 'application/json',
             ],
-            'fulfilled' => function ($response, $id) use (&$results) {
-                // Each successful response
-                $this->getLogger()->debug('We have a get status', [
-                    'id' => $id
-                ]);
-                $results[$id] = $response;
-            },
-            'rejected' => function ($reason, $id) {
-                $this->getLogger()->warning('Failed to get status for LPA application', [
-                    'id' => $id ,
-                    'reason' => $reason
-                ]);
-            },
-        ]);
+            json_encode(['lpa-online-tool-ids' => $prefixedIds, JSON_THROW_ON_ERROR]),
+        );
 
-        // Initiate transfers and create a promise
-        $promise = $pool->promise();
+        $request = $this->awsSignature->signRequest($request, $this->credentials);
+        $response = $this->httpClient->send($request);
+        $responseBody = $response->getBody()->getContents();
 
-        // Force the pool of requests to complete
-        $promise->wait();
+        if ($response->getStatusCode() !== 200) {
+            $this->getLogger()->warning('get LPA statuses failed', ['statusCode' => $response->getStatusCode(), 'body' => $responseBody]);
 
-        // Handle all request response now
-        $failedStatuses = [];
+            return array_reduce($ids, function ($a, $id) {
+                $a[$id] = ['deleted' => false, 'response' => null];
+                return $a;
+            }, []);
+        }
 
-        foreach ($results as $lpaId => $result) {
-            $statusCode = $result->getStatusCode();
+        $lpas = json_decode($responseBody, true);
 
-            switch ($statusCode) {
-                case 200:
-                    $responseBodyString = $result->getBody()->getContents();
-                    $response = $this->handleResponse($responseBodyString);
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => false,
-                        'response'  => $response
-                    ];
-                    break;
+        if (!is_array($lpas)) {
+            $this->getLogger()->warning('get LPA statuses returned unexpected response', ['body' => $responseBody]);
 
-                case 404:
-                    // A 404 represents that details for the passed ID could not be found
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => false,
-                        'response'  => null
-                    ];
-                    break;
+            return array_reduce($ids, function ($a, $id) {
+                $a[$id] = ['deleted' => false, 'response' => null];
+                return $a;
+            }, []);
+        }
 
-                case 410:
-                    // A 410 represents the LPA has recently been deleted from Sirius
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => true,
-                        'response'  => null
-                    ];
-                    break;
+        $results = [];
+        foreach ($lpas as $lpa) {
+            $id = substr($lpa['onlineLpaId'], 1); // remove the A prefix
 
-                case 500:
-                case 503:
-                default:
-                    $failedStatuses[] = $statusCode;
-
-                    $siriusResponseArray[$lpaId] = [
-                        'deleted'   => false,
-                        'response'  => null
-                    ];
-                    break;
+            if (($lpa['deleted'] ?? false) === true) {
+                $results[$id] = [
+                    'deleted' => true,
+                    'response' => null,
+                ];
+            } else {
+                $results[$id] = [
+                    'deleted' => false,
+                    'response' => $this->handleResponse($lpa),
+                ];
             }
         }
 
-        if (count($failedStatuses) > 0) {
-            $this->getLogger()->error('Bad response from Sirius Gateway', [
-                'failed_count'  => count($failedStatuses),
-                'request_count' => count($results),
-                'statuses'     => array_count_values($failedStatuses),
-            ]);
+        $missed = array_diff($ids, array_keys($results));
+        foreach ($missed as $id) {
+            $results[$id] = [
+                'deleted' => false,
+                'response' => null,
+            ];
         }
 
-        return $siriusResponseArray;
+        return $results;
     }
 
     /**
-     * Generates the standard set of HTTP headers expected by the API.
-     *
-     * @return array
+     * @param array{onlineLpaId: string, deleted?: bool, registrationDate?: string, receiptDate?: string, rejectedDate?: string, invalidDate?: string, withdrawnDate?: string, dispatchDate?: string, status?: string, statusDate?: string} $lpa
+     * @return array{registrationDate?: string, receiptDate?: string, rejectedDate?: string, invalidDate?: string, withdrawnDate?: string, dispatchDate?: string|null, returnUnpaid?: true, status?: 'Checking'|'Processed'|'Received'}
      */
-    private function buildHeaders()
+    private function handleResponse(array $lpa): array
     {
-        return [
-            'Accept' => 'application/json',
-            'Accept-Language' => 'en'
-        ];
-    }
-
-    /**
-     * @return (mixed|null|string|true)[]|null
-     *
-     * @psalm-return array{registrationDate?: mixed, receiptDate?: mixed, rejectedDate?: mixed, invalidDate?: mixed, withdrawnDate?: mixed, dispatchDate?: mixed|null, returnUnpaid?: true, status?: 'Checking'|'Processed'|'Received'}|null
-     */
-    private function handleResponse(string $responseBodyString): array|null
-    {
-        $responseBody = json_decode($responseBodyString, true);
-
-        // Bad JSON from the server, or JSON which doesn't result in an array
-        if (is_null($responseBody) || !is_array($responseBody)) {
-            return null;
-        }
-
         $return = [];
 
-        if (isset($responseBody['registrationDate'])) {
-            $return['registrationDate'] = $responseBody['registrationDate'];
+        if (isset($lpa['registrationDate'])) {
+            $return['registrationDate'] = $lpa['registrationDate'];
         }
-        if (isset($responseBody['receiptDate'])) {
-            $return['receiptDate'] = $responseBody['receiptDate'];
+        if (isset($lpa['receiptDate'])) {
+            $return['receiptDate'] = $lpa['receiptDate'];
         }
-        if (isset($responseBody['rejectedDate'])) {
-            $return['rejectedDate'] = $responseBody['rejectedDate'];
+        if (isset($lpa['rejectedDate'])) {
+            $return['rejectedDate'] = $lpa['rejectedDate'];
         }
-        if (isset($responseBody['invalidDate'])) {
-            $return['invalidDate'] = $responseBody['invalidDate'];
+        if (isset($lpa['invalidDate'])) {
+            $return['invalidDate'] = $lpa['invalidDate'];
         }
-        if (isset($responseBody['withdrawnDate'])) {
-            $return['withdrawnDate'] = $responseBody['withdrawnDate'];
+        if (isset($lpa['withdrawnDate'])) {
+            $return['withdrawnDate'] = $lpa['withdrawnDate'];
         }
-        if (isset($responseBody['dispatchDate'])) {
-            $return['dispatchDate'] = $responseBody['dispatchDate'];
+        if (isset($lpa['dispatchDate'])) {
+            $return['dispatchDate'] = $lpa['dispatchDate'];
         }
-        if (isset($responseBody['status']) && !isset(self::SIRIUS_STATUS_TO_LPA[$responseBody['status']])) {
+        if (isset($lpa['status']) && !isset(self::SIRIUS_STATUS_TO_LPA[$lpa['status']])) {
             // Leave the status out so the caller falls back to the one stored in the db
             $this->getLogger()->warning('Unknown processing status from Sirius', [
-                'sirius_status' => $responseBody['status'],
+                'sirius_status' => $lpa['status'],
             ]);
-        } elseif (isset($responseBody['status'])) {
-            $status = self::SIRIUS_STATUS_TO_LPA[$responseBody['status']];
+        } elseif (isset($lpa['status'])) {
+            $status = self::SIRIUS_STATUS_TO_LPA[$lpa['status']];
 
             // We change the status manually to "checking" if the LPA
             // is registered but has no dispatch date set yet; the logic
@@ -266,7 +205,7 @@ class Service extends AbstractService
             // rejected, invalid or withdrawn date (registration date is now
             // ignored), so we shouldn't treat a registered LPA without one
             // of these dates as "processed"
-            if (!isset($responseBody['dispatchDate']) && $responseBody['status'] === 'Registered') {
+            if (!isset($lpa['dispatchDate']) && $lpa['status'] === 'Registered') {
                 $status = Lpa::SIRIUS_PROCESSING_STATUS_CHECKING;
             }
 
@@ -277,12 +216,12 @@ class Service extends AbstractService
             }
 
             // We set a returnUnpaid as this is required to differentiate from returned
-            if ($responseBody['status'] === 'Return - unpaid') {
+            if ($lpa['status'] === 'Return - unpaid') {
                 // statusDate should always be set, but put a guard on it so we can
                 // always have a dispatchDate set to null for the worst case
                 $return['dispatchDate'] = null;
-                if (isset($responseBody['statusDate'])) {
-                    $return['dispatchDate'] = $responseBody['statusDate'];
+                if (isset($lpa['statusDate'])) {
+                    $return['dispatchDate'] = $lpa['statusDate'];
                 }
 
                 $return['returnUnpaid'] = true;
