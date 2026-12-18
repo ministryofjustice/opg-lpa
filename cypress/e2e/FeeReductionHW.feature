@@ -9,7 +9,7 @@ Feature: Fee Reduction for a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Fee Reduction
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the fee reduction page for the test fixture lpa
         Then I am taken to the fee reduction page
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove

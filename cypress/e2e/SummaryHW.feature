@@ -9,7 +9,7 @@ Feature: View Summary for Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: View Summary
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the summary page for the test fixture lpa
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove
 

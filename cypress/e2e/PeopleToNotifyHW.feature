@@ -10,7 +10,7 @@ Feature: Add People to Notify to a Health and Welfare LPA
     @focus @CleanupFixtures
     Scenario: Adding a second person to notify does not 500 when one already exists
         Given I create HW LPA test fixture with donor, attorneys, replacement attorneys, cert provider, people to notify
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the people to notify page for the test fixture lpa
 
         Then I see "Sir Anthony Webb" in the page text
@@ -33,7 +33,7 @@ Feature: Add People to Notify to a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Add person to notify
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the people to notify page for the test fixture lpa
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove
 

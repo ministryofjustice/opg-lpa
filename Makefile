@@ -389,7 +389,7 @@ cypress-run-stitched-suites: _cypress-prepare-dirs
 	@export OPG_LPA_API_NOTIFY_API_KEY=${NOTIFY}; \
 	CYPRESS_userNumber=`python3 cypress/user_number.py` && \
 	docker compose run --rm -v $${PWD}/cypress/screenshots:/app/cypress/screenshots -v $${PWD}/cypress/regressions:/app/cypress/regressions -e CYPRESS_userNumber=$$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 -e CYPRESS_screenshotOnRunFailure=true cypress --headless --config video=false --expose visualRegressionEnabled=true -e CI="True" -x stepDefinitions="/app/cypress/e2e/common/*.js",filterSpecs="true",GLOB="cypress/e2e/**/*.feature",tags="@Signup" && \
-	docker compose run --rm -v $${PWD}/cypress/screenshots:/app/cypress/screenshots -v $${PWD}/cypress/regressions:/app/cypress/regressions -e CYPRESS_userNumber=$$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 -e CYPRESS_screenshotOnRunFailure=true cypress --headless --config video=false --expose visualRegressionEnabled=true -e CI="True" -x stepDefinitions="/app/cypress/e2e/common/*.js",filterSpecs="true",GLOB="cypress/e2e/**/*.feature",tags="@StitchedPF or @StitchedClone"
+	docker compose run --rm -v $${PWD}/cypress/screenshots:/app/cypress/screenshots -v $${PWD}/cypress/regressions:/app/cypress/regressions -e CYPRESS_userNumber=$$CYPRESS_userNumber -e CYPRESS_NO_COMMAND_LOG=1 -e CYPRESS_numTestsKeptInMemory=1 -e CYPRESS_screenshotOnRunFailure=true cypress --headless --config video=false --expose visualRegressionEnabled=true -e CI="True" -x stepDefinitions="/app/cypress/e2e/common/*.js",filterSpecs="true",GLOB="cypress/e2e/**/*.feature",tags="@StitchedHW or @StitchedPF or @StitchedClone"
 
 # Runs the "remaining" cypress tests, split into three groups of feature files. The groups are read from the
 # suite_name jobs in .github/workflows/cypress_remaining_tests.yml (the single source of truth) by scripts/cypress-partion-check.
@@ -412,13 +412,6 @@ cypress-run-remaining-2:
 
 cypress-run-remaining-3:
 	@${MAKE} _cypress-run-specs SPECS="$(CYPRESS_REMAINING_3_SPECS)"
-
-# Runs all the HW feature files (the "Create a HW LPA" CI job).
-CYPRESS_CREATE_HW_SPECS = $(notdir $(wildcard cypress/e2e/*HW.feature))
-
-.PHONY: cypress-run-create-hw
-cypress-run-create-hw:
-	@${MAKE} _cypress-run-specs SPECS="$(CYPRESS_CREATE_HW_SPECS)"
 
 _cypress-run-specs: _cypress-prepare-dirs
 	@test -n "${SPECS}" || { echo "Usage: make $@ SPECS='A.feature B.feature'"; exit 1; }
