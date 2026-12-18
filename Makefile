@@ -260,43 +260,23 @@ dc-down:
 
 .PHONY: dc-front-unit-tests
 dc-front-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-front/build/coverage:/app/build/coverage front-app-test vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-front/build/coverage:/app/build/coverage front-app-test vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-front/build/coverage:/app/build/coverage front-app-test vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-admin-unit-tests
 dc-admin-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-admin/build/coverage:/app/build/coverage admin-app-test /app/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-admin/build/coverage:/app/build/coverage admin-app-test /app/vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-admin/build/coverage:/app/build/coverage admin-app-test /app/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-api-unit-tests
 dc-api-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-api/build/coverage:/app/build/coverage api-app-test /app/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-api/build/coverage:/app/build/coverage api-app-test /app/vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-api/build/coverage:/app/build/coverage api-app-test /app/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-pdf-unit-tests
 dc-pdf-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-pdf/build/coverage:/app/build/coverage pdf-app-test /app/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-pdf/build/coverage:/app/build/coverage pdf-app-test /app/vendor/bin/phpunit
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/service-pdf/build/coverage:/app/build/coverage pdf-app-test /app/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-shared-unit-tests
 dc-shared-unit-tests:
-ifdef TESTFILE
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/shared/build/coverage:/app/build/coverage shared-test /shared/vendor/bin/phpunit $(TESTFILE)
-else
-	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/shared/build/coverage:/app/build/coverage shared-test /shared/vendor/bin/phpunit /shared/module/MakeShared/tests
-endif
+	@docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm --env XDEBUG_MODE=coverage --no-deps -v `pwd`/shared/build/coverage:/app/build/coverage shared-test /shared/vendor/bin/phpunit $(if ${TESTFILE},${TESTFILE})
 
 .PHONY: dc-unit-tests
 dc-unit-tests: dc-front-unit-tests dc-admin-unit-tests dc-api-unit-tests dc-pdf-unit-tests dc-shared-unit-tests
@@ -368,6 +348,30 @@ locust-run:
 	uv sync --locked --directory locust
 	cd locust && DISABLE_SSL_VERIFY=True uv run --no-project locust --headless -f ./locustfile.py -r 1 \
 		--host $(LOCUST_FRONT_URL) -u $(LOCUST_USERS) --run-time $(LOCUST_RUN_TIME)
+
+# Env vars to control seeding and running k6 loadtests
+LOADTEST_HOST ?= https://front-ssl
+LOADTEST_INSECURE ?= true
+LOADTEST_USERS ?= 10
+LOADTEST_LPAS ?= 0
+LOADTEST_USER_BATCH ?= 10
+LOADTEST_VUS ?= 10
+LOADTEST_HOLD ?= 5m
+LOADTEST_SCRIPT ?= dashboard_lay.js
+
+# Required before running k6 load tests (see loadtest-run)
+.PHONY: loadtest-seed
+loadtest-seed:
+	@mkdir -p loadtest-data
+	docker compose run --rm loadtest-seed seed_users.mjs --host $(LOADTEST_HOST) --users $(LOADTEST_USERS) --lpas $(LOADTEST_LPAS) \
+		--batch $(LOADTEST_USER_BATCH) --out /loadtest-data/users.json $(if $(filter true,$(LOADTEST_INSECURE)),--insecure)
+
+# Runs a k6 load test script with LOADTEST_VUS virtual users. The summary is written to loadtest-results/.
+.PHONY: loadtest-run
+loadtest-run:
+	@mkdir -p loadtest-results
+	docker compose run --rm k6 run -e HOST=$(LOADTEST_HOST) -e VUS=$(LOADTEST_VUS) -e HOLD=$(LOADTEST_HOLD) \
+		-e INSECURE=$(LOADTEST_INSECURE) $(LOADTEST_SCRIPT)
 
 # This should be used in the form : make cypress-run-tags tags=@Signup. This is mainly used by CI, its normally more convenient locally to use cypress-run-spec
 # Note that -e is an argument to docker compose run (setting env vars in the container) and -x is an argument to cypress run

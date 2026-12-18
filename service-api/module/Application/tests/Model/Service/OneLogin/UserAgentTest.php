@@ -15,6 +15,7 @@ use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Http\Adapter\Guzzle7\Client as GuzzlePsr18;
 use Laminas\ServiceManager\ServiceManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -38,10 +39,7 @@ class UserAgentTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider factoryProvider
-     * @param class-string $service
-     */
+    #[DataProvider('factoryProvider')]
     public function testFactoryConfiguresTheOneLoginUserAgent(string $service): void
     {
         $guzzle = $this->guzzleClientBuiltBy($service);
@@ -114,7 +112,8 @@ class UserAgentTest extends TestCase
 
     private function invokeFactory(string $service, array $config): object
     {
-        $moduleConfig = include __DIR__ . '/../../../../config/module.config.php';
+        // To account for $config now being a variable in module.config.php we need to include it in the scope of the factory invocation.
+        $moduleConfig = (static fn () => include __DIR__ . '/../../../../config/module.config.php')();
 
         $container = new ServiceManager($moduleConfig['service_manager']);
         $container->setAllowOverride(true);

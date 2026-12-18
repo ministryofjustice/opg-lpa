@@ -313,7 +313,6 @@ locals {
       environment = [
         { name = "OPG_NGINX_SERVER_NAMES", value = "api api-${var.environment_name}.${var.account_name} localhost 127.0.0.1" },
         { name = "OPG_LPA_POSTGRES_HOSTNAME", value = module.rds_proxy.endpoint },
-        # { name = "OPG_LPA_POSTGRES_RO_HOSTNAME", value = module.rds_proxy.read_only_endpoint },
         { name = "OPG_LPA_POSTGRES_PORT", value = "5432" },
         { name = "OPG_LPA_POSTGRES_NAME", value = module.api_aurora[0].database_name },
         { name = "OPG_LPA_PROCESSING_STATUS_ENDPOINT", value = var.environment.sirius_api_gateway_endpoint },
@@ -341,7 +340,8 @@ locals {
         { name = "ONELOGIN_CLIENT_ID", value = var.environment.onelogin_client_id },
         { name = "ONELOGIN_DISCOVERY_URL", value = local.onelogin_discovery_url },
         { name = "ONELOGIN_SIGNING_KEYS_SECRET_NAME", value = data.aws_secretsmanager_secret.onelogin_signing_keys.name },
-        { name = "SHARED_SPACES_ENABLED", value = tostring(var.environment.feature_flags.shared_spaces_enabled) }
+        { name = "SHARED_SPACES_ENABLED", value = tostring(var.environment.feature_flags.shared_spaces_enabled) },
+        { name = "CYPRESS_FIXTURES_ENABLED", value = var.environment_name != "production" && var.environment.feature_flags.cypress_fixtures_enabled ? "true" : "false" }
       ]
     }
   )
