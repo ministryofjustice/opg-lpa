@@ -568,6 +568,21 @@ class ServiceTest extends MockeryTestCase
         $this->service->handleCallback('code', 'state', 'nonce', 'verifier', self::REDIRECT_URI);
     }
 
+    public function testHandleCallbackDiscoveryFailureThrowsDomainException(): void
+    {
+        $this->clientManager->shouldReceive('get')
+            ->once()
+            ->andThrow(new \RuntimeException('discovery timed out'));
+        $this->authorizationService->shouldNotReceive('callback');
+
+        try {
+            $this->service->handleCallback('code', 'state', 'nonce', 'verifier', self::REDIRECT_URI);
+            $this->fail('Expected OneLoginAuthenticationException');
+        } catch (OneLoginAuthenticationException $e) {
+            $this->assertSame('token_exchange_failed', $e->reason());
+        }
+    }
+
     public function testHandleCallbackMissingIdTokenThrows(): void
     {
         $tokenSet = Mockery::mock(TokenSetInterface::class);
