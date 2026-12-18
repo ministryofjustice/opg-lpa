@@ -54,8 +54,8 @@ class JoinSharedSpaceHandler implements RequestHandlerInterface
             if ($form->isValid()) {
                 try {
                     $sharedSpaceId = $this->sharedSpaceService->join(
-                        trim($form->get('sharedSpaceName')->getValue()),
-                        trim($form->get('sharedSpaceAccessCode')->getValue()),
+                        $form->get('sharedSpaceName')->getValue(),
+                        $form->get('sharedSpaceAccessCode')->getValue(),
                         $userDetails?->getEmail()->getAddress()
                     );
 
