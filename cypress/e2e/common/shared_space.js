@@ -384,13 +384,13 @@ When('I search the dashboard for the first fixture LPA by its reference', () => 
   });
 });
 
-function createUserWithLpaStatuses(statusesString, sharedSpaceName) {
+function createUserWithLpaStatuses(statusesString, sharedSpaceName, lpaType = 'property-and-financial') {
   const statuses = statusesString.split(',').map((status) => status.trim());
 
   cy.request({
     method: 'POST',
     url: '/testing/cypress-fixture/user-with-lpa-statuses',
-    body: { statuses },
+    body: { statuses, lpaType },
   })
     .then((response) => response.body)
     .then(({ email, password, lpaIds, userFullName }) => {
@@ -405,6 +405,41 @@ function createUserWithLpaStatuses(statusesString, sharedSpaceName) {
       }
     });
 }
+
+Given('I create a new user with a completed HW LPA', () => {
+  createUserWithLpaStatuses('Waiting', undefined, 'health-and-welfare');
+});
+
+When('I visit the completed fixture LPA page', () => {
+  cy.get('@fixtureUser').then(({ lpaIds }) => {
+    cy.visit(`/lpa/${lpaIds[0]}`);
+  });
+});
+
+Given('I visit the view-docs page of the completed fixture LPA without being logged in', () => {
+  cy.get('@fixtureUser').then(({ lpaIds }) => {
+    cy.visit(`/lpa/${lpaIds[0]}/view-docs`, { failOnStatusCode: false });
+    cy.location('pathname').should('match', /^\/home(\/|$)/);
+  });
+});
+
+When('I log in as the newly created fixture user on the current page', () => {
+  cy.title().then((title) => {
+    expect(title.toLowerCase()).to.include('sign in');
+  });
+
+  cy.get('@fixtureUser').then(({ email, password }) => {
+    cy.get('[data-cy=login-email]').clear().type(email);
+    cy.get('[data-cy=login-password]').clear().type(password);
+    cy.get('[data-cy=login-submit-button]').click();
+  });
+});
+
+Then('I should be on the view-docs page of the completed fixture LPA', () => {
+  cy.get('@fixtureUser').then(({ lpaIds }) => {
+    cy.url().should('include', `${Cypress.config().baseUrl}/lpa/${lpaIds[0]}/view-docs`);
+  });
+});
 
 Given('I create a new user with one LPA for each of the statuses {string}', (statusesString) => {
   createUserWithLpaStatuses(statusesString);

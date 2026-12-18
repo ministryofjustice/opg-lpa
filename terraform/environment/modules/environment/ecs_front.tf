@@ -284,7 +284,7 @@ locals {
         { name = "ONELOGIN_REDIRECT_BASE_URL", value = local.onelogin_redirect_base_url },
         { name = "OPG_LPA_FRONT_SESSION_COOKIE_NAME", value = var.environment.session_cookie_name },
         { name = "SHARED_SPACES_ENABLED", value = tostring(var.environment.feature_flags.shared_spaces_enabled) },
-        { name = "CYPRESS_FIXTURES_ENABLED", value = var.environment_name != "production" && var.environment.feature_flags.cypress_fixtures_enabled ? tostring("true") : tostring("false") }
+        { name = "CYPRESS_FIXTURES_ENABLED", value = var.environment_name != "production" && var.environment.feature_flags.cypress_fixtures_enabled ? "true" : "false" }
       ]
     }
   )
