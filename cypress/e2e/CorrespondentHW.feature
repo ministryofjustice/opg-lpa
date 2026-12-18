@@ -9,7 +9,7 @@ Feature: Add a correspondent to a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Selecting a replacement attorney with no email as correspondent does not 500 (LPAL-regression-2)
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the correspondent page for the test fixture lpa
         Then I am taken to the correspondent page
         And I can find "change-correspondent" with data-inited
@@ -29,7 +29,7 @@ Feature: Add a correspondent to a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Add a correspondent
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the correspondent page for the test fixture lpa
         Then I am taken to the correspondent page
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove

@@ -9,7 +9,7 @@ Feature: Repeat Application for a Health and Welfare LPA
 
     @focus @CleanupFixtures
     Scenario: Repeat Application
-        When I log in through Onelogin as the newly created fixture user
+        When I log in as appropriate test user
         And I visit the repeat application page for the test fixture lpa
         Then I am taken to the repeat application page
         # ** CUT Above Here ** This comment line needed for stitching feature files. Please do not remove

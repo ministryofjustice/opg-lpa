@@ -107,67 +107,18 @@ function continueThroughMockOneLoginAs(email) {
   repairA11yCheckedPagesAfterOrigin();
 }
 
-// Calls to /session-state on dashboard load were sometimes causing a stale cookie to be sent
-// before the new one was created. This intercepts and holds for the cookie to be made to stop
-// flaky tests.
-function holdFirstSessionStatePoll() {
-  let delayed = false;
-  cy.intercept('GET', '/session-state', () => {
-    if (delayed) return;
-    delayed = true;
-    return new Promise((resolve) => setTimeout(resolve, 1500));
-  });
-}
-
-// Accounts for random 503s we occasionally see on mock GOL
-function tryContinueThroughMockOneLoginAs(email) {
-  return cy.origin(oneLoginMockUrl(), { args: { email } }, ({ email }) => {
-    cy.get('body').then(($body) => {
-      if ($body.find('input[name="subject"][value="email"]').length === 0) {
-        return cy.wrap(false);
-      }
-      cy.get('input[name="subject"][value="email"]').check();
-      cy.get('#f-email').clear().type(email);
-      cy.contains('Continue').click();
-      return cy.wrap(true);
-    });
-  }).then((submitted) => {
-    repairA11yCheckedPagesAfterOrigin();
-    return cy.wrap(submitted);
-  });
-}
-
-function signInAsFixtureUser({ startFromHome }, attemptsLeft = 3) {
-  cy.get('@fixtureUser').then(({ email }) => {
-    holdFirstSessionStatePoll();
-
-    if (!startFromHome) {
-      continueThroughMockOneLoginAs(email);
-      return;
-    }
-
-    cy.visit('/home');
-    cy.contains('Continue').click();
-    tryContinueThroughMockOneLoginAs(email).then((submitted) => {
-      if (!submitted) {
-        expect(attemptsLeft, 'mock One Login sign in attempts left').to.be.greaterThan(0);
-        cy.wait(3000);
-        signInAsFixtureUser({ startFromHome }, attemptsLeft - 1);
-        return;
-      }
-
-      cy.location('origin').should('eq', new URL(Cypress.config('baseUrl')).origin);
-      cy.location('pathname').should('not.match', /^\/auth\//);
-    });
-  });
-}
-
 When(/I log in through Onelogin as the newly created fixture user/, () => {
-  signInAsFixtureUser({ startFromHome: true });
+  cy.get('@fixtureUser').then(({ email }) => {
+    cy.visit('/home')
+    cy.contains('Continue').click();
+    continueThroughMockOneLoginAs(email);
+  });
 });
 
 When(`I continue through mock One Login as the newly created fixture user`, () => {
-  signInAsFixtureUser({ startFromHome: false });
+  cy.get('@fixtureUser').then(({ email }) => {
+    continueThroughMockOneLoginAs(email);
+  });
 });
 
 Given(`the newly created fixture user has linked their Make account to One Login`, () => {

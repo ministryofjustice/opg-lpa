@@ -378,13 +378,13 @@ class CypressFixtureService
      * @param string[] $statuses
      * @return array{email: string, password: string, userId: string, lpaIds: array<int, string>, userFullName: string}
      */
-    public function createUserWithLpasInStatuses(array $statuses, string $lpaType = 'property-and-financial'): array
+    public function createUserWithLpasInStatuses(array $statuses): array
     {
-        $userData = $this->createUserWithLpas(0, $lpaType);
+        $userData = $this->createUserWithLpas(0, 'property-and-financial');
 
         $lpaIds = [];
         foreach ($statuses as $status) {
-            $lpaIds[] = $this->createLpaInStatus($userData['userId'], $status, $lpaType);
+            $lpaIds[] = $this->createLpaInStatus($userData['userId'], $status);
         }
 
         $userData['lpaIds'] = $lpaIds;
@@ -392,12 +392,12 @@ class CypressFixtureService
         return $userData;
     }
 
-    private function createLpaInStatus(string $userId, string $status, string $lpaType): string
+    private function createLpaInStatus(string $userId, string $status): string
     {
         $applicationsPath = '/v2/user/' . $userId . '/applications';
 
         if ($status === 'Started') {
-            $lpaData = $this->buildCompleteLpaData(92, $lpaType);
+            $lpaData = $this->buildCompleteLpaData(92);
             unset($lpaData['document']['certificateProvider'], $lpaData['document']['primaryAttorneys']);
             $result = $this->assertArrayResult($this->apiClient->httpPost($applicationsPath, $lpaData));
 
@@ -406,7 +406,7 @@ class CypressFixtureService
 
         $result = $this->assertArrayResult($this->apiClient->httpPost(
             $applicationsPath,
-            $this->buildCompleteLpaData($status === 'Created' ? 92 : 0, $lpaType),
+            $this->buildCompleteLpaData($status === 'Created' ? 92 : 0),
         ));
         $lpaId   = (string) $result['id'];
         $version = (int) $result['version'];
@@ -440,16 +440,11 @@ class CypressFixtureService
     /**
      * @return array<string, mixed>
      */
-    private function buildCompleteLpaData(int $paymentAmount, string $lpaType = 'property-and-financial'): array
+    private function buildCompleteLpaData(int $paymentAmount): array
     {
-        $attorneyDecisions = ['when' => 'now'];
-        if ($lpaType === 'health-and-welfare') {
-            $attorneyDecisions['canSustainLife'] = false;
-        }
-
         return [
             'document' => [
-                'type' => $lpaType,
+                'type' => 'property-and-financial',
                 'donor' => [
                     'name' => ['title' => 'Mrs', 'first' => 'Nancy', 'last' => 'Garrison'],
                     'otherNames' => '',
@@ -461,7 +456,7 @@ class CypressFixtureService
                     'dob' => ['date' => '1988-10-22T00:00:00.000000+0000'],
                     'canSign' => false,
                 ],
-                'primaryAttorneyDecisions' => $attorneyDecisions,
+                'primaryAttorneyDecisions' => ['when' => 'now'],
                 'primaryAttorneys' => [[
                     'id' => 1,
                     'type' => 'human',
