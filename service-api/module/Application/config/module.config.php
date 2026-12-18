@@ -843,7 +843,9 @@ return [
                     $discoveryUrl,
                     $container->get(OneLoginService\KeyPairManager::class),
                     new GuzzlePsr18(new GuzzleClient([
-                        'headers' => ['User-Agent' => $config['onelogin']['user_agent']],
+                        'headers'         => ['User-Agent' => $config['onelogin']['user_agent']],
+                        'connect_timeout' => 5,
+                        'timeout'         => 10,
                     ])),
                     $container->get('OneLoginPsr16Cache'),
                 );
@@ -863,7 +865,9 @@ return [
                 $config = $container->get('config');
 
                 $httpClient = new GuzzlePsr18(new GuzzleClient([
-                    'headers' => ['User-Agent' => $config['onelogin']['user_agent']],
+                    'headers'         => ['User-Agent' => $config['onelogin']['user_agent']],
+                    'connect_timeout' => 5,
+                    'timeout'         => 10,
                 ]));
 
                 $authBuilder = new AuthorizationServiceBuilder();
