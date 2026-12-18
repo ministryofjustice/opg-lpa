@@ -55,7 +55,7 @@ It takes up to 8 weeks in total to register the LPA if there are no mistakes in 
 
 If you're the donor or an attorney on the LPA, you'll need to show the LPA to organisations when you want to use it.
 
-The <a href="https://www.gov.uk/use-lasting-power-of-attorney" target="_blank" rel="external noopener noreferrer">Use a lasting power of attorney service (opens in new tab)</a> lets you:
+The <a href="https://use-lasting-power-of-attorney.service.gov.uk/home" target="_blank" rel="external noopener noreferrer">Use a lasting power of attorney service (opens in new tab)</a> lets you:
 
 * give organisations access to an online summary of the LPA
 * keep track of who has been given access to the LPA

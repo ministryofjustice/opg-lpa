@@ -43,7 +43,7 @@ It’s important that:
 * the donor trusts their attorneys to act in their best interests
 * the attorneys have the skills to act under the LPA. For example, do they manage their own affairs well? Are they good with money?
 
-The donor should fully discuss the LPA with their potential attorneys before appointing them. Being an attorney can be a lot of work. Ask the potential attorneys to visit the ‘[Acting as an attorney](https://www.gov.uk/lasting-power-attorney-duties)’ pages on GOV.UK to find out more about what’s involved.
+The donor should fully discuss the LPA with their potential attorneys before appointing them. Being an attorney can be a lot of work. Ask the potential attorneys to visit the ‘[Acting as an attorney](https://www.gov.uk/manage-lasting-power-attorney)’ pages on GOV.UK to find out more about what’s involved.
 
 Each attorney must:
 

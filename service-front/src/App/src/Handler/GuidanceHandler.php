@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Handler;
 
+use App\Feature;
+use App\Middleware\RequestAttribute;
+use App\Model\Service\Authentication\Identity\User;
 use App\Service\Guidance\GuidanceService;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Mezzio\Template\TemplateRendererInterface;
@@ -21,7 +24,10 @@ class GuidanceHandler implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $data = $this->guidanceService->parseMarkdown();
+        $identity = $request->getAttribute(RequestAttribute::IDENTITY);
+        $inSharedSpace = Feature::SharedSpace->isEnabled() && $identity instanceof User && $identity->inSharedSpace();
+
+        $data = $this->guidanceService->parseMarkdown($inSharedSpace);
 
         $isAjax = $this->isAjaxRequest($request);
 

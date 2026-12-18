@@ -8,3 +8,16 @@ Then(`I can see popup`, () => {
 Then(`I cannot see popup`, () => {
   cy.get('[data-cy=popup]').should('not.exist');
 });
+
+Then(`the {string} topic heading is in view in the popup`, (topic) => {
+  cy.get('[data-cy=popup]').then(($popup) => {
+    const popup = $popup[0].getBoundingClientRect();
+    cy.get(`#topic-${topic} h2`)
+      .first()
+      .should(($heading) => {
+        const heading = $heading[0].getBoundingClientRect();
+        expect(heading.top).to.be.at.least(popup.top);
+        expect(heading.bottom).to.be.at.most(popup.bottom);
+      });
+  });
+});
