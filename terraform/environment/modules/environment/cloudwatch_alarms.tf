@@ -1,10 +1,10 @@
-#5xx Alarms
+#5xx Front Alarms
 resource "aws_cloudwatch_metric_alarm" "front_5xx_errors" {
   count               = var.environment.cloudwatch_alarms.http_5xx_alarms_enabled ? 1 : 0
   actions_enabled     = true
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
-  alarm_description   = "5XX responses logged in Front for ${var.environment_name}"
-  alarm_name          = "${var.environment_name} public front 5XX errors"
+  alarm_description   = "2 or more 5XX Front for ${var.environment_name} Front load balancer. Check ${var.environment_name}_alarms/front_5xx_responses in cloudwatch log analytics query."
+  alarm_name          = "${var.environment_name} public front ALB 5XX errors"
   comparison_operator = "GreaterThanThreshold"
   datapoints_to_alarm = 2
   dimensions = {
@@ -27,8 +27,8 @@ resource "aws_cloudwatch_metric_alarm" "admin_5xx_errors" {
   count               = var.environment.cloudwatch_alarms.http_5xx_alarms_enabled ? 1 : 0
   actions_enabled     = true
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
-  alarm_description   = "5XX responses logged in Admin for ${var.environment_name}"
-  alarm_name          = "${var.environment_name} admin front 5XX errors"
+  alarm_description   = "5XX responses for ${var.environment_name} Admin load balancer. Check ${var.environment_name}_alarms/admin_5xx_responses in cloudwatch log analytics query."
+  alarm_name          = "${var.environment_name} admin front ALB 5XX errors"
   comparison_operator = "GreaterThanThreshold"
   datapoints_to_alarm = 2
   dimensions = {
@@ -51,8 +51,8 @@ resource "aws_cloudwatch_metric_alarm" "application_5xx_errors" {
   count                     = var.environment.cloudwatch_alarms.http_5xx_alarms_enabled ? 1 : 0
   actions_enabled           = true
   alarm_actions             = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
-  alarm_description         = "5xx responses logged for ${var.environment_name} (front, api, pdf or admin)"
-  alarm_name                = "${var.environment_name} application 5XX errors"
+  alarm_description         = "2 or more 5xx responses logged for ${var.environment_name} (front, api, pdf or admin). Check ${var.environment_name}_alarms/5xx_responses in cloudwatch log analytics query."
+  alarm_name                = "${var.environment_name} application logs 5XX errors"
   comparison_operator       = "GreaterThanThreshold"
   datapoints_to_alarm       = 5
   metric_name               = "${var.environment_name}-5xx-errors"
@@ -71,7 +71,7 @@ resource "aws_cloudwatch_metric_alarm" "application_4xx_errors" {
   count                     = var.environment.cloudwatch_alarms.front_4xx_anomaly_alarms_enabled ? 1 : 0
   actions_enabled           = true
   alarm_actions             = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
-  alarm_description         = "Anomalies detected for 4xx responses logged on ${var.environment_name} (front, api, pdf or admin)"
+  alarm_description         = "Anomalies detected for 4xx responses logged on ${var.environment_name} (front, api, pdf or admin). Check ${var.environment_name}_alarms/4xx_responses in cloudwatch log analytics query."
   alarm_name                = "${var.environment_name} application 40x errors"
   comparison_operator       = "GreaterThanUpperThreshold"
   datapoints_to_alarm       = 2
@@ -104,8 +104,8 @@ resource "aws_cloudwatch_metric_alarm" "application_4xx_errors" {
 # 4XX Metric Anomaly Alarm
 resource "aws_cloudwatch_metric_alarm" "front_4xx_anomaly" {
   count             = var.environment.cloudwatch_alarms.front_4xx_anomaly_alarms_enabled ? 1 : 0
-  alarm_name        = "${var.environment_name} public front 4XX anomaly"
-  alarm_description = "Anomalies detected for 4xx responses logged in Front on ${var.environment_name}"
+  alarm_name        = "${var.environment_name} public front ALB 4XX anomaly"
+  alarm_description = "Anomalies detected for 4xx responses on ${var.environment_name} Front load balancer. Check ${var.environment_name}_alarms/front_4xx_responses in cloudwatch log analytics query."
 
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -142,7 +142,7 @@ resource "aws_cloudwatch_metric_alarm" "front_4xx_anomaly" {
 resource "aws_cloudwatch_metric_alarm" "pdf_queue_excess_items" {
   alarm_name          = "${var.environment_name}-pdf-queue-excess-items"
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty_ops.arn, local.extended_support_sns_topic_arn])
-  alarm_description   = "More than 10 items for 5 minutes in pdf queue"
+  alarm_description   = "More than 10 items for 5 minutes in pdf queue. Check ${var.environment_name}_alarms/pdf_logs for errors and lpa-pdf-queue-${var.environment_name}.fifo for stuck messages"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   comparison_operator = "GreaterThanThreshold"
@@ -171,7 +171,7 @@ resource "aws_cloudwatch_metric_alarm" "front_ddos_attack_external" {
   period              = "60"
   statistic           = "Average"
   threshold           = "0"
-  alarm_description   = "AWS Shield Advanced has detected a DDoS attack against Front ${var.environment_name}"
+  alarm_description   = "AWS Shield Advanced has detected a DDoS attack against Front ${var.environment_name} load balancer. Check AWS & WAF > AWS Shield > Overview for details"
   treat_missing_data  = "notBreaching"
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty_ops.arn, local.extended_support_sns_topic_arn])
   tags                = local.front_component_tag
@@ -190,7 +190,7 @@ resource "aws_cloudwatch_metric_alarm" "admin_ddos_attack_external" {
   period              = "60"
   statistic           = "Average"
   threshold           = "0"
-  alarm_description   = "AWS Shield Advanced has detected a DDoS attack against Admin ${var.environment_name}"
+  alarm_description   = "AWS Shield Advanced has detected a DDoS attack against Admin ${var.environment_name} load balancer. Check AWS & WAF > AWS Shield > Overview for details"
   treat_missing_data  = "notBreaching"
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty_ops.arn, local.extended_support_sns_topic_arn])
   tags                = local.admin_component_tag
@@ -203,7 +203,7 @@ resource "aws_cloudwatch_metric_alarm" "admin_ddos_attack_external" {
 resource "aws_cloudwatch_metric_alarm" "auth_sign_in_success_anomaly" {
   count               = var.environment.cloudwatch_alarms.auth_sign_in_success_alarms_enabled ? 1 : 0
   alarm_name          = "${var.environment_name} auth sign-in success anomaly"
-  alarm_description   = "Anomaly detected on successful sign-ins for ${var.environment_name}"
+  alarm_description   = "Anomaly detected on successful sign-ins for ${var.environment_name}. Check ${var.environment_name}_alarms/Logins (Successful and Unsuccessful) in cloudwatch log analytics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -237,7 +237,7 @@ resource "aws_cloudwatch_metric_alarm" "auth_sign_in_success_anomaly" {
 resource "aws_cloudwatch_metric_alarm" "auth_sign_in_failed_anomaly" {
   count               = var.environment.cloudwatch_alarms.auth_sign_in_failed_alarms_enabled ? 1 : 0
   alarm_name          = "${var.environment_name} auth sign-in failed anomaly"
-  alarm_description   = "Anomaly detected on failed sign-ins for ${var.environment_name}"
+  alarm_description   = "Anomaly detected on failed sign-ins for ${var.environment_name}. Check ${var.environment_name}_alarms/Logins Unsuccessful Attempts in cloudwatch log analytics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -271,7 +271,7 @@ resource "aws_cloudwatch_metric_alarm" "auth_sign_in_failed_anomaly" {
 resource "aws_cloudwatch_metric_alarm" "auth_account_locked_anomaly" {
   count               = var.environment.cloudwatch_alarms.auth_account_locked_alarms_enabled ? 1 : 0
   alarm_name          = "${var.environment_name} auth account locked anomaly"
-  alarm_description   = "Anomaly detected on account lockouts for ${var.environment_name}"
+  alarm_description   = "Anomaly detected on account lockouts for ${var.environment_name}. Check ${var.environment_name}_alarms/account_lockouts in cloudwatch log analytics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -305,7 +305,7 @@ resource "aws_cloudwatch_metric_alarm" "auth_account_locked_anomaly" {
 resource "aws_cloudwatch_metric_alarm" "auth_sign_in_account_locked_anomaly" {
   count               = var.environment.cloudwatch_alarms.auth_sign_in_account_locked_alarms_enabled ? 1 : 0
   alarm_name          = "${var.environment_name} auth sign-in against locked account anomaly"
-  alarm_description   = "Anomaly detected on sign-in attempts against locked accounts for ${var.environment_name}"
+  alarm_description   = "Anomaly detected on sign-in attempts against locked accounts for ${var.environment_name}. Check ${var.environment_name}_alarms/Logins Unsuccessful Attempts in cloudwatch log analytics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -339,7 +339,7 @@ resource "aws_cloudwatch_metric_alarm" "auth_sign_in_account_locked_anomaly" {
 resource "aws_cloudwatch_metric_alarm" "auth_sign_in_inactive_account_anomaly" {
   count               = var.environment.cloudwatch_alarms.auth_sign_in_inactive_account_alarms_enabled ? 1 : 0
   alarm_name          = "${var.environment_name} auth sign-in inactive account anomaly"
-  alarm_description   = "Anomaly detected on sign-in attempts against inactive accounts for ${var.environment_name}"
+  alarm_description   = "Anomaly detected on sign-in attempts against inactive accounts for ${var.environment_name}. Check ${var.environment_name}_alarms/Logins Unsuccessful Attempts in cloudwatch log analytics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -385,7 +385,7 @@ resource "aws_cloudwatch_metric_alarm" "high_task_cpu" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 3
   threshold           = 90
-  alarm_description   = "${each.key} service task has very high CPU utilisation on ${var.environment_name}"
+  alarm_description   = "${each.key} service task has very high CPU utilisation on ${var.environment_name}. Check ECS > ${var.environment_name}-online-lpa > ${each.key} > Health and metrics"
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
   ok_actions          = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
 
@@ -412,7 +412,7 @@ resource "aws_cloudwatch_metric_alarm" "high_task_memory" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 3
   threshold           = 90
-  alarm_description   = "${each.key} service task has very high memory utilisation on ${var.environment_name}"
+  alarm_description   = "${each.key} service task has very high memory utilisation on ${var.environment_name}. Check ECS > ${var.environment_name}-online-lpa > ${each.key} > Health and metrics"
   alarm_actions       = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
   ok_actions          = compact([aws_sns_topic.cloudwatch_to_pagerduty.arn, local.extended_support_sns_topic_arn])
 
@@ -436,7 +436,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu_usage_anomaly" {
   for_each            = var.environment.cloudwatch_alarms.ecs_resource_alarms_enabled ? local.ecs_services : {}
   actions_enabled     = false
   alarm_name          = "${var.environment_name}-${each.key}-cpu-usage-anomaly"
-  alarm_description   = "Anomaly detected for CPU utilisation of the ${each.key} service in ${var.environment_name}"
+  alarm_description   = "Anomaly detected for CPU utilisation of the ${each.key} service in ${var.environment_name}. Check ECS > ${var.environment_name}-online-lpa > ${each.key} > Health and metrics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 3
   datapoints_to_alarm = 3
@@ -471,7 +471,7 @@ resource "aws_cloudwatch_metric_alarm" "memory_usage_anomaly" {
   for_each            = var.environment.cloudwatch_alarms.ecs_resource_alarms_enabled ? local.ecs_services : {}
   actions_enabled     = false
   alarm_name          = "${var.environment_name}-${each.key}-memory-usage-anomaly"
-  alarm_description   = "Anomaly detected for memory utilisation of the ${each.key} service in ${var.environment_name}"
+  alarm_description   = "Anomaly detected for memory utilisation of the ${each.key} service in ${var.environment_name}. Check ECS > ${var.environment_name}-online-lpa > ${each.key} > Health and metrics"
   comparison_operator = "GreaterThanUpperThreshold"
   evaluation_periods  = 3
   datapoints_to_alarm = 3
@@ -506,7 +506,7 @@ resource "aws_cloudwatch_metric_alarm" "memory_usage_anomaly" {
 resource "aws_cloudwatch_metric_alarm" "rds_readthroughput_anomaly" {
   count             = var.environment.cloudwatch_alarms.rds_throughput_anomaly_alarms_enabled ? 1 : 0
   alarm_name        = "${var.environment_name} RDS read throughput anomaly"
-  alarm_description = "Anomalies detected for RDS cluster read throughput on ${var.environment_name}"
+  alarm_description = "Anomalies detected for RDS cluster read throughput on ${var.environment_name}. Check Cloudwatch > Database Insights > ${var.environment.database.cluster_identifier}-${var.environment_name}-1 > Database Telemetry > Metrics"
 
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -558,7 +558,7 @@ resource "aws_cloudwatch_alarm_mute_rule" "rds_readthroughput_anomaly_10am_sched
 resource "aws_cloudwatch_metric_alarm" "rds_writethroughput_anomaly" {
   count             = var.environment.cloudwatch_alarms.rds_throughput_anomaly_alarms_enabled ? 1 : 0
   alarm_name        = "${var.environment_name} RDS write throughput anomaly"
-  alarm_description = "Anomalies detected for RDS cluster write throughput on ${var.environment_name}"
+  alarm_description = "Anomalies detected for RDS cluster write throughput on ${var.environment_name}. Check Cloudwatch > Database Insights > ${var.environment.database.cluster_identifier}-${var.environment_name}-1 > Database Telemetry > Metrics"
 
   evaluation_periods  = 2
   datapoints_to_alarm = 2
