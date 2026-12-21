@@ -100,7 +100,7 @@ resource "aws_cloudwatch_query_definition" "alarm_account_lockouts" {
 }
 
 resource "aws_cloudwatch_query_definition" "alarm_health_check_service" {
-  name            = "${var.environment_name}_alarms/alarm_health_check_service"
+  name            = "${var.environment_name}_alarms/health_check_service"
   log_group_names = [aws_cloudwatch_log_group.application_logs.name]
 
   query_string = <<-EOF
@@ -113,7 +113,7 @@ resource "aws_cloudwatch_query_definition" "alarm_health_check_service" {
 }
 
 resource "aws_cloudwatch_query_definition" "alarm_health_check_dependencies" {
-  name            = "${var.environment_name}_alarms/alarm_health_check_dependencies"
+  name            = "${var.environment_name}_alarms/health_check_dependencies"
   log_group_names = [aws_cloudwatch_log_group.application_logs.name]
 
   query_string = <<-EOF
