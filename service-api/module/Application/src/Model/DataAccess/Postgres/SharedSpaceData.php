@@ -630,6 +630,22 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
         }
     }
 
+    public function deleteInvitesBefore(DateTime $before): int
+    {
+        $sql = $this->dbWrapper->createSql();
+        $delete = $sql
+            ->delete(self::SHARED_SPACE_INVITES)
+            ->where((new Predicate())->lessThan('created', $before->format(DbWrapper::TIME_FORMAT)));
+
+        try {
+            $result = $sql->prepareStatementForSqlObject($delete)->execute();
+        } catch (InvalidQueryException $e) {
+            throw $e;
+        }
+
+        return $result->getAffectedRows();
+    }
+
     public function hasInvite(string $sharedSpaceId, string $email): bool
     {
         $result = $this->dbWrapper->select(self::SHARED_SPACE_INVITES, [
