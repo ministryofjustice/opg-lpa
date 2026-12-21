@@ -1126,8 +1126,7 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-11-10T04:07:00+00:00",
-            "published-time": "2026-11-23T10:11:28+00:00"
+            "time": "2026-11-10T04:07:00+00:00"
         },
         {
             "name": "laminas/laminas-component-installer",
@@ -4774,16 +4773,16 @@
         },
         {
             "name": "symfony/validator",
-            "version": "v8.1.7",
+            "version": "v8.1.15",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/validator.git",
-                "reference": "935b01a01cd0a7eaa8356a8db86d63ff1dce4873"
+                "reference": "52f1475934438a00dce8a6b9748efab9e8423a04"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/validator/zipball/935b01a01cd0a7eaa8356a8db86d63ff1dce4873",
-                "reference": "935b01a01cd0a7eaa8356a8db86d63ff1dce4873",
+                "url": "https://api.github.com/repos/symfony/validator/zipball/52f1475934438a00dce8a6b9748efab9e8423a04",
+                "reference": "52f1475934438a00dce8a6b9748efab9e8423a04",
                 "shasum": ""
             },
             "require": {
@@ -4847,7 +4846,7 @@
             "description": "Provides tools to validate values",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/validator/tree/v8.1.7"
+                "source": "https://github.com/symfony/validator/tree/v8.1.15"
             },
             "funding": [
                 {
@@ -4867,7 +4866,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-09T19:52:34+00:00"
+            "time": "2026-12-16T07:07:55+00:00"
         },
         {
             "name": "symfony/yaml",
@@ -11633,5 +11632,5 @@
     "platform-overrides": {
         "php": "8.4.28"
     },
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.9.0"
 }
