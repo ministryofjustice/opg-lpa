@@ -84,10 +84,13 @@ class ECSMonitor:
         # returns the exit code of the task
         containers = self._get_task()["containers"]
 
-        if len(containers) == 0:
-            return 0
+        try:
+            exit_code = containers[0]["exitCode"]
+        except:
+            print("unable to get container exit code")
+            exit_code = 0
 
-        return containers[0]["exitCode"]
+        return exit_code
 
     def _get_task(self):
         # returns the status of the task
