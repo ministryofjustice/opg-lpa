@@ -14,7 +14,7 @@ Feature: Dashboard
     And I click "dashboard-search-icon"
     Then I see "Elsa" in the page text
     And I see "Your search has found 2 results" in the page text
-    And there are "two" "li[data-refresh-id]" elements on the page
+    And there are "two" "div[data-refresh-id]" elements on the page
 
   Scenario: Searching for an LPA by ID returns 1 result (LPAL-539)
     Given I log in as seeded user
@@ -23,7 +23,7 @@ Feature: Dashboard
     And I click "dashboard-search-icon"
     Then I see "A911 5545 3023" in the page text
     And I see "Your search has found 1 results" in the page text
-    And there is "one" "li[data-refresh-id]" element on the page
+    And there is "one" "div[data-refresh-id]" element on the page
 
   Scenario: Searching for an LPA with an unknown donor returns no results (LPAL-539)
     Given I log in as seeded user

@@ -25,7 +25,7 @@ const MapElementSpecifierToTag = {
   'list item': 'LI',
 
   // LPA list item selector for dashboard
-  LPA: 'ul[data-cy=lpa-list] > li.list-item',
+  LPA: 'div.app-card[data-cy^=lpa-]',
 };
 
 /**
