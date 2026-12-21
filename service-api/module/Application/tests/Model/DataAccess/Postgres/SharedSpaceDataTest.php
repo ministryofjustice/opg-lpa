@@ -2,16 +2,16 @@
 
 namespace ApplicationTest\Model\DataAccess\Postgres;
 
-use Application\Model\DataAccess\Postgres\UserData;
 use ApplicationTest\Helpers;
 use Application\Library\MillisecondDateTime;
 use Application\Model\DataAccess\Postgres\DbWrapper;
 use Application\Model\DataAccess\Postgres\SharedSpaceData;
+use Application\Model\DataAccess\Postgres\UserData;
+use Application\Model\Entity\MemberInvite;
 use Application\Model\Service\SharedSpace\InviteExpiredException;
 use Application\Model\Service\SharedSpace\InviteNotFoundException;
 use Application\Model\Service\SharedSpace\InviteNotMatchedException;
 use Application\Model\Service\SharedSpace\MemberNotInSharedSpaceException;
-use Application\Model\Entity\MemberInvite;
 use DateTime;
 use Laminas\Db\Adapter\Driver\Pdo\Result;
 use Laminas\Db\Adapter\Driver\ResultInterface;
@@ -20,6 +20,7 @@ use Laminas\Db\Adapter\Exception\InvalidQueryException;
 use Laminas\Db\Sql\Delete;
 use Laminas\Db\Sql\Expression;
 use Laminas\Db\Sql\Insert;
+use Laminas\Db\Sql\Predicate\Predicate;
 use Laminas\Db\Sql\Select;
 use Laminas\Db\Sql\Sql;
 use Laminas\Db\Sql\Update;
@@ -1407,6 +1408,46 @@ class SharedSpaceDataTest extends MockeryTestCase
 
         $sharedSpaceData = new SharedSpaceData($dbWrapperMock, []);
         $sharedSpaceData->deleteInvites('a@example.com');
+    }
+
+    public function testDeleteInvitesBefore(): void
+    {
+        $email = 'a@example.com';
+        $before = new DateTime('2026-01-02');
+
+        $resultMock = Mockery::mock(ResultInterface::class);
+        $resultMock->shouldReceive('getAffectedRows')->andReturn(5);
+
+        $deleteMock = Mockery::mock(Delete::class);
+        $deleteMock->shouldReceive('where')
+            ->with($this->callback(function (Predicate $p) use ($before): bool {
+                $this->assertEquals([[
+                    '%s < %s',
+                    ['created', $before->format(DbWrapper::TIME_FORMAT)],
+                    ['identifier', 'value'],
+                ]], $p->getExpressionData());
+                return true;
+            }))
+            ->andReturn($deleteMock);
+
+        $statementMock = Mockery::mock(StatementInterface::class);
+        $statementMock->shouldReceive('execute')->andReturn($resultMock);
+
+        $sqlMock = Mockery::mock(Sql::class);
+        $sqlMock->shouldReceive('delete')
+            ->with(SharedSpaceData::SHARED_SPACE_INVITES)
+            ->andReturn($deleteMock);
+        $sqlMock->shouldReceive('prepareStatementForSqlObject')
+            ->with($deleteMock)
+            ->andReturn($statementMock);
+
+        $dbWrapperMock = Mockery::mock(DbWrapper::class);
+        $dbWrapperMock->shouldReceive('createSql')->andReturn($sqlMock);
+
+        $sharedSpaceData = new SharedSpaceData($dbWrapperMock, []);
+        $count = $sharedSpaceData->deleteInvitesBefore($before);
+
+        $this->assertEquals(5, $count);
     }
 
     public function testHasMemberWithEmail(): void

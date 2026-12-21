@@ -913,6 +913,7 @@ return [
             'service-api:account-cleanup' => Application\Command\AccountCleanupCommand::class,
             'service-api:deletion-log-cleanup' => Application\Command\DeletionLogCleanupCommand::class,
             'service-api:mop-up-payments' => Application\Command\MopUpPaymentsCommand::class,
+            'service-api:shared-space-invite-cleanup' => Application\Command\SharedSpaceInviteCleanupCommand::class,
             'service-api:lock' => Application\Command\LockCommand::class,
         ],
     ],
