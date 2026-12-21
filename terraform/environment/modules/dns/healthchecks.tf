@@ -59,7 +59,7 @@ resource "aws_sns_topic" "service_health_checks" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "service_health_check" {
-  alarm_description   = "${var.environment_name} service health check"
+  alarm_description   = "${var.environment_name} service health checks failing. Check ${var.environment_name}_alarms/alarm_health_check_service in cloudwatch log analytics"
   alarm_name          = "${var.environment_name}-service-health-check-alarm"
   alarm_actions       = compact([aws_sns_topic.service_health_checks.arn, local.uptime_notifications_sns_topic_arn, local.extended_support_sns_topic_arn])
   ok_actions          = compact([aws_sns_topic.service_health_checks.arn, local.uptime_notifications_sns_topic_arn, local.extended_support_sns_topic_arn])
@@ -119,7 +119,7 @@ resource "aws_sns_topic" "dependencies_health_check" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "dependencies_health_check" {
-  alarm_description   = "${var.environment_name} dependencies health check"
+  alarm_description   = "${var.environment_name} dependencies health checks. Check ${var.environment_name}_alarms/alarm_health_check_service in cloudwatch log analytics"
   alarm_name          = "${var.environment_name}-dependencies-health-check-alarm"
   alarm_actions       = compact([aws_sns_topic.dependencies_health_check.arn, local.uptime_notifications_sns_topic_arn, local.extended_support_sns_topic_arn])
   ok_actions          = compact([aws_sns_topic.dependencies_health_check.arn, local.uptime_notifications_sns_topic_arn, local.extended_support_sns_topic_arn])
