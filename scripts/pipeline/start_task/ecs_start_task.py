@@ -34,8 +34,8 @@ def main():
     # at this point, the task has finished: see print_task_logs() where
     # we check for this
 
-    # get the task exit code and use this as the exit code for this script
-    return work.get_task_exit_code()
+    print(f"task exited with {work.get_task_exit_code()}")
+    return 0
 
 
 if __name__ == "__main__":

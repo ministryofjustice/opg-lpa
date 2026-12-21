@@ -476,6 +476,9 @@ dc-mop-up-payments:
 		http://localhost:4547/card_details/abandoned-payment-gateway-ref
 	@docker compose exec api-app sh -c 'export OPG_LPA_API_GOV_PAY_KEY="$${OPG_LPA_API_GOV_PAY_KEY:-${DUMMY_PAY}}"; php /app/vendor/bin/laminas service-api:mop-up-payments $(if ${DRY_RUN},--dry-run); echo "exit code: $$?"'
 
+dc-shared-space-invite-cleanup:
+	@docker compose exec api-app sh -c ' php /app/vendor/bin/laminas service-api:shared-space-invite-cleanup; echo "exit code: $$?"'
+
 # Run one-off jobs as an api-cron ECS task in a development-account environment.
 # Needs aws-vault (profile below); production/preproduction are refused by the script.
 AWS_CLEANUP_PROFILE ?= moj-lpa-dev
