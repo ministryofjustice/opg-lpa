@@ -43,6 +43,16 @@ resource "aws_appautoscaling_policy" "memory_track_metric" {
   }
 }
 
+# created in opg-org-infra/services/make-a-lasting-power-of-attorney/pagerduty_extended_support.tf
+data "aws_sns_topic" "extended_support" {
+  name = "extended-support-sns-topic"
+}
+
+locals {
+  extended_support_sns_topic_arn = var.extended_support_alerts_enabled ? data.aws_sns_topic.extended_support.arn : null
+}
+
+
 resource "aws_cloudwatch_metric_alarm" "max_scaling_reached" {
   alarm_name                = "${var.environment}-${var.aws_ecs_service_name}-max-scaling-reached"
   comparison_operator       = "GreaterThanOrEqualToThreshold"
@@ -52,8 +62,10 @@ resource "aws_cloudwatch_metric_alarm" "max_scaling_reached" {
   period                    = "30"
   statistic                 = "Average"
   threshold                 = var.ecs_task_autoscaling_maximum
-  alarm_description         = "This metric monitors ecs running task count for the ${var.environment} ${var.aws_ecs_service_name} service"
+  alarm_description         = "This metric monitors ecs running task count for the ${var.environment} ${var.aws_ecs_service_name} service. Check ECS > ${var.environment}-online-lpa > ${var.aws_ecs_service_name} > Service auto scaling"
   insufficient_data_actions = []
+  alarm_actions             = compact([var.cloudwatch_to_pagerduty_aws_sns_topic.arn, local.extended_support_sns_topic_arn])
+  ok_actions                = compact([var.cloudwatch_to_pagerduty_aws_sns_topic.arn, local.extended_support_sns_topic_arn])
   tags                      = var.tags
   dimensions = {
     ServiceName = var.aws_ecs_service_name

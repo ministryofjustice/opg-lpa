@@ -78,3 +78,11 @@ output "appautoscaling_target" {
     scalable_dimension = aws_appautoscaling_target.ecs_service.scalable_dimension
   }
 }
+
+variable "extended_support_alerts_enabled" {
+  type = bool
+}
+
+variable "cloudwatch_to_pagerduty_aws_sns_topic" {
+  type = any
+}
