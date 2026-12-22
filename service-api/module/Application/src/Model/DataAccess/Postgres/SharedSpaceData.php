@@ -417,8 +417,6 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
             throw new InviteNotFoundException();
         }
 
-        $hasUsable = false;
-
         foreach ($result as $value) {
             $invite = new MemberInvite(
                 id: (int) $value['id'],
@@ -434,25 +432,22 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
             );
 
             if ($value['code'] === $accessCode && self::normaliseSharedSpaceName($value['name']) === self::normaliseSharedSpaceName($sharedSpaceName)) {
-                if ($invite->canBeDeleted()) {
-                    throw new InviteNotFoundException();
-                }
                 if ($invite->isExpired()) {
                     throw new InviteExpiredException($invite->expires->format('c'));
                 }
 
                 return $invite;
-            } elseif (!$hasUsable && !$invite->isExpired() && !$invite->canBeDeleted()) {
-                $hasUsable = true;
-            } elseif ($invite->isExpired() && !$invite->canBeDeleted() && $result->count() === 1) {
+            } elseif (!$invite->isExpired()) {
+                throw new InviteNotMatchedException();
+            } elseif ($invite->isExpired() && $result->count() === 1) {
                 // As we need to display when the invite expires on the error
-                // page, we can only returned invite expired when details don't
+                // page, we can only return invite expired when details don't
                 // match if there is only a single invite for the email.
                 throw new InviteExpiredException($invite->expires->format('c'));
             }
         }
 
-        throw ($hasUsable ? new InviteNotMatchedException() : new InviteNotFoundException());
+        throw new InviteNotFoundException();
     }
 
     /**
@@ -474,7 +469,7 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
 
         $value = $result->current();
 
-        $invite = new MemberInvite(
+        return new MemberInvite(
             id: (int) $value['id'],
             userId: $value['invitedBy'],
             sharedSpaceId: $value['sharedSpaceId'],
@@ -486,12 +481,6 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
             created: new DateTime($value['created']),
             expires: new DateTime($value['expires']),
         );
-
-        if ($invite->canBeDeleted()) {
-            throw new InviteNotFoundException();
-        }
-
-        return $invite;
     }
 
     /**
@@ -507,7 +496,7 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
 
         $invites = [];
         foreach ($result as $value) {
-            $invite = new MemberInvite(
+            $invites[] = new MemberInvite(
                 id: $value['id'],
                 userId: $value['invitedBy'],
                 sharedSpaceId: $value['sharedSpaceId'],
@@ -519,10 +508,6 @@ class SharedSpaceData extends AbstractBase implements SharedSpaceRepositoryInter
                 created: new DateTime($value['created']),
                 expires: new DateTime($value['expires']),
             );
-
-            if (!$invite->canBeDeleted()) {
-                $invites[] = $invite;
-            }
         }
 
         return $invites;

@@ -45,16 +45,4 @@ readonly class MemberInvite
     {
         return $this->expires->getTimestamp() < (new DateTime())->getTimestamp();
     }
-
-    /**
-     * Member invite data can be deleted after 30 days.
-     *
-     * @return bool
-     */
-    public function canBeDeleted(): bool
-    {
-        $days = $this->created->diff(new DateTime())->days;
-
-        return $days && $days >= 30;
-    }
 }
