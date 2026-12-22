@@ -9,7 +9,6 @@ use App\Handler\ConfirmRegistrationHandler;
 use App\Handler\ContactHandler;
 use App\Handler\CookiesHandler;
 use App\Handler\DashboardHandler;
-use App\Handler\DeleteAccountConfirmHandler;
 use App\Handler\DeleteAccountHandler;
 use App\Handler\DeleteSharedSpaceMemberHandler;
 use App\Handler\DeletedAccountHandler;
@@ -265,7 +264,6 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
     $app->route('/user/about-you[/{new}]', AboutYouHandler::class, ['GET', 'POST'], 'user/about-you')
         ->setOptions(['allowIncompleteUser' => true]);
     $app->route('/user/delete', DeleteAccountHandler::class, ['GET', 'POST'], 'user/delete');
-    $app->route('/user/delete/confirm', DeleteAccountConfirmHandler::class, ['GET', 'POST'], 'user/delete-confirm');
     $app->route('/user/dashboard/new-terms', TermsChangedHandler::class, ['GET', 'POST'], 'user/dashboard/terms-changed');
     $app->get('/user/dashboard/statuses/{lpa-ids:[0-9,]+}', StatusesHandler::class, 'user/dashboard/statuses');
 
