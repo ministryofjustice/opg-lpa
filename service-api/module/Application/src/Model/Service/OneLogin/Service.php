@@ -193,9 +193,8 @@ class Service
             'customs'       => ['redirect_uri' => $redirectUri],
         ]);
 
-        $client = $this->clientManager->get();
-
         try {
+            $client   = $this->clientManager->get();
             $tokenSet = $this->authorizationService->callback(
                 $client,
                 ['code' => $code, 'state' => $state],

@@ -50,6 +50,18 @@ class UserAgentTest extends TestCase
         );
     }
 
+    /**
+     * @dataProvider factoryProvider
+     * @param class-string $service
+     */
+    public function testFactoryBoundsHowLongOneLoginCallsCanTake(string $service): void
+    {
+        $guzzle = $this->guzzleClientBuiltBy($service);
+
+        $this->assertSame(5, $guzzle->getConfig('connect_timeout'));
+        $this->assertSame(10, $guzzle->getConfig('timeout'));
+    }
+
     public function testFactoriesAgreeOnTheValueSent(): void
     {
         $agents = [];
