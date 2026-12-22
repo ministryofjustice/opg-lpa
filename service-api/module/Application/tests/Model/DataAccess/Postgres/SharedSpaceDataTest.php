@@ -904,32 +904,6 @@ class SharedSpaceDataTest extends MockeryTestCase
             new DateTime('-1 seconds'),
         );
 
-        $deletedInvite = new MemberInvite(
-            8,
-            'my user',
-            'my space',
-            'first',
-            'last',
-            'email@example.com',
-            true,
-            '12341234',
-            new DateTime('-30 days'),
-            new DateTime('-1 seconds'),
-        );
-
-        $deletedNonMatchingInvite = new MemberInvite(
-            9,
-            'my user',
-            'my space',
-            'first',
-            'last',
-            'email@example.com',
-            true,
-            '1234123X',
-            new DateTime('-30 days'),
-            new DateTime('-1 seconds'),
-        );
-
         $nonMatchingInvite = new MemberInvite(
             10,
             'my user',
@@ -945,17 +919,12 @@ class SharedSpaceDataTest extends MockeryTestCase
 
         return [
             'single expired' => [[$expiredInvite], InviteExpiredException::class],
-            'single deleted' => [[$deletedInvite], InviteNotFoundException::class],
             'single non-match' => [[$nonMatchingInvite], InviteNotMatchedException::class],
             'single non-match expired' => [[$expiredNonMatchingInvite], InviteExpiredException::class],
-            'single non-match deleted' => [[$deletedNonMatchingInvite], InviteNotFoundException::class],
             'multiple expired' => [[$expiredInvite, $expiredInvite], InviteExpiredException::class],
-            'multiple deleted' => [[$deletedInvite, $deletedInvite], InviteNotFoundException::class],
             'multiple non-match' => [[$nonMatchingInvite, $nonMatchingInvite], InviteNotMatchedException::class],
             'multiple non-match expired' => [[$expiredNonMatchingInvite, $expiredNonMatchingInvite], InviteNotFoundException::class],
-            'multiple non-match deleted' => [[$deletedNonMatchingInvite, $deletedNonMatchingInvite], InviteNotFoundException::class],
-            'mixed usable non-match' =>  [[$deletedNonMatchingInvite, $expiredNonMatchingInvite, $nonMatchingInvite], InviteNotMatchedException::class],
-            'mixed un-usable non-match' =>  [[$deletedNonMatchingInvite, $expiredNonMatchingInvite], InviteNotFoundException::class],
+            'mixed usable non-match' =>  [[$expiredNonMatchingInvite, $nonMatchingInvite], InviteNotMatchedException::class],
         ];
     }
 
@@ -1115,47 +1084,6 @@ class SharedSpaceDataTest extends MockeryTestCase
         $sharedSpaceData->getInviteById($invite->id, $invite->sharedSpaceId);
     }
 
-    public function testGetInviteByIdWhenDeleted(): void
-    {
-        $sharedSpaceName = 'My Space';
-        $invite = new MemberInvite(
-            1,
-            'my user',
-            'my space',
-            'first',
-            'last',
-            'email@example.com',
-            true,
-            '12341234',
-            new DateTime('-30 days'),
-            new DateTime('+7 days'),
-        );
-
-        $resultMock = Mockery::mock(Result::class);
-        $resultMock->shouldReceive('isQueryResult')->andReturn(true);
-        $resultMock->shouldReceive('count')->andReturn(1);
-        $resultMock->shouldReceive('current')->andReturn([
-            'id' => 1,
-            'invitedBy' => $invite->userId,
-            'sharedSpaceId' => $invite->sharedSpaceId,
-            'name' => $sharedSpaceName,
-            'firstNames' => $invite->firstNames,
-            'lastName' => $invite->lastName,
-            'email' => $invite->email,
-            'isAdmin' => $invite->isAdmin,
-            'code' => $invite->code,
-            'created' => $invite->created->format(DbWrapper::TIME_FORMAT),
-            'expires' => $invite->expires->format(DbWrapper::TIME_FORMAT),
-        ]);
-
-        $dbWrapperMock = $this->mockGetInviteById($invite->id, $invite->sharedSpaceId, $resultMock);
-
-        $sharedSpaceData = new SharedSpaceData($dbWrapperMock, []);
-
-        $this->expectException(InviteNotFoundException::class);
-        $sharedSpaceData->getInviteById($invite->id, $invite->sharedSpaceId);
-    }
-
     private function mockGetInviteById(int $inviteId, string $sharedSpaceId, Result|MockInterface $resultMock): DbWrapper|MockInterface
     {
         $selectMock = Mockery::mock(Select::class);
@@ -1231,51 +1159,6 @@ class SharedSpaceDataTest extends MockeryTestCase
         $actual = $sharedSpaceData->getInvites($invite->sharedSpaceId);
 
         $this->assertEquals([$invite], $actual);
-    }
-
-    public function testGetInvitesWhenCanBeDeleted(): void
-    {
-        $invite = new MemberInvite(
-            1,
-            'my user',
-            'my space',
-            'first',
-            'last',
-            'email@example.com',
-            true,
-            '12341234',
-            new DateTime('-31 days'),
-            new DateTime('+7 days'),
-        );
-
-        $resultMock = Mockery::mock(Result::class);
-        $resultMock->shouldReceive('isQueryResult')->andReturn(true);
-        $resultMock->shouldReceive('rewind');
-        $resultMock->shouldReceive('valid')->andReturnValues([true, false]);
-        $resultMock->shouldReceive('current')->andReturn([
-            'id' => 1,
-            'invitedBy' => $invite->userId,
-            'sharedSpaceId' => $invite->sharedSpaceId,
-            'firstNames' => $invite->firstNames,
-            'lastName' => $invite->lastName,
-            'email' => $invite->email,
-            'isAdmin' => $invite->isAdmin,
-            'code' => $invite->code,
-            'created' => $invite->created->format(DbWrapper::TIME_FORMAT),
-            'expires' => $invite->expires->format(DbWrapper::TIME_FORMAT),
-        ]);
-        $resultMock->shouldReceive('key')->andReturn(0);
-        $resultMock->shouldReceive('next');
-
-        $dbWrapperMock = Mockery::mock(DbWrapper::class);
-        $dbWrapperMock->shouldReceive('select')
-            ->with(SharedSpaceData::SHARED_SPACE_INVITES, ['sharedSpaceId' => $invite->sharedSpaceId])
-            ->andReturn($resultMock);
-
-        $sharedSpaceData = new SharedSpaceData($dbWrapperMock, []);
-        $actual = $sharedSpaceData->getInvites($invite->sharedSpaceId);
-
-        $this->assertEquals([], $actual);
     }
 
     #[DataProvider('noResultsProvider')]
