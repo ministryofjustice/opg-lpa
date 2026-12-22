@@ -164,7 +164,7 @@ services:
       ONELOGIN_MOCK_AUTHORIZATION_URLS: '{"https://localhost:7002/auth/redirect":"http://localhost:4549/authorize","https://front-ssl/auth/redirect":"http://mock-onelogin:8080/authorize"}'
       MEZZIO_DEBUG: "1"
       SHARED_SPACES_ENABLED: true
-      CYPRESS_FIXTURES_ENABLED: true
+      CYPRESS_FIXTURES_ENABLED: "true"
     healthcheck:
       test: ["CMD", "/usr/local/bin/health-check.sh"]
       interval: 10s
@@ -174,6 +174,7 @@ services:
 
   front-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-front-app-test
     build:
       context: ./
@@ -293,12 +294,13 @@ services:
       # get XDEBUG_TRIGGER set per-request via the nginx fastcgi_param instead.
       XDEBUG_MODE: ${XDEBUG_MODE:-develop,debug,coverage}
 
+      CYPRESS_FIXTURES_ENABLED: "true"
       ONELOGIN_CLIENT_ID: "theClientId"
       ONELOGIN_DISCOVERY_URL: "http://mock-onelogin:8080/.well-known/openid-configuration"
       # Our signing keys come from a ministack secret, created in ministack/ministack-init.sh
       ONELOGIN_SIGNING_KEYS_SECRET_NAME: "local/onelogin-signing-keys" # pragma: allowlist secret
       OPG_LPA_COMMON_SECRETS_MANAGER_ENDPOINT: http://ministack:4566 # pragma: allowlist secret
-      SHARED_SPACES_ENABLED: true
+      SHARED_SPACES_ENABLED: "true"
     healthcheck:
       test: ["CMD", "/usr/local/bin/health-check.sh"]
       interval: 10s
@@ -308,6 +310,7 @@ services:
 
   api-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-api-app-test
     build:
       context: ./
@@ -408,6 +411,7 @@ services:
 
   admin-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-admin-app-test
     build:
       context: ./
@@ -474,6 +478,7 @@ services:
 
   pdf-app-test:
     profiles: ["test"]
+    init: true
     image: lpa-pdf-app-test
     build:
       context: ./
@@ -508,7 +513,7 @@ services:
       OPG_LPA_POSTGRES_NAME: "lpadb"
       OPG_LPA_POSTGRES_USERNAME: "lpauser"
       OPG_LPA_POSTGRES_PASSWORD: "lpapass"
-      SHARED_SPACES_ENABLED: true
+      SHARED_SPACES_ENABLED: "true"
 
   phpcs:
     container_name: lpa-phpcs
@@ -527,6 +532,7 @@ services:
 
   shared-test:
     profiles: ["test"]
+    init: true
     image: lpa-shared-test
     build:
       args:
@@ -552,6 +558,26 @@ services:
       - ./cypress:/app/cypress
       - ./cypress.config.js:/app/cypress.config.js
       - ./.cypress-cucumber-preprocessorrc.json:/app/.cypress-cucumber-preprocessorrc.json
+
+  loadtest-seed:
+    # to avoid starting when bringing the whole stack up
+    profiles: [ loadtest ]
+    image: node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53
+    working_dir: /k6
+    entrypoint: node
+    volumes:
+      - ./k6:/k6:ro
+      - ./loadtest-data:/loadtest-data
+
+  k6:
+    # to avoid starting when bringing the whole stack up
+    profiles: [ loadtest ]
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    working_dir: /k6
+    volumes:
+      - ./k6:/k6
+      - ./loadtest-data:/loadtest-data:ro
+      - ./loadtest-results:/results
 
   npm-root:
     image: node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53
