@@ -25,26 +25,42 @@ use Mezzio\Helper\UrlHelper;
 use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 {
-    private MockObject&LpaApplicationService $lpaApplicationService;
-    private MockObject&ApplicantService $applicantService;
-    private MockObject&ReplacementAttorneyCleanup $replacementAttorneyCleanup;
-    private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&UrlHelper $urlHelper;
+    private Stub&LpaApplicationService $lpaApplicationService;
+    private Stub&ApplicantService $applicantService;
+    private Stub&ReplacementAttorneyCleanup $replacementAttorneyCleanup;
+    private Stub&TemplateRendererInterface $renderer;
+    private Stub&UrlHelper $urlHelper;
     private PrimaryAttorneyConfirmDeleteHandler $handler;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->applicantService = $this->createMock(ApplicantService::class);
-        $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->applicantService = in_array('applicantService', $mocks, true)
+            ? $this->createMock(ApplicantService::class)
+            : $this->createStub(ApplicantService::class);
+        $this->replacementAttorneyCleanup = in_array('replacementAttorneyCleanup', $mocks, true)
+            ? $this->createMock(ReplacementAttorneyCleanup::class)
+            : $this->createStub(ReplacementAttorneyCleanup::class);
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
 
         $this->urlHelper->method('generate')->willReturnCallback(
             fn(string $route, array $params = [], array $options = []): string =>
@@ -122,6 +138,7 @@ final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 
     public function testRendersConfirmDeletePageForHumanAttorney(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->renderer
             ->expects($this->once())
             ->method('render')
@@ -145,6 +162,7 @@ final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 
     public function testRendersConfirmDeletePageForTrust(): void
     {
+        $this->buildFixtures(['renderer']);
 
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
@@ -175,6 +193,7 @@ final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 
     public function testPostSuccessfullyRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService', 'applicantService', 'replacementAttorneyCleanup']);
         $lpa = $this->createLpaWithAttorney();
 
         $this->applicantService
@@ -215,6 +234,7 @@ final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 
     public function testDeleteResetsHowDecisionsWhenOnlyTwoAttorneys(): void
     {
+        $this->buildFixtures(['applicantService', 'lpaApplicationService']);
         $lpa = $this->createLpaWithAttorney(2);
         $decisions = new PrimaryAttorneyDecisions();
         $decisions->how = PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY;
@@ -233,6 +253,7 @@ final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
             ->willReturn(7);
 
         $this->lpaApplicationService
+            ->expects($this->atLeastOnce())
             ->method('deletePrimaryAttorney')
             ->with($lpa, 208925, 7)
             ->willReturn(true);
@@ -242,6 +263,7 @@ final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 
     public function testDeleteDoesNotResetHowDecisionsWhenMoreThanTwoAttorneys(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpaWithAttorney(3);
         $decisions = new PrimaryAttorneyDecisions();
         $decisions->how = PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY;

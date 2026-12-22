@@ -7,34 +7,40 @@ namespace AppTest\Handler\Lpa;
 use App\Handler\Lpa\CompleteIndexHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
-use App\Service\Lpa\Application as LpaApplicationService;
 use App\Service\CompleteViewParamsHelper;
+use App\Service\Lpa\Application as LpaApplicationService;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\ServerRequest;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class CompleteIndexHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private CompleteIndexHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $completeViewParamsHelper = $this->createMock(CompleteViewParamsHelper::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
 
-        $completeViewParamsHelper->method('build')->willReturn([]);
         $this->renderer->method('render')->willReturn('html');
+    }
 
-        $this->handler = new CompleteIndexHandler(
-            $this->renderer,
-            $this->lpaApplicationService,
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        array $viewParams = [],
+    ): CompleteIndexHandler {
+        $completeViewParamsHelper = $this->createStub(CompleteViewParamsHelper::class);
+        $completeViewParamsHelper->method('build')->willReturn($viewParams);
+
+        return new CompleteIndexHandler(
+            $renderer ?? $this->renderer,
+            $lpaApplicationService ?? $this->lpaApplicationService,
             $completeViewParamsHelper,
         );
     }
@@ -52,55 +58,50 @@ final class CompleteIndexHandlerTest extends TestCase
 
     public function testLocksLpaWhenNotAlreadyLocked(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpa         = FixturesData::getPfLpa();
         $lpa->locked = false;
 
-        $this->lpaApplicationService->expects($this->once())->method('lockLpa')->with($lpa);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('lockLpa')->with($lpa);
 
-        $this->handler->handle($this->createRequest($lpa));
+        $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle($this->createRequest($lpa));
     }
 
     public function testDoesNotLockLpaWhenAlreadyLocked(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpa         = FixturesData::getPfLpa();
         $lpa->locked = true;
 
-        $this->lpaApplicationService->expects($this->never())->method('lockLpa');
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->never())->method('lockLpa');
 
-        $this->handler->handle($this->createRequest($lpa));
+        $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle($this->createRequest($lpa));
     }
 
     public function testReturnsHtmlResponse(): void
     {
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler()->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testRendersCorrectTemplate(): void
     {
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/complete/complete.twig', $this->anything())
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler($renderer)->handle($this->createRequest());
     }
 
     public function testViewParamsFromHelperPassedToRenderer(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpa    = FixturesData::getPfLpa();
         $params = ['lp1Url' => '/lpa/download/123', 'cloneUrl' => '/clone/123'];
 
-        $completeViewParamsHelper = $this->createMock(CompleteViewParamsHelper::class);
-        $completeViewParamsHelper->method('build')->willReturn($params);
-
-        $handler = new CompleteIndexHandler(
-            $this->renderer,
-            $this->lpaApplicationService,
-            $completeViewParamsHelper,
-        );
-
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with($this->anything(), $this->callback(
                 function (array $vars): bool {
                     $this->assertSame('/lpa/download/123', $vars['lp1Url']);
@@ -110,6 +111,6 @@ final class CompleteIndexHandlerTest extends TestCase
             ))
             ->willReturn('html');
 
-        $handler->handle($this->createRequest($lpa));
+        $this->createHandler($renderer, null, $params)->handle($this->createRequest($lpa));
     }
 }

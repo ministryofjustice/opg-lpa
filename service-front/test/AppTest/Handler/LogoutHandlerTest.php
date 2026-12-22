@@ -9,47 +9,56 @@ use App\Service\OneLogin\OneLoginSessionManager;
 use App\Service\OneLogin\OneLoginSignOut;
 use App\Service\OneLogin\RedirectUriBuilder;
 use App\Service\OneLogin\SignedOutSubjects;
-use MakeShared\Logging\MetricsLogger;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
+use MakeShared\Logging\MetricsLogger;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
+use function time;
+
 final class LogoutHandlerTest extends TestCase
 {
-    private const string DONE_URL = 'https://www.gov.uk/done/lasting-power-of-attorney';
-    private const string ID_TOKEN = 'header.payload.sig';
+    private const string DONE_URL             = 'https://www.gov.uk/done/lasting-power-of-attorney';
+    private const string ID_TOKEN             = 'header.payload.sig';
     private const string ONE_LOGIN_LOGOUT_URL = 'https://oidc.example.com/logout?id_token_hint=header.payload.sig';
-    private const string MOCK_REDIRECT_URI = 'https://front.example.com/auth/redirect';
+    private const string MOCK_REDIRECT_URI    = 'https://front.example.com/auth/redirect';
 
-    private SessionInterface&MockObject $session;
-    private OneLoginSignOut&MockObject $oneLoginSignOut;
-    private MetricsLogger&MockObject $metrics;
+    private SessionInterface&Stub $session;
+    private OneLoginSignOut&Stub $oneLoginSignOut;
+    private MetricsLogger&Stub $metrics;
 
     protected function setUp(): void
     {
-        $this->session         = $this->createMock(SessionInterface::class);
-        $this->oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
-        $this->metrics         = $this->createMock(MetricsLogger::class);
+        $this->session         = $this->createStub(SessionInterface::class);
+        $this->oneLoginSignOut = $this->createStub(OneLoginSignOut::class);
+        $this->metrics         = $this->createStub(MetricsLogger::class);
     }
 
-    private function createHandler(array $config = ['redirects' => ['logout' => self::DONE_URL]]): LogoutHandler
-    {
+    private function createHandler(
+        array $config = ['redirects' => ['logout' => self::DONE_URL]],
+        ?OneLoginSignOut $oneLoginSignOut = null,
+        ?MetricsLogger $metrics = null,
+    ): LogoutHandler {
         return new LogoutHandler(
             $config,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->oneLoginSignOut,
+            $oneLoginSignOut ?? $this->oneLoginSignOut,
             new RedirectUriBuilder('https://front.example.com'),
-            $this->metrics,
+            $metrics ?? $this->metrics,
         );
     }
 
-    private function createRequest(?string $idToken = null, ?array $pendingLink = null): ServerRequest
-    {
-        $this->session
+    private function createRequest(
+        ?string $idToken = null,
+        ?array $pendingLink = null,
+        ?SessionInterface $session = null,
+    ): ServerRequest {
+        $session ??= $this->session;
+        $session
             ->method('get')
             ->willReturnCallback(fn(string $key) => match ($key) {
                 'onelogin_id_token'     => $idToken,
@@ -59,42 +68,46 @@ final class LogoutHandlerTest extends TestCase
 
         return (new ServerRequest())
             ->withMethod('GET')
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
     }
 
     public function testASignedInUserLoggingOutIsRecorded(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(true);
-        $this->metrics->expects($this->once())->method('userLoggedOut');
+        $this->session->method('has')->willReturnCallback(fn(string $key) => $key === 'identity');
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->once())->method('userLoggedOut');
 
-        $this->createHandler()->handle($this->createRequest());
+        $this->createHandler(metrics: $metrics)->handle($this->createRequest());
     }
 
     public function testLoggingOutWithoutAnIdentityIsNotRecorded(): void
     {
         $this->session->method('has')->willReturn(false);
-        $this->metrics->expects($this->never())->method('userLoggedOut');
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->never())->method('userLoggedOut');
 
-        $this->createHandler()->handle($this->createRequest());
+        $this->createHandler(metrics: $metrics)->handle($this->createRequest());
     }
 
     public function testSessionIsClearedAndRegenerated(): void
     {
-        $this->session->expects($this->once())->method('clear');
-        $this->session->expects($this->once())->method('regenerate');
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->once())->method('clear');
+        $session->expects($this->once())->method('regenerate');
 
-        $this->createHandler()->handle($this->createRequest());
+        $this->createHandler()->handle($this->createRequest(session: $session));
     }
 
     public function testPasswordUserIsRedirectedToConfiguredLogoutUrl(): void
     {
-        $this->oneLoginSignOut
+        $signOut = $this->createMock(OneLoginSignOut::class);
+        $signOut
             ->expects($this->once())
             ->method('url')
             ->with(null, '/goodbye', self::MOCK_REDIRECT_URI)
             ->willReturn(null);
 
-        $response = $this->createHandler(['redirects' => ['logout' => '/goodbye']])->handle($this->createRequest());
+        $response = $this->createHandler(['redirects' => ['logout' => '/goodbye']], $signOut)->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/goodbye', $response->getHeaderLine('Location'));
@@ -102,13 +115,14 @@ final class LogoutHandlerTest extends TestCase
 
     public function testUserStillOnboardingIsSignedOutOfOneLoginWithThePendingLinksIdToken(): void
     {
-        $this->oneLoginSignOut
+        $signOut = $this->createMock(OneLoginSignOut::class);
+        $signOut
             ->expects($this->once())
             ->method('url')
             ->with('pending.id.token', '/goodbye')
             ->willReturn('https://oidc.example.com/logout?id_token_hint=pending.id.token');
 
-        $response = $this->createHandler(['redirects' => ['logout' => '/goodbye']])->handle($this->createRequest(
+        $response = $this->createHandler(['redirects' => ['logout' => '/goodbye']], $signOut)->handle($this->createRequest(
             null,
             ['sub' => 'urn:fdc:gov.uk:2022:newuser', 'email' => 'new@example.com', 'idToken' => 'pending.id.token', 'signedInAt' => time()],
         ));
@@ -118,13 +132,14 @@ final class LogoutHandlerTest extends TestCase
 
     public function testASignedInUsersIdTokenIsUsedRatherThanALeftoverPendingLink(): void
     {
-        $this->oneLoginSignOut
+        $signOut = $this->createMock(OneLoginSignOut::class);
+        $signOut
             ->expects($this->once())
             ->method('url')
             ->with('session.id.token', '/goodbye')
             ->willReturn(null);
 
-        $this->createHandler(['redirects' => ['logout' => '/goodbye']])->handle($this->createRequest(
+        $this->createHandler(['redirects' => ['logout' => '/goodbye']], $signOut)->handle($this->createRequest(
             'session.id.token',
             ['sub' => 'urn:fdc:gov.uk:2022:newuser', 'email' => 'new@example.com', 'idToken' => 'pending.id.token', 'signedInAt' => time()],
         ));
@@ -132,9 +147,10 @@ final class LogoutHandlerTest extends TestCase
 
     public function testRedirectsToRootAndSkipsOneLoginWhenNoConfiguredUrl(): void
     {
-        $this->oneLoginSignOut->expects($this->never())->method('url');
+        $signOut = $this->createMock(OneLoginSignOut::class);
+        $signOut->expects($this->never())->method('url');
 
-        $response = $this->createHandler([])->handle($this->createRequest(self::ID_TOKEN));
+        $response = $this->createHandler([], $signOut)->handle($this->createRequest(self::ID_TOKEN));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/', $response->getHeaderLine('Location'));
@@ -142,13 +158,14 @@ final class LogoutHandlerTest extends TestCase
 
     public function testHandlesNullSessionGracefully(): void
     {
-        $this->oneLoginSignOut->method('url')->with(null, self::DONE_URL, self::MOCK_REDIRECT_URI)->willReturn(null);
+        $signOut = $this->createMock(OneLoginSignOut::class);
+        $signOut->expects($this->once())->method('url')->with(null, self::DONE_URL, self::MOCK_REDIRECT_URI)->willReturn(null);
 
         $request = (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, null);
 
-        $response = $this->createHandler()->handle($request);
+        $response = $this->createHandler(oneLoginSignOut: $signOut)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame(self::DONE_URL, $response->getHeaderLine('Location'));
@@ -162,7 +179,8 @@ final class LogoutHandlerTest extends TestCase
             $calls[] = 'clear';
         });
 
-        $this->oneLoginSignOut
+        $signOut = $this->createMock(OneLoginSignOut::class);
+        $signOut
             ->expects($this->once())
             ->method('url')
             ->with(self::ID_TOKEN, self::DONE_URL, self::MOCK_REDIRECT_URI)
@@ -172,7 +190,7 @@ final class LogoutHandlerTest extends TestCase
                 return self::ONE_LOGIN_LOGOUT_URL;
             });
 
-        $response = $this->createHandler()->handle($this->createRequest(self::ID_TOKEN));
+        $response = $this->createHandler(oneLoginSignOut: $signOut)->handle($this->createRequest(self::ID_TOKEN));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame(self::ONE_LOGIN_LOGOUT_URL, $response->getHeaderLine('Location'));

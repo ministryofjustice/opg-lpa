@@ -14,14 +14,17 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
 use Laminas\Form\FormElementManager;
+use LogicException;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+
+use function time;
 
 final class WhichBestDescribesYouHandlerTest extends TestCase
 {
@@ -31,29 +34,35 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
         'idToken' => 'pending.id.token',
     ];
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LoggerInterface&MockObject $logger;
-    private SessionInterface&MockObject $session;
+    private TemplateRendererInterface&Stub $renderer;
+    private LoggerInterface&Stub $logger;
+    private SessionInterface&Stub $session;
     private WhichBestDescribesYouForm $form;
-    private WhichBestDescribesYouHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->logger   = $this->createMock(LoggerInterface::class);
-        $this->session  = $this->createMock(SessionInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->logger   = $this->createStub(LoggerInterface::class);
+        $this->session  = $this->createStub(SessionInterface::class);
 
         $this->form = new WhichBestDescribesYouForm();
         $this->form->init();
+    }
 
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $formElementManager->method('get')->with(WhichBestDescribesYouForm::class)->willReturn($this->form);
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LoggerInterface $logger = null,
+    ): WhichBestDescribesYouHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturnCallback(
+            fn(string $name) => $name === WhichBestDescribesYouForm::class ? $this->form : throw new LogicException($name)
+        );
 
-        $this->handler = new WhichBestDescribesYouHandler(
-            $this->renderer,
+        return new WhichBestDescribesYouHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->logger,
+            $logger ?? $this->logger,
         );
     }
 
@@ -66,8 +75,10 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
         array $postData = [],
         ?array $pendingLink = self::PENDING_LINK,
         ?array $onboarding = null,
+        ?SessionInterface $session = null,
     ): ServerRequest {
-        $this->session
+        $session ??= $this->session;
+        $session
             ->method('get')
             ->willReturnCallback(fn (string $key) => match ($key) {
                 // Signed in just now, so the pending link has not expired
@@ -80,19 +91,21 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
             ->withMethod($method)
             ->withUri(new Uri('/which-best-describes-you'))
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token')
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
         return $method === 'POST' ? $request->withParsedBody($postData) : $request;
     }
 
     public function testWithoutAPendingOneLoginLinkTheUserIsSentToSignIn(): void
     {
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.onboarding_missing_pending_link');
-        $this->renderer->expects($this->never())->method('render');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->never())->method('render');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], null));
+        $response = $this->createHandler($renderer, $logger)->handle($this->createRequest('GET', [], null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/home', $response->getHeaderLine('Location'));
@@ -100,7 +113,8 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
 
     public function testGetShowsTheQuestionWithNothingSelected(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/which-best-describes-you.twig',
@@ -112,7 +126,7 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
             )
             ->willReturn('<html>question</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler($renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertNull($this->form->get('userType')->getValue());
@@ -122,17 +136,21 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
     {
         $this->renderer->method('render')->willReturn('<html>question</html>');
 
-        $this->handler->handle($this->createRequest('GET', [], self::PENDING_LINK, ['userType' => 'professional']));
+        $this->createHandler()->handle($this->createRequest('GET', [], self::PENDING_LINK, ['userType' => 'professional']));
 
         $this->assertSame('professional', $this->form->get('userType')->getValue());
     }
 
     public function testPostWithoutAnAnswerShowsTheQuestionAgainWithAnError(): void
     {
-        $this->session->expects($this->never())->method('set');
-        $this->renderer->expects($this->once())->method('render')->willReturn('<html>error</html>');
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->never())->method('set');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')->willReturn('<html>error</html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', ['userType' => '']));
+        $response = $this->createHandler($renderer)->handle(
+            $this->createRequest('POST', ['userType' => ''], session: $session)
+        );
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertArrayHasKey('isEmpty', $this->form->get('userType')->getMessages());
@@ -144,7 +162,7 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
     public static function userTypeProvider(): array
     {
         return [
-            'lay' => ['lay'],
+            'lay'          => ['lay'],
             'professional' => ['professional'],
         ];
     }
@@ -152,11 +170,14 @@ final class WhichBestDescribesYouHandlerTest extends TestCase
     #[DataProvider('userTypeProvider')]
     public function testPostKeepsTheAnswerInTheSessionAndContinuesOnboarding(string $userType): void
     {
-        $this->session->expects($this->once())
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->once())
             ->method('set')
             ->with('onelogin_onboarding', ['userType' => $userType, 'hasExistingAccount' => null, 'keepExistingAccount' => null]);
 
-        $response = $this->handler->handle($this->createRequest('POST', ['userType' => $userType]));
+        $response = $this->createHandler()->handle(
+            $this->createRequest('POST', ['userType' => $userType], session: $session)
+        );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/existing-account', $response->getHeaderLine('Location'));

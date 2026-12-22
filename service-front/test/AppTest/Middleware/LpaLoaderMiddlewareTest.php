@@ -20,7 +20,7 @@ use Mezzio\Helper\UrlHelper;
 use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
@@ -30,22 +30,29 @@ use Psr\Log\LoggerInterface;
 
 final class LpaLoaderMiddlewareTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private TemplateRendererInterface&MockObject $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private TemplateRendererInterface&Stub $renderer;
     private LpaLoaderMiddleware $middleware;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
 
-        $this->middleware = new LpaLoaderMiddleware(
-            $this->lpaApplicationService,
+        $this->middleware = $this->buildMiddleware();
+    }
+
+    private function buildMiddleware(
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?TemplateRendererInterface $renderer = null
+    ): LpaLoaderMiddleware {
+        return new LpaLoaderMiddleware(
+            $lpaApplicationService ?? $this->lpaApplicationService,
             $this->urlHelper,
             $this->createStub(LoggerInterface::class),
-            $this->renderer,
+            $renderer ?? $this->renderer,
         );
     }
 
@@ -58,16 +65,16 @@ final class LpaLoaderMiddlewareTest extends TestCase
         return $lpa;
     }
 
-    private function createUserIdentity(string $userId): User&MockObject
+    private function createUserIdentity(string $userId): User&Stub
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('id')->willReturn($userId);
         return $identity;
     }
 
     private function handlerReturning(ResponseInterface $response): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn($response);
         return $handler;
     }
@@ -129,9 +136,11 @@ final class LpaLoaderMiddlewareTest extends TestCase
             ->withAttribute(RouteResult::class, $routeResult)
             ->withAttribute(RequestAttribute::IDENTITY, $this->createUserIdentity('user-123'));
 
-        $this->lpaApplicationService->method('getApplication')->with(123)->willReturn(false);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getApplication')->with(123)->willReturn(false);
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with('error/404.twig', $this->anything())
             ->willReturn('<html>Not found</html>');
@@ -139,7 +148,7 @@ final class LpaLoaderMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
 
-        $result = $this->middleware->process($request, $handler);
+        $result = $this->buildMiddleware($lpaApplicationService, $renderer)->process($request, $handler);
 
         $this->assertInstanceOf(HtmlResponse::class, $result);
         $this->assertSame(404, $result->getStatusCode());
@@ -172,19 +181,20 @@ final class LpaLoaderMiddlewareTest extends TestCase
         $this->lpaApplicationService->method('getApplication')
             ->willThrowException($this->makeApiException(500));
 
-        $this->renderer->expects($this->never())->method('render');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->never())->method('render');
 
         $this->expectException(ApiException::class);
 
-        $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
+        $this->buildMiddleware(renderer: $renderer)->process($request, $this->createStub(RequestHandlerInterface::class));
     }
 
     private function makeApiException(int $status): ApiException
     {
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn('{}');
 
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn($status);
         $response->method('getBody')->willReturn($stream);
 
@@ -200,10 +210,11 @@ final class LpaLoaderMiddlewareTest extends TestCase
             ->withAttribute(RouteResult::class, $routeResult)
             ->withAttribute(RequestAttribute::IDENTITY, $this->createUserIdentity('user-123'));
 
-        $this->lpaApplicationService->method('getApplication')->with(123)->willReturn($lpa);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getApplication')->with(123)->willReturn($lpa);
 
         $expected = new EmptyResponse();
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')
             ->willReturnCallback(function (ServerRequest $req) use ($expected, $lpa): ResponseInterface {
                 $this->assertSame($lpa, $req->getAttribute(RequestAttribute::LPA));
@@ -211,7 +222,7 @@ final class LpaLoaderMiddlewareTest extends TestCase
                 return $expected;
             });
 
-        $result = $this->middleware->process($request, $handler);
+        $result = $this->buildMiddleware($lpaApplicationService)->process($request, $handler);
 
         $this->assertSame($expected, $result);
     }
@@ -226,13 +237,14 @@ final class LpaLoaderMiddlewareTest extends TestCase
             ->withAttribute(RouteResult::class, $routeResult)
             ->withAttribute(RequestAttribute::IDENTITY, $this->createUserIdentity('user-123'));
 
-        $this->lpaApplicationService->method('getApplication')->with(123)->willReturn($lpa);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getApplication')->with(123)->willReturn($lpa);
         $this->urlHelper->method('generate')->willReturn('/lpa/123/form-type');
 
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
 
-        $result = $this->middleware->process($request, $handler);
+        $result = $this->buildMiddleware($lpaApplicationService)->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
         $this->assertSame(302, $result->getStatusCode());

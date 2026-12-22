@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AppTest\Handler;
 
-use App\Handler\ResetPasswordHandler;
 use App\Form\User\SetPassword;
+use App\Handler\ResetPasswordHandler;
 use App\Service\UserDetails as UserService;
 use App\View\Twig\FlashMessenger;
 use Laminas\Diactoros\Response\HtmlResponse;
@@ -13,51 +13,62 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Form\FormElementManager;
 use Laminas\Form\FormInterface;
+use LogicException;
 use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class ResetPasswordHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private UserService&MockObject $userService;
-    private SessionInterface&MockObject $session;
-    private FlashMessagesInterface&MockObject $flash;
-    private FormInterface&MockObject $form;
-    private ResetPasswordHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private UserService&Stub $userService;
+    private SessionInterface&Stub $session;
+    private FlashMessagesInterface&Stub $flash;
+    private FormInterface&Stub $form;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->userService = $this->createMock(UserService::class);
-        $this->session = $this->createMock(SessionInterface::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
-        $this->form = $this->createMock(FormInterface::class);
+        $this->renderer    = $this->createStub(TemplateRendererInterface::class);
+        $this->userService = $this->createStub(UserService::class);
+        $this->session     = $this->createStub(SessionInterface::class);
+        $this->flash       = $this->createStub(FlashMessagesInterface::class);
+        $this->form        = $this->createStub(FormInterface::class);
+    }
 
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?UserService $userService = null,
+    ): ResetPasswordHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
-            ->with(SetPassword::class)
-            ->willReturn($this->form);
+            ->willReturnCallback(
+                fn(string $name) => $name === SetPassword::class ? $this->form : throw new LogicException($name)
+            );
 
-        $this->handler = new ResetPasswordHandler(
-            $this->renderer,
+        return new ResetPasswordHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->userService,
+            $userService ?? $this->userService,
         );
     }
 
-    private function createRequest(string $method = 'GET', ?string $token = 'abc123', ?array $parsedBody = null): ServerRequest
-    {
+    private function createRequest(
+        string $method = 'GET',
+        ?string $token = 'abc123',
+        ?array $parsedBody = null,
+        ?SessionInterface $session = null,
+        ?FlashMessagesInterface $flash = null,
+    ): ServerRequest {
         $request = (new ServerRequest())
             ->withMethod($method)
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session)
-            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->flash)
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session ?? $this->session)
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flash ?? $this->flash)
             ->withAttribute('token', $token);
 
         if ($parsedBody !== null) {
@@ -72,15 +83,17 @@ final class ResetPasswordHandlerTest extends TestCase
     {
         $this->session->method('has')->willReturn(false);
 
-        $this->userService->expects($this->never())->method('setNewPassword');
+        $userService = $this->createMock(UserService::class);
+        $userService->expects($this->never())->method('setNewPassword');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/invalid-reset-token.twig')
             ->willReturn('<html>invalid</html>');
 
-        $response = $this->handler->handle($this->createRequest(token: $token));
+        $response = $this->createHandler(renderer: $renderer, userService: $userService)->handle($this->createRequest(token: $token));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame([], $response->getHeader('Location'));
@@ -105,11 +118,12 @@ final class ResetPasswordHandlerTest extends TestCase
 
     public function testLoggedInUserSessionIsClearedAndRedirected(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(true);
-        $this->session->expects($this->once())->method('clear');
-        $this->session->expects($this->once())->method('regenerate');
+        $session = $this->createMock(SessionInterface::class);
+        $session->method('has')->willReturn(true);
+        $session->expects($this->once())->method('clear');
+        $session->expects($this->once())->method('regenerate');
 
-        $response = $this->handler->handle($this->createRequest(token: 'validtoken'));
+        $response = $this->createHandler()->handle($this->createRequest(token: 'validtoken', session: $session));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/forgot-password/reset/validtoken', $response->getHeaderLine('Location'));
@@ -117,9 +131,10 @@ final class ResetPasswordHandlerTest extends TestCase
 
     public function testGetRequestDisplaysForm(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
@@ -133,31 +148,33 @@ final class ResetPasswordHandlerTest extends TestCase
             ))
             ->willReturn('<html>form</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler(renderer: $renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSuccessfulResetRedirectsWithFlash(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['password' => 'NewPass123!']); // pragma: allowlist secret
 
-        $this->userService
+        $userService = $this->createMock(UserService::class);
+        $userService
             ->expects($this->once())
             ->method('setNewPassword')
             ->with('abc123', 'NewPass123!')
             ->willReturn(true);
 
-        $this->flash
+        $flash = $this->createMock(FlashMessagesInterface::class);
+        $flash
             ->expects($this->once())
             ->method('flash')
             ->with(FlashMessenger::SUCCESS, ['You’ve reset the password for your existing account. ']);
 
-        $request = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!', 'password_confirm' => 'NewPass123!']); // pragma: allowlist secret
-        $response = $this->handler->handle($request);
+        $request  = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!', 'password_confirm' => 'NewPass123!'], flash: $flash); // pragma: allowlist secret
+        $response = $this->createHandler(userService: $userService)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/home', $response->getHeaderLine('Location'));
@@ -165,35 +182,37 @@ final class ResetPasswordHandlerTest extends TestCase
 
     public function testInvalidTokenResultShowsInvalidTokenPage(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['password' => 'NewPass123!']); // pragma: allowlist secret
 
         $this->userService->method('setNewPassword')->willReturn('invalid-token');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/invalid-reset-token.twig')
             ->willReturn('<html>invalid</html>');
 
-        $request = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!']); // pragma: allowlist secret
-        $response = $this->handler->handle($request);
+        $request  = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!']); // pragma: allowlist secret
+        $response = $this->createHandler(renderer: $renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testOtherErrorDisplaysFormWithError(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['password' => 'NewPass123!']); // pragma: allowlist secret
 
         $this->userService->method('setNewPassword')->willReturn('some-error');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
@@ -204,18 +223,19 @@ final class ResetPasswordHandlerTest extends TestCase
             ))
             ->willReturn('<html>error</html>');
 
-        $request = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!']); // pragma: allowlist secret
-        $response = $this->handler->handle($request);
+        $request  = $this->createRequest('POST', 'abc123', ['password' => 'NewPass123!']); // pragma: allowlist secret
+        $response = $this->createHandler(renderer: $renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testInvalidFormRedisplaysForm(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
@@ -228,8 +248,8 @@ final class ResetPasswordHandlerTest extends TestCase
             ))
             ->willReturn('<html>form</html>');
 
-        $request = $this->createRequest('POST', 'abc123', ['password' => 'short']); // pragma: allowlist secret
-        $response = $this->handler->handle($request);
+        $request  = $this->createRequest('POST', 'abc123', ['password' => 'short']); // pragma: allowlist secret
+        $response = $this->createHandler(renderer: $renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

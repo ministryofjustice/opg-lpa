@@ -14,20 +14,29 @@ use RuntimeException;
 
 final class OneLoginServiceTest extends TestCase
 {
-    private ApiClient&MockObject $apiClient;
+    private ApiClient $apiClient;
     private OneLoginService $service;
 
     protected function setUp(): void
     {
-        $this->apiClient = $this->createMock(ApiClient::class);
+        $this->apiClient = $this->createStub(ApiClient::class);
         $this->service   = new OneLoginService($this->apiClient);
+    }
+
+    private function mockApiClient(): MockObject&ApiClient
+    {
+        $mock = $this->createMock(ApiClient::class);
+        $this->apiClient = $mock;
+        $this->service = new OneLoginService($mock);
+
+        return $mock;
     }
 
     // ─── start() ──────────────────────────────────────────────────────────
 
     public function testBackChannelLogoutPostsTokenAnonymouslyAndReturnsAccepted(): void
     {
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpPost')
             ->with(
@@ -90,7 +99,7 @@ final class OneLoginServiceTest extends TestCase
     {
         $keys = [['kty' => 'RSA', 'kid' => 'kid-1', 'use' => 'sig', 'alg' => 'RS256', 'n' => 'n', 'e' => 'AQAB']];
 
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpGet')
             ->with('/v2/auth/onelogin/jwks', [], true, true)
@@ -132,7 +141,7 @@ final class OneLoginServiceTest extends TestCase
             'url'          => 'https://auth.example.com/authorize?x=y',
         ];
 
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpGet')
             ->with(
@@ -175,8 +184,9 @@ final class OneLoginServiceTest extends TestCase
             'https://localhost:7002/auth/redirect' => 'http://localhost:4549/authorize',
             'https://front-ssl/auth/redirect' => 'http://mock-onelogin:8080/authorize',
         ];
-        $this->service = new OneLoginService($this->apiClient, $endpoints);
-        $this->apiClient->expects($this->exactly(2))->method('httpGet')->willReturnCallback(
+        $apiClient = $this->createMock(ApiClient::class);
+        $this->service = new OneLoginService($apiClient, $endpoints);
+        $apiClient->expects($this->exactly(2))->method('httpGet')->willReturnCallback(
             static function (string $path, array $query): array {
                 return [
                     'state' => 'abc123',
@@ -271,7 +281,7 @@ final class OneLoginServiceTest extends TestCase
             ],
         ];
 
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpPost')
             ->with(
@@ -411,7 +421,7 @@ final class OneLoginServiceTest extends TestCase
             'sharedSpaceId'  => 'shared-space-9',
         ];
 
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpPost')
             ->with(
@@ -464,7 +474,7 @@ final class OneLoginServiceTest extends TestCase
             'sharedSpaceId'  => null,
         ];
 
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpPost')
             ->with(
@@ -503,7 +513,7 @@ final class OneLoginServiceTest extends TestCase
 
     public function testLogoutUrlPostsIdTokenAnonymouslyAndReturnsUrl(): void
     {
-        $this->apiClient
+        $this->mockApiClient()
             ->expects($this->once())
             ->method('httpPost')
             ->with(

@@ -15,21 +15,31 @@ use Laminas\Diactoros\ServerRequest;
 use MakeShared\DataModel\User\User as UserDetails;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class SharedSpaceDashboardHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
     private FormFlowChecker&\PHPUnit\Framework\MockObject\Stub $flowChecker;
     private SharedSpaceDashboardHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
         $this->flowChecker = $this->createStub(FormFlowChecker::class);
 
         $this->handler = new SharedSpaceDashboardHandler(
@@ -45,10 +55,10 @@ final class SharedSpaceDashboardHandlerTest extends TestCase
         ?string $search = null,
         ?User $identity = null,
     ): ServerRequest {
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['page' => $page]);
 
-        $identity ??= $this->createMock(User::class);
+        $identity ??= $this->createStub(User::class);
 
         $request = (new ServerRequest())
             ->withMethod('GET')
@@ -65,6 +75,7 @@ final class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testRendersDashboardCreateWhenNoLpas(): void
     {
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
         $this->lpaApplicationService
             ->expects($this->once())
             ->method('getSharedSpaceLpaSummaries')
@@ -89,6 +100,7 @@ final class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testRendersDashboardWhenLpasExist(): void
     {
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
         $lastLogin = new DateTime('2026-06-01 10:00:00');
         $identity = $this->createMock(User::class);
         $identity->expects($this->once())->method('lastLogin')->willReturn($lastLogin);
@@ -139,7 +151,8 @@ final class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testRendersDashboardWhenSearchHasNoResults(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
         $this->lpaApplicationService
@@ -174,7 +187,8 @@ final class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testRendersInsteadOfFailingWhenTheLpasCannotBeFetched(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
         $this->lpaApplicationService
@@ -214,7 +228,8 @@ final class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testCalculatesPaginationCorrectly(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
         $this->lpaApplicationService

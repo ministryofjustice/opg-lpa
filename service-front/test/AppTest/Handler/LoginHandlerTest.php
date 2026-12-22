@@ -22,33 +22,34 @@ use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use App\Middleware\CsrfValidationMiddleware;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class LoginHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private AuthenticationService&MockObject $authenticationService;
-    private SessionInterface&MockObject $session;
-    private FormInterface&MockObject $form;
-    private FlashMessagesInterface&MockObject $flash;
-    private LoginHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private AuthenticationService&Stub $authenticationService;
+    private SessionInterface&Stub $session;
+    private FormInterface&Stub $form;
+    private FlashMessagesInterface&Stub $flash;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
-        $this->session = $this->createMock(SessionInterface::class);
-        $this->form = $this->createMock(FormInterface::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
+        $this->session = $this->createStub(SessionInterface::class);
+        $this->form = $this->createStub(FormInterface::class);
+        $this->flash = $this->createStub(FlashMessagesInterface::class);
+    }
 
+    private function createHandler(): LoginHandler
+    {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
-            ->with(\App\Form\User\Login::class)
-            ->willReturn($this->form);
+            ->willReturnMap([[\App\Form\User\Login::class, $this->form]]);
 
-        $this->handler = new LoginHandler(
+        return new LoginHandler(
             $this->renderer,
             $formElementManager,
             $this->authenticationService,
@@ -75,7 +76,8 @@ final class LoginHandlerTest extends TestCase
 
     public function testLoginFormReceivesACsrfToken(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $request = $this->createRequestWithSession()
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'a-real-token');
@@ -94,12 +96,14 @@ final class LoginHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($request);
+        $this->createHandler()->handle($request);
     }
 
     public function testGetRequestDisplaysLoginForm(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->form = $this->createMock(FormInterface::class);
+        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->expects($this->once())
             ->method('setAttribute')
@@ -121,7 +125,7 @@ final class LoginHandlerTest extends TestCase
             )
             ->willReturn('<html>login form</html>');
 
-        $response = $this->handler->handle($this->createRequestWithSession());
+        $response = $this->createHandler()->handle($this->createRequestWithSession());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(200, $response->getStatusCode());
@@ -129,9 +133,9 @@ final class LoginHandlerTest extends TestCase
 
     public function testAuthenticatedUserIsRedirectedToDashboard(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(true);
+        $this->session->method('has')->willReturnMap([['identity', true]]);
 
-        $response = $this->handler->handle($this->createRequestWithSession());
+        $response = $this->createHandler()->handle($this->createRequestWithSession());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
@@ -162,7 +166,8 @@ final class LoginHandlerTest extends TestCase
         bool $isTimeout,
         bool $isInternalSystemError
     ): void {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->renderer
             ->expects($this->once())
@@ -178,14 +183,15 @@ final class LoginHandlerTest extends TestCase
             )
             ->willReturn('<html>login form</html>');
 
-        $response = $this->handler->handle($this->createRequestWithSession(state: $state));
+        $response = $this->createHandler()->handle($this->createRequestWithSession(state: $state));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testNoStateAttributeHandledSafely(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->renderer
             ->expects($this->once())
@@ -200,15 +206,16 @@ final class LoginHandlerTest extends TestCase
             )
             ->willReturn('<html>login form</html>');
 
-        $response = $this->handler->handle($this->createRequestWithSession());
+        $response = $this->createHandler()->handle($this->createRequestWithSession());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSuccessfulLoginRegeneratesSessionAndStoresIdentity(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
-        $this->session->method('get')->with('pre_auth_request_url')->willReturn(null);
+        $this->session = $this->createMock(SessionInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
+        $this->session->method('get')->willReturnMap([['pre_auth_request_url', null]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -216,7 +223,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $identity = $this->createMock(UserIdentity::class);
+        $identity = $this->createStub(UserIdentity::class);
         $identity->method('id')->willReturn('user-123');
         $identity->method('token')->willReturn('test-token');
         $identity->method('tokenExpiresAt')->willReturn(new DateTime('2026-06-01T00:00:00+00:00'));
@@ -249,7 +256,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
@@ -257,8 +264,9 @@ final class LoginHandlerTest extends TestCase
 
     public function testSuccessfulLoginForSharedSpaceMemberRedirectsToSharedSpaceDashboard(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
-        $this->session->method('get')->with('pre_auth_request_url')->willReturn(null);
+        $this->session = $this->createMock(SessionInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
+        $this->session->method('get')->willReturnMap([['pre_auth_request_url', null]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -266,7 +274,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $identity = $this->createMock(UserIdentity::class);
+        $identity = $this->createStub(UserIdentity::class);
         $identity->method('id')->willReturn('user-123');
         $identity->method('token')->willReturn('test-token');
         $identity->method('tokenExpiresAt')->willReturn(new DateTime('2026-06-01T00:00:00+00:00'));
@@ -299,7 +307,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/shared-space/dashboard', $response->getHeaderLine('Location'));
@@ -308,8 +316,8 @@ final class LoginHandlerTest extends TestCase
 
     public function testSuccessfulLoginRedirectsToPreAuthUrl(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
-        $this->session->method('get')->with('pre_auth_request_url')->willReturn('/some/stored/url');
+        $this->session->method('has')->willReturnMap([['identity', false]]);
+        $this->session->method('get')->willReturnMap([['pre_auth_request_url', '/some/stored/url']]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -317,7 +325,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $identity = $this->createMock(UserIdentity::class);
+        $identity = $this->createStub(UserIdentity::class);
         $identity->method('id')->willReturn('user-123');
         $identity->method('token')->willReturn('test-token');
         $identity->method('tokenExpiresAt')->willReturn(new DateTime());
@@ -336,7 +344,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/some/stored/url', $response->getHeaderLine('Location'));
@@ -344,8 +352,8 @@ final class LoginHandlerTest extends TestCase
 
     public function testSuccessfulLoginIgnoresAnOffSitePreAuthUrl(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
-        $this->session->method('get')->with('pre_auth_request_url')->willReturn('//evil.example/');
+        $this->session->method('has')->willReturnMap([['identity', false]]);
+        $this->session->method('get')->willReturnMap([['pre_auth_request_url', '//evil.example/']]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -353,7 +361,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $identity = $this->createMock(UserIdentity::class);
+        $identity = $this->createStub(UserIdentity::class);
         $identity->method('id')->willReturn('user-123');
         $identity->method('token')->willReturn('test-token');
         $identity->method('tokenExpiresAt')->willReturn(new DateTime());
@@ -367,7 +375,7 @@ final class LoginHandlerTest extends TestCase
 
         $this->session->method('regenerate')->willReturn($this->session);
 
-        $response = $this->handler->handle($this->createRequestWithSession('POST', [
+        $response = $this->createHandler()->handle($this->createRequestWithSession('POST', [
             'email' => 'test@example.com',
             'password' => 'password123', // pragma: allowlist secret
         ]));
@@ -378,8 +386,8 @@ final class LoginHandlerTest extends TestCase
 
     public function testSuccessfulLoginWithInactivityFlagsStoresFlashWarning(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
-        $this->session->method('get')->with('pre_auth_request_url')->willReturn(null);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
+        $this->session->method('get')->willReturnMap([['pre_auth_request_url', null]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -387,7 +395,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $identity = $this->createMock(UserIdentity::class);
+        $identity = $this->createStub(UserIdentity::class);
         $identity->method('id')->willReturn('user-123');
         $identity->method('token')->willReturn('test-token');
         $identity->method('tokenExpiresAt')->willReturn(new DateTime());
@@ -415,7 +423,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertArrayHasKey(FlashMessenger::WARNING, $flashCalls);
@@ -427,8 +435,8 @@ final class LoginHandlerTest extends TestCase
 
     public function testWarningNotShownWhenRedirectingToPreAuthUrl(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
-        $this->session->method('get')->with('pre_auth_request_url')->willReturn('/stored/url');
+        $this->session->method('has')->willReturnMap([['identity', false]]);
+        $this->session->method('get')->willReturnMap([['pre_auth_request_url', '/stored/url']]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -436,7 +444,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $identity = $this->createMock(UserIdentity::class);
+        $identity = $this->createStub(UserIdentity::class);
         $identity->method('id')->willReturn('user-123');
         $identity->method('token')->willReturn('test-token');
         $identity->method('tokenExpiresAt')->willReturn(new DateTime());
@@ -464,7 +472,7 @@ final class LoginHandlerTest extends TestCase
             'password' => 'password123', // pragma: allowlist secret
         ]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertSame('/stored/url', $response->getHeaderLine('Location'));
         $this->assertArrayNotHasKey(FlashMessenger::WARNING, $flashCalls);
@@ -472,7 +480,8 @@ final class LoginHandlerTest extends TestCase
 
     public function testSessionNotRegeneratedOnFailedLogin(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session = $this->createMock(SessionInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -495,12 +504,13 @@ final class LoginHandlerTest extends TestCase
             'password' => 'wrongpassword', // pragma: allowlist secret
         ]);
 
-        $this->handler->handle($request);
+        $this->createHandler()->handle($request);
     }
 
     public function testFailedLoginDisplaysError(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -531,14 +541,15 @@ final class LoginHandlerTest extends TestCase
             'password' => 'wrongpassword', // pragma: allowlist secret
         ]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testFailedLoginPreservesEmailAddress(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->form = $this->createMock(FormInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -570,12 +581,13 @@ final class LoginHandlerTest extends TestCase
             'password' => 'wrongpassword', // pragma: allowlist secret
         ]);
 
-        $this->handler->handle($request);
+        $this->createHandler()->handle($request);
     }
 
     public function testInvalidFormDoesNotCallAuthService(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->authenticationService = $this->createMock(AuthenticationService::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->method('isValid')->willReturn(false);
 
@@ -587,14 +599,15 @@ final class LoginHandlerTest extends TestCase
 
         $request = $this->createRequestWithSession('POST', ['email' => 'invalid']);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostWithNullParsedBodyHandledSafely(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->form = $this->createMock(FormInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->expects($this->once())
             ->method('setData')
@@ -609,14 +622,15 @@ final class LoginHandlerTest extends TestCase
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session)
             ->withParsedBody(null);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testMultipleErrorMessagesReturnsLastOne(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->renderer = $this->createMock(TemplateRendererInterface::class);
+        $this->session->method('has')->willReturnMap([['identity', false]]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
@@ -647,6 +661,6 @@ final class LoginHandlerTest extends TestCase
             'password' => 'wrongpassword', // pragma: allowlist secret
         ]);
 
-        $this->handler->handle($request);
+        $this->createHandler()->handle($request);
     }
 }

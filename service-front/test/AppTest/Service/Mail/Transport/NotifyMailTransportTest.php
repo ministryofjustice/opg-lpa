@@ -10,7 +10,7 @@ use App\Service\Mail\Exception\InvalidArgumentException;
 use App\Service\Mail\MailParameters;
 use App\Service\Mail\Transport\NotifyMailTransport;
 use App\Service\UserDetails;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -19,18 +19,19 @@ final class NotifyMailTransportTest extends TestCase
     private const FEEDBACK_TEMPLATE_ID = '3fb12879-7665-4ffe-a76f-ed90cde7a35d';
     private const PASSWORD_RESET_TEMPLATE_ID = 'a4f2c358-0484-431f-8148-6d1280d79f44';
 
-    private NotifyClient&MockObject $client;
-    private LoggerInterface&MockObject $logger;
+    private NotifyClient&Stub $client;
+    private LoggerInterface&Stub $logger;
 
     protected function setUp(): void
     {
-        $this->client = $this->createMock(NotifyClient::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->client = $this->createStub(NotifyClient::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
     }
 
     public function testSendSendsEachRecipientUsingMappedTemplate(): void
     {
-        $transport = $this->createTransport();
+        $client = $this->createMock(NotifyClient::class);
+        $transport = $this->createTransport(null, $client);
         $mailParameters = new MailParameters(
             ['one@example.com', 'two@example.com'],
             UserDetails::EMAIL_PASSWORD_RESET,
@@ -39,7 +40,7 @@ final class NotifyMailTransportTest extends TestCase
 
         $calls = [];
 
-        $this->client->expects($this->exactly(2))
+        $client->expects($this->exactly(2))
             ->method('sendEmail')
             ->willReturnCallback(function (string $toAddress, string $templateId, array $data) use (&$calls): void {
                 $calls[] = [$toAddress, $templateId, $data];
@@ -84,21 +85,23 @@ final class NotifyMailTransportTest extends TestCase
 
     public function testPasswordResetNoAccountUsesTheOneLoginTemplate(): void
     {
-        $this->client
+        $client = $this->createMock(NotifyClient::class);
+        $client
             ->expects($this->once())
             ->method('sendEmail')
             ->with('someone@example.com', '255e40d8-f51c-48f0-8e3d-d2e790d8d6d2', [])
             ->willReturn([]);
 
-        $transport = $this->createTransport();
+        $transport = $this->createTransport(null, $client);
         $transport->send(new MailParameters('someone@example.com', UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT, []));
     }
 
     public function testSendThrowsWhenTemplateReferenceIsUnknown(): void
     {
-        $transport = $this->createTransport();
+        $client = $this->createMock(NotifyClient::class);
+        $transport = $this->createTransport(null, $client);
 
-        $this->client->expects($this->never())->method('sendEmail');
+        $client->expects($this->never())->method('sendEmail');
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Could not find Notify template for template reference unknown-template');
@@ -108,13 +111,15 @@ final class NotifyMailTransportTest extends TestCase
 
     public function testSendLogsAndWrapsNotifyFailures(): void
     {
-        $transport = $this->createTransport();
+        $client = $this->createMock(NotifyClient::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $transport = $this->createTransport(null, $client, $logger);
         $exception = new NotifyException('Notify is unavailable');
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('sendEmail')
             ->willThrowException($exception);
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('error')
             ->with(
                 'Failed sending email via Notify',
@@ -135,9 +140,11 @@ final class NotifyMailTransportTest extends TestCase
 
     public function testHealthcheckReturnsPassingResultWhenSmokeTestSucceeds(): void
     {
-        $transport = $this->createTransport('smoke@example.com');
+        $client = $this->createMock(NotifyClient::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $transport = $this->createTransport('smoke@example.com', $client, $logger);
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('sendEmail')
             ->with(
                 'smoke@example.com',
@@ -150,7 +157,7 @@ final class NotifyMailTransportTest extends TestCase
                     return true;
                 })
             );
-        $this->logger->expects($this->never())->method('error');
+        $logger->expects($this->never())->method('error');
 
         $this->assertSame(
             [
@@ -163,13 +170,15 @@ final class NotifyMailTransportTest extends TestCase
 
     public function testHealthcheckLogsFailureAndReturnsFailingResult(): void
     {
-        $transport = $this->createTransport('smoke@example.com');
+        $client = $this->createMock(NotifyClient::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $transport = $this->createTransport('smoke@example.com', $client, $logger);
         $exception = new NotifyException('boom');
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('sendEmail')
             ->willThrowException($exception);
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('error')
             ->with(
                 'Healthcheck on Notify failed',
@@ -194,8 +203,11 @@ final class NotifyMailTransportTest extends TestCase
         );
     }
 
-    private function createTransport(?string $smokeTestEmailAddress = null): NotifyMailTransport
-    {
-        return new NotifyMailTransport($this->client, $smokeTestEmailAddress, $this->logger);
+    private function createTransport(
+        ?string $smokeTestEmailAddress = null,
+        ?NotifyClient $client = null,
+        ?LoggerInterface $logger = null,
+    ): NotifyMailTransport {
+        return new NotifyMailTransport($client ?? $this->client, $smokeTestEmailAddress, $logger ?? $this->logger);
     }
 }

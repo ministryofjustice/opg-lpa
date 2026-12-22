@@ -10,7 +10,7 @@ use App\Service\Feedback\FeedbackService;
 use App\Service\Feedback\FeedbackValidationException;
 use App\Service\Mail\MailParameters;
 use App\Service\Mail\Transport\MailTransportInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
@@ -18,26 +18,25 @@ use Psr\Log\LoggerInterface;
 
 final class FeedbackServiceTest extends TestCase
 {
-    private ApiClient&MockObject $apiClient;
-    private LoggerInterface&MockObject $logger;
-    private MailTransportInterface&MockObject $mailTransport;
+    private ApiClient&Stub $apiClient;
+    private LoggerInterface&Stub $logger;
 
     protected function setUp(): void
     {
-        $this->apiClient = $this->createMock(ApiClient::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->mailTransport = $this->createMock(MailTransportInterface::class);
+        $this->apiClient = $this->createStub(ApiClient::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
     }
 
     public function testAddCallsApiClientHttpPost(): void
     {
         $data = ['rating' => 5, 'details' => 'Very helpful'];
 
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->createMock(ApiClient::class);
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/user-feedback', $data);
 
-        $this->createService()->add($data);
+        $this->createService(apiClient: $apiClient)->add($data);
     }
 
     public function testAddWithBadRequestThrowsFeedbackValidationException(): void
@@ -45,7 +44,8 @@ final class FeedbackServiceTest extends TestCase
         $exception = $this->makeApiException(400, 'invalid feedback');
 
         $this->apiClient->method('httpPost')->willThrowException($exception);
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
             ->method('warning')
             ->with(
                 'Failed to send feedback data to the API',
@@ -59,7 +59,7 @@ final class FeedbackServiceTest extends TestCase
         $this->expectException(FeedbackValidationException::class);
         $this->expectExceptionMessage('invalid feedback');
 
-        $this->createService()->add(['details' => 'Invalid']);
+        $this->createService(logger: $logger)->add(['details' => 'Invalid']);
     }
 
     public function testAddWithNonValidationApiExceptionRethrowsApiException(): void
@@ -67,7 +67,8 @@ final class FeedbackServiceTest extends TestCase
         $exception = $this->makeApiException(500, 'server error');
 
         $this->apiClient->method('httpPost')->willThrowException($exception);
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
             ->method('warning')
             ->with(
                 'Failed to send feedback data to the API',
@@ -79,7 +80,7 @@ final class FeedbackServiceTest extends TestCase
             );
 
         try {
-            $this->createService()->add(['details' => 'Invalid']);
+            $this->createService(logger: $logger)->add(['details' => 'Invalid']);
             $this->fail('Expected ApiException to be thrown');
         } catch (ApiException $caught) {
             $this->assertSame($exception, $caught);
@@ -97,10 +98,12 @@ final class FeedbackServiceTest extends TestCase
             'agent' => 'Firefox',
         ];
 
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->createMock(ApiClient::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/user-feedback', $data);
-        $this->mailTransport->expects($this->once())
+        $mailTransport->expects($this->once())
             ->method('send')
             ->with($this->callback(function (MailParameters $mailParameters) use ($data): bool {
                 $templateData = $mailParameters->getData();
@@ -117,28 +120,32 @@ final class FeedbackServiceTest extends TestCase
                     && $templateData['currentDateTime'] !== '';
             }));
 
-        $this->createService($this->mailTransport, 'feedback@example.com')->add($data);
+        $this->createService($mailTransport, 'feedback@example.com', $apiClient)->add($data);
     }
 
     public function testAddWithMailTransportDoesNotSendWhenRecipientIsEmpty(): void
     {
         $data = ['email' => 'person@example.com'];
 
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->createMock(ApiClient::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/user-feedback', $data);
-        $this->mailTransport->expects($this->never())->method('send');
+        $mailTransport->expects($this->never())->method('send');
 
-        $this->createService($this->mailTransport, '')->add($data);
+        $this->createService($mailTransport, '', $apiClient)->add($data);
     }
 
     private function createService(
         ?MailTransportInterface $mailTransport = null,
-        string $sendFeedbackEmailTo = ''
+        string $sendFeedbackEmailTo = '',
+        ?ApiClient $apiClient = null,
+        ?LoggerInterface $logger = null
     ): FeedbackService {
         return new FeedbackService(
-            $this->apiClient,
-            $this->logger,
+            $apiClient ?? $this->apiClient,
+            $logger ?? $this->logger,
             $mailTransport,
             $sendFeedbackEmailTo,
         );
@@ -146,10 +153,10 @@ final class FeedbackServiceTest extends TestCase
 
     private function makeApiException(int $statusCode, string $message): ApiException
     {
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn('{"detail":"' . $message . '"}');
 
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn($statusCode);
         $response->method('getBody')->willReturn($stream);
 

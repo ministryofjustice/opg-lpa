@@ -10,17 +10,17 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Stream;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class SessionSetExpiryHandlerTest extends TestCase
 {
-    private AuthenticationService&MockObject $authenticationService;
+    private AuthenticationService&Stub $authenticationService;
     private SessionSetExpiryHandler $handler;
 
     protected function setUp(): void
     {
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
         $this->handler = new SessionSetExpiryHandler($this->authenticationService);
     }
 
@@ -79,7 +79,9 @@ final class SessionSetExpiryHandlerTest extends TestCase
 
     public function testValidRequestCallsSetSessionExpiryAndReturnsRemainingSeconds(): void
     {
-        $this->authenticationService
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $handler = new SessionSetExpiryHandler($authenticationService);
+        $authenticationService
             ->expects($this->once())
             ->method('setSessionExpiry')
             ->with(300)
@@ -87,7 +89,7 @@ final class SessionSetExpiryHandlerTest extends TestCase
 
         $request = $this->createRequest('POST', '{"expireInSeconds": 300}');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(JsonResponse::class, $response);
         $this->assertSame(200, $response->getStatusCode());

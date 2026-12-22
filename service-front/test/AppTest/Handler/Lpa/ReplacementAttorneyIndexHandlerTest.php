@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\BlankMainFlowForm;
 use App\Handler\Lpa\ReplacementAttorneyIndexHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -17,32 +18,40 @@ use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+
+use function count;
 
 final class ReplacementAttorneyIndexHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private Metadata&MockObject $metadata;
-    /** @var \App\Form\Lpa\BlankMainFlowForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private Metadata&Stub $metadata;
+    /** @var BlankMainFlowForm&Stub */
+    private Stub $form;
     private ReplacementAttorneyIndexHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $urlHelper = $this->createMock(UrlHelper::class);
-        $this->metadata = $this->createMock(Metadata::class);
-        $this->form = $this->createMock(\App\Form\Lpa\BlankMainFlowForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->metadata = $this->createStub(Metadata::class);
+        $this->form     = $this->createStub(BlankMainFlowForm::class);
 
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): ReplacementAttorneyIndexHandler
+    {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager->method('get')->willReturn($this->form);
+        $urlHelper = $this->createStub(UrlHelper::class);
         $urlHelper->method('generate')->willReturnCallback(
             fn(string $route, array $params = [], array $options = []): string => '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
-        $this->handler = new ReplacementAttorneyIndexHandler(
+        return new ReplacementAttorneyIndexHandler(
             $this->renderer,
             $formElementManager,
             $urlHelper,
@@ -53,7 +62,7 @@ final class ReplacementAttorneyIndexHandlerTest extends TestCase
     private function createLpa(bool $withAttorneys = false): Lpa
     {
         $lpa = FixturesData::getPfLpa();
-        if (!$withAttorneys) {
+        if (! $withAttorneys) {
             $lpa->document->replacementAttorneys = [];
         }
         return $lpa;
@@ -61,8 +70,8 @@ final class ReplacementAttorneyIndexHandlerTest extends TestCase
 
     private function createRequest(string $method = 'GET', array $postData = [], ?Lpa $lpa = null): ServerRequest
     {
-        $lpa = $lpa ?? $this->createLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $lpa         = $lpa ?? $this->createLpa();
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-replacement-attorney-step-in');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -79,9 +88,22 @@ final class ReplacementAttorneyIndexHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetNoAttorneysRendersForm(): void
     {
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/index.twig',
                 $this->callback(function (array $vars): bool {
@@ -100,9 +122,10 @@ final class ReplacementAttorneyIndexHandlerTest extends TestCase
 
     public function testGetWithAttorneysRendersFormWithAttorneyParams(): void
     {
-        $lpa = $this->createLpa(true);
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $lpa      = $this->createLpa(true);
 
-        $this->renderer->expects($this->once())->method('render')
+        $renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/index.twig',
                 $this->callback(function (array $vars) use ($lpa): bool {
@@ -120,9 +143,10 @@ final class ReplacementAttorneyIndexHandlerTest extends TestCase
 
     public function testPostInvalidRendersForm(): void
     {
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer->expects($this->once())->method('render')->willReturn('html');
+        $renderer->expects($this->once())->method('render')->willReturn('html');
 
         $response = $this->handler->handle($this->createRequest('POST', ['csrf' => 'token', 'version' => self::IF_MATCH_VALUE]));
 
@@ -131,8 +155,9 @@ final class ReplacementAttorneyIndexHandlerTest extends TestCase
 
     public function testPostValidRedirectsToNextRoute(): void
     {
+        $metadata = $this->mockProperty('metadata', Metadata::class);
         $this->form->method('isValid')->willReturn(true);
-        $this->metadata->expects($this->once())->method('setReplacementAttorneysConfirmed');
+        $metadata->expects($this->once())->method('setReplacementAttorneysConfirmed');
 
         $response = $this->handler->handle($this->createRequest('POST', ['csrf' => 'token', 'version' => self::IF_MATCH_VALUE]));
 

@@ -17,18 +17,19 @@ use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class PrimaryAttorneyHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private UrlHelper&MockObject $urlHelper;
+    private UrlHelper&Stub $urlHelper;
     private PrimaryAttorneyHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
 
         $this->handler = new PrimaryAttorneyHandler(
             $this->renderer,
@@ -57,7 +58,7 @@ final class PrimaryAttorneyHandlerTest extends TestCase
     {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/how-primary-attorneys-make-decision');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 

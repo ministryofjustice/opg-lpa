@@ -16,13 +16,13 @@ use MakeShared\DataModel\Lpa\Lpa;
 use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class StatusHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
     private StatusHandler $handler;
 
     private array $config = [
@@ -34,13 +34,18 @@ final class StatusHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
 
         $this->renderer->method('render')->willReturn('html');
 
-        $this->handler = new StatusHandler(
-            $this->renderer,
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(?TemplateRendererInterface $renderer = null): StatusHandler
+    {
+        return new StatusHandler(
+            $renderer ?? $this->renderer,
             $this->lpaApplicationService,
             $this->config,
         );
@@ -69,15 +74,16 @@ final class StatusHandlerTest extends TestCase
 
     public function testRendersCorrectTemplate(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['91333263035' => ['found' => true, 'status' => 'Waiting']]);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with('application/authenticated/lpa/status/index.twig', $this->anything())
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler($renderer)->handle($this->createRequest());
     }
 
     public function testRedirectsToDashboardWhenLpaNotCompleted(): void
@@ -114,10 +120,11 @@ final class StatusHandlerTest extends TestCase
 
     public function testViewDataContainsCanGenerateLPA120(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['91333263035' => ['found' => true, 'status' => 'Waiting']]);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 $this->anything(),
@@ -128,7 +135,7 @@ final class StatusHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler($renderer)->handle($this->createRequest());
     }
 
     #[DataProvider('statusProvider')]
@@ -156,6 +163,7 @@ final class StatusHandlerTest extends TestCase
     #[DataProvider('processedDateFixtureProvider')]
     public function testProcessedDateGeneration(array $dates, ?string $expectedDate): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $expectedShouldReceiveByDate = null;
         if ($expectedDate !== null) {
             $expectedShouldReceiveByDate = new DateTime($expectedDate);
@@ -168,7 +176,7 @@ final class StatusHandlerTest extends TestCase
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['found' => true, 'status' => 'Processed']);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 $this->anything(),
@@ -179,7 +187,7 @@ final class StatusHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest($testLpa));
+        $this->createHandler($renderer)->handle($this->createRequest($testLpa));
     }
 
     public static function processedDateFixtureProvider(): array
@@ -234,12 +242,13 @@ final class StatusHandlerTest extends TestCase
 
     public function testViewDataContainsLpa(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = FixturesData::getPfLpa();
 
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['91333263035' => ['found' => true, 'status' => 'Waiting']]);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 $this->anything(),
@@ -252,15 +261,16 @@ final class StatusHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest($lpa));
+        $this->createHandler($renderer)->handle($this->createRequest($lpa));
     }
 
     public function testViewDataContainsStatus(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['91333263035' => ['found' => true, 'status' => 'Checking']]);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 $this->anything(),
@@ -273,15 +283,16 @@ final class StatusHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler($renderer)->handle($this->createRequest());
     }
 
     public function testViewDataContainsDoneStatuses(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['91333263035' => ['found' => true, 'status' => 'Checking']]);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 $this->anything(),
@@ -295,15 +306,16 @@ final class StatusHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler($renderer)->handle($this->createRequest());
     }
 
     public function testViewDataContainsReturnUnpaidFlag(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService->method('getStatuses')
             ->willReturn(['91333263035' => ['found' => true, 'status' => 'Processed', 'returnUnpaid' => true]]);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 $this->anything(),
@@ -316,6 +328,6 @@ final class StatusHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler($renderer)->handle($this->createRequest());
     }
 }

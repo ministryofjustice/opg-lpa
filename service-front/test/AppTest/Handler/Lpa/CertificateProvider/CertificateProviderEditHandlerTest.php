@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa\CertificateProvider;
 
+use App\Form\Lpa\AbstractActorForm;
 use App\Handler\Lpa\CertificateProvider\CertificateProviderEditHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -21,26 +22,33 @@ use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class CertificateProviderEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
+    private TemplateRendererInterface&Stub $renderer;
+    private FormElementManager&Stub $formElementManager;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
     private CertificateProviderEditHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager    = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
 
-        $this->handler = new CertificateProviderEditHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): CertificateProviderEditHandler
+    {
+        return new CertificateProviderEditHandler(
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
@@ -50,16 +58,16 @@ final class CertificateProviderEditHandlerTest extends TestCase
 
     private function createLpa(): Lpa
     {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
-        $lpa->document = new Document();
-        $lpa->document->primaryAttorneys = [];
+        $lpa                                 = new Lpa();
+        $lpa->id                             = 91333263035;
+        $lpa->document                       = new Document();
+        $lpa->document->primaryAttorneys     = [];
         $lpa->document->replacementAttorneys = [];
-        $lpa->document->peopleToNotify = [];
+        $lpa->document->peopleToNotify       = [];
 
-        $cp = new CertificateProvider();
-        $cp->name = new Name(['title' => 'Mrs', 'first' => 'Existing', 'last' => 'CP']);
-        $cp->address = new Address(['address1' => '1 Road', 'postcode' => 'AB1 2CD']);
+        $cp                                 = new CertificateProvider();
+        $cp->name                           = new Name(['title' => 'Mrs', 'first' => 'Existing', 'last' => 'CP']);
+        $cp->address                        = new Address(['address1' => '1 Road', 'postcode' => 'AB1 2CD']);
         $lpa->document->certificateProvider = $cp;
 
         return $lpa;
@@ -72,7 +80,7 @@ final class CertificateProviderEditHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/people-to-notify');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -89,22 +97,37 @@ final class CertificateProviderEditHandlerTest extends TestCase
         return $request;
     }
 
-    private function createForm(): \App\Form\Lpa\AbstractActorForm&MockObject
+    private function createForm(bool $withExpectations = false): AbstractActorForm&Stub
     {
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $withExpectations
+            ? $this->createMock(AbstractActorForm::class)
+            : $this->createStub(AbstractActorForm::class);
         $form->method('setAttribute')->willReturnSelf();
         $form->method('setActorData')->willReturnSelf();
         return $form;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetBindsExistingCertificateProviderToForm(): void
     {
-        $form = $this->createForm();
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $form     = $this->createForm(true);
         $form->expects($this->once())->method('bind');
 
         $this->formElementManager->method('get')->willReturn($form);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -124,16 +147,17 @@ final class CertificateProviderEditHandlerTest extends TestCase
 
     public function testPostWithValidFormUpdatesCertificateProvider(): void
     {
-        $form = $this->createForm();
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $form                  = $this->createForm();
         $form->method('setData')->willReturnSelf();
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn([
-            'name' => ['title' => 'Mrs', 'first' => 'Updated', 'last' => 'CP'],
+            'name'    => ['title' => 'Mrs', 'first' => 'Updated', 'last' => 'CP'],
             'address' => ['address1' => '2 Road', 'postcode' => 'EF3 4GH'],
         ]);
 
         $this->formElementManager->method('get')->willReturn($form);
-        $this->lpaApplicationService->expects($this->once())
+        $lpaApplicationService->expects($this->once())
             ->method('setCertificateProvider')
             ->willReturn(true);
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/people-to-notify');
@@ -150,7 +174,7 @@ final class CertificateProviderEditHandlerTest extends TestCase
         $form->method('setData')->willReturnSelf();
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn([
-            'name' => ['title' => 'Mrs', 'first' => 'Updated', 'last' => 'CP'],
+            'name'    => ['title' => 'Mrs', 'first' => 'Updated', 'last' => 'CP'],
             'address' => ['address1' => '2 Road', 'postcode' => 'EF3 4GH'],
         ]);
 
@@ -185,14 +209,14 @@ final class CertificateProviderEditHandlerTest extends TestCase
         $form->method('setData')->willReturnSelf();
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn([
-            'name' => ['title' => 'Mrs', 'first' => 'Updated', 'last' => 'CP'],
+            'name'    => ['title' => 'Mrs', 'first' => 'Updated', 'last' => 'CP'],
             'address' => ['address1' => '2 Road', 'postcode' => 'EF3 4GH'],
         ]);
 
         $this->formElementManager->method('get')->willReturn($form);
         $this->lpaApplicationService->method('setCertificateProvider')->willReturn(false);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         $this->handler->handle(
             $this->createRequest('POST', null, ['name-first' => 'Updated', 'version' => self::IF_MATCH_VALUE])

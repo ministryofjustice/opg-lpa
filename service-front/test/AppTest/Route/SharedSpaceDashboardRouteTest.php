@@ -31,7 +31,7 @@ final class SharedSpaceDashboardRouteTest extends TestCase
 
         $this->router = new FastRouteRouter();
 
-        $container = $this->createMock(ContainerInterface::class);
+        $container = $this->createStub(ContainerInterface::class);
         $factory   = new MiddlewareFactory(new MiddlewareContainer($container));
 
         $app = new Application(

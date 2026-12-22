@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AppTest\Service\Lpa;
 
 use App\Authentication\AuthenticationService;
+use App\Model\Service\Authentication\Identity\User;
 use App\Service\ApiClient\Client;
 use App\Service\ApiClient\Exception\ApiException;
 use App\Service\Lpa\Application;
@@ -24,23 +25,30 @@ use MakeShared\DataModel\Lpa\Payment\Payment;
 use MakeShared\DataModel\WhoAreYou\WhoAreYou;
 use MakeSharedTest\DataModel\FixturesData;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
+
+use function array_key_last;
+use function array_map;
+use function array_values;
+use function iterator_to_array;
+use function json_decode;
 
 final class ApplicationTest extends TestCase
 {
     private const int IF_MATCH_VERSION = 5;
 
-    private MockObject&AuthenticationService $authenticationService;
-    private MockObject&Client $apiClient;
-    private MockObject&LoggerInterface $logger;
+    private Stub&AuthenticationService $authenticationService;
+    private Stub&Client $apiClient;
+    private Stub&LoggerInterface $logger;
     private Application $service;
 
     private function modifiedLPA(int $id = 5531003157, $completedAt = null, $processingStatus = null, $rejectedDate = null)
     {
         $decodeJsonAsArray = true;
-        $arr = json_decode(FixturesData::getHwLpaJson(), $decodeJsonAsArray);
+        $arr               = json_decode(FixturesData::getHwLpaJson(), $decodeJsonAsArray);
 
         $arr['id'] = $id;
 
@@ -61,25 +69,49 @@ final class ApplicationTest extends TestCase
 
     public function setUp(): void
     {
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $identity = $this->createMock(\App\Model\Service\Authentication\Identity\User::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
+        $identity     = $this->createStub(User::class);
         $identity->method('id')->willReturn('4321');
         $identity->method('getSharedSpaceId')->willReturn(null);
 
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
         $this->authenticationService->method('getIdentity')->willReturn($identity);
 
-        $this->apiClient = $this->createMock(Client::class);
+        $this->apiClient = $this->createStub(Client::class);
 
-        $this->service = new Application($this->authenticationService, [
+        $this->service = $this->buildService($this->logger);
+    }
+
+    private function buildService(LoggerInterface $logger): Application
+    {
+        $service = new Application($this->authenticationService, [
             'processing-status' => ['track-from-date' => '2019-01-01'],
-        ], $this->logger);
-        $this->service->setApiClient($this->apiClient);
+        ], $logger);
+        $service->setApiClient($this->apiClient);
+
+        return $service;
+    }
+
+    private function mockApiClient(): MockObject&Client
+    {
+        $apiClient = $this->createMock(Client::class);
+        $this->service->setApiClient($apiClient);
+
+        return $apiClient;
+    }
+
+    private function mockLogger(): MockObject&LoggerInterface
+    {
+        $logger        = $this->createMock(LoggerInterface::class);
+        $this->service = $this->buildService($logger);
+
+        return $logger;
     }
 
     public function testGetApplication(): void
     {
-        $this->apiClient->expects($this->once())->method('httpGet')->willReturn([]);
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())->method('httpGet')->willReturn([]);
 
         $result = $this->service->getApplication(1234);
 
@@ -90,8 +122,9 @@ final class ApplicationTest extends TestCase
 
     public function testGetApplicationWithNewToken(): void
     {
-        $this->apiClient->expects($this->once())->method('httpGet')->willReturn([]);
-        $this->apiClient->expects($this->once())->method('updateToken')->with('new token');
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())->method('httpGet')->willReturn([]);
+        $apiClient->expects($this->once())->method('updateToken')->with('new token');
 
         $result = $this->service->getApplication(1234, 'new token');
 
@@ -102,10 +135,11 @@ final class ApplicationTest extends TestCase
 
     public function testGetApplicationReturnsFalseAndLogsNoErrorWhenNotFound(): void
     {
+        $logger = $this->mockLogger();
         $this->apiClient->method('httpGet')->willThrowException($this->apiException(404));
 
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())
+        $logger->expects($this->never())->method('error');
+        $logger->expects($this->once())
             ->method('info')
             ->with('LPA not found for user', $this->anything());
 
@@ -123,7 +157,8 @@ final class ApplicationTest extends TestCase
 
     public function testGetStatuses(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->willReturn(['4321' => ['found' => true, 'status' => 'Concluded']]);
 
@@ -134,7 +169,8 @@ final class ApplicationTest extends TestCase
 
     public function testGetStatusesNull(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->willReturn(null);
 
@@ -145,12 +181,14 @@ final class ApplicationTest extends TestCase
 
     public function testGetStatusesLogsFailuresAtWarningAndStillDegrades(): void
     {
-        $this->apiClient->expects($this->once())
+        $logger    = $this->mockLogger();
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->willThrowException($this->apiException(500));
 
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())
+        $logger->expects($this->never())->method('error');
+        $logger->expects($this->once())
             ->method('warning')
             ->with('Failed to fetch LPA statuses', $this->anything());
 
@@ -159,7 +197,7 @@ final class ApplicationTest extends TestCase
 
     private function apiException(int $statusCode): ApiException
     {
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn($statusCode);
         $response->method('getBody')->willReturn(Utils::streamFor('{}'));
 
@@ -168,10 +206,11 @@ final class ApplicationTest extends TestCase
 
     public function testGetStatusesException(): void
     {
+        $apiClient    = $this->mockApiClient();
         $mockResponse = $this->createMock(ResponseInterface::class);
         $mockResponse->method('getStatusCode')->willReturn(400);
         $mockResponse->expects($this->once())->method('getBody')->willReturn(Utils::streamFor('{}'));
-        $this->apiClient->expects($this->once())->method('httpGet')
+        $apiClient->expects($this->once())->method('httpGet')
             ->willThrowException(new ApiException($mockResponse));
 
         $result = $this->service->getStatuses('4321');
@@ -184,7 +223,8 @@ final class ApplicationTest extends TestCase
      */
     public function testGetPersonalLpaSummariesNoApplications(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/v2/user/4321/applications', ['search' => null])
             ->willReturn(['applications' => []]);
@@ -199,44 +239,48 @@ final class ApplicationTest extends TestCase
      */
     public function testGetPersonalLpaSummariesMultipleApplications(): void
     {
-        $lpa1 = FixturesData::getHwLpaJson();
-        $lpa2 = $this->modifiedLPA();
+        $apiClient = $this->mockApiClient();
+        $lpa1      = FixturesData::getHwLpaJson();
+        $lpa2      = $this->modifiedLPA();
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/v2/user/4321/applications', ['search' => null])
             ->willReturn(['applications' => [$lpa1, $lpa2]]);
 
         $result = $this->service->getPersonalLpaSummaries();
 
-        $this->assertEquals(['applications' => [
-            new ArrayObject([
-                'id' => 5531003156,
-                'version' => 2,
-                'donor' => 'Hon Ayden Armstrong',
-                'type' => 'health-and-welfare',
-                'updatedAt' => new DateTime('2017-03-24T16:21:52.804000+0000'),
-                'progress' => 'Completed',
-                'rejectedDate' => null,
-                'refreshId' => null,
-                'isReusable' => true,
-                'updatedBy' => null,
-                'lpa' => new Lpa($lpa1),
-            ]),
-            new ArrayObject([
-                'id' => 5531003157,
-                'version' => 2,
-                'donor' => 'Hon Ayden Armstrong',
-                'type' => 'health-and-welfare',
-                'updatedAt' => new DateTime('2017-03-24T16:21:52.804000+0000'),
-                'progress' => 'Completed',
-                'rejectedDate' => null,
-                'refreshId' => null,
-                'isReusable' => true,
-                'updatedBy' => null,
-                'lpa' => new Lpa($lpa2),
-            ]),
-        ], 'trackingEnabled' => true], $result);
+        $this->assertEquals([
+            'applications'    => [
+                new ArrayObject([
+                    'id'           => 5531003156,
+                    'version'      => 2,
+                    'donor'        => 'Hon Ayden Armstrong',
+                    'type'         => 'health-and-welfare',
+                    'updatedAt'    => new DateTime('2017-03-24T16:21:52.804000+0000'),
+                    'progress'     => 'Completed',
+                    'rejectedDate' => null,
+                    'refreshId'    => null,
+                    'isReusable'   => true,
+                    'updatedBy'    => null,
+                    'lpa'          => new Lpa($lpa1),
+                ]),
+                new ArrayObject([
+                    'id'           => 5531003157,
+                    'version'      => 2,
+                    'donor'        => 'Hon Ayden Armstrong',
+                    'type'         => 'health-and-welfare',
+                    'updatedAt'    => new DateTime('2017-03-24T16:21:52.804000+0000'),
+                    'progress'     => 'Completed',
+                    'rejectedDate' => null,
+                    'refreshId'    => null,
+                    'isReusable'   => true,
+                    'updatedBy'    => null,
+                    'lpa'          => new Lpa($lpa2),
+                ]),
+            ],
+            'trackingEnabled' => true,
+        ], $result);
     }
 
     /**
@@ -244,44 +288,48 @@ final class ApplicationTest extends TestCase
      */
     public function testGetSharedSpaceLpaSummaries(): void
     {
-        $lpa1 = FixturesData::getHwLpaJson();
-        $lpa2 = $this->modifiedLPA();
+        $apiClient = $this->mockApiClient();
+        $lpa1      = FixturesData::getHwLpaJson();
+        $lpa2      = $this->modifiedLPA();
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/v2/shared-space/lpas', ['search' => null])
             ->willReturn(['applications' => [$lpa1, $lpa2]]);
 
         $result = $this->service->getSharedSpaceLpaSummaries();
 
-        $this->assertEquals(['applications' => [
-            new ArrayObject([
-                'id' => 5531003156,
-                'version' => 2,
-                'donor' => 'Hon Ayden Armstrong',
-                'type' => 'health-and-welfare',
-                'updatedAt' => new DateTime('2017-03-24T16:21:52.804000+0000'),
-                'progress' => 'Completed',
-                'rejectedDate' => null,
-                'refreshId' => null,
-                'isReusable' => true,
-                'updatedBy' => null,
-                'lpa' => new Lpa($lpa1),
-            ]),
-            new ArrayObject([
-                'id' => 5531003157,
-                'version' => 2,
-                'donor' => 'Hon Ayden Armstrong',
-                'type' => 'health-and-welfare',
-                'updatedAt' => new DateTime('2017-03-24T16:21:52.804000+0000'),
-                'progress' => 'Completed',
-                'rejectedDate' => null,
-                'refreshId' => null,
-                'isReusable' => true,
-                'updatedBy' => null,
-                'lpa' => new Lpa($lpa2),
-            ]),
-        ], 'trackingEnabled' => true], $result);
+        $this->assertEquals([
+            'applications'    => [
+                new ArrayObject([
+                    'id'           => 5531003156,
+                    'version'      => 2,
+                    'donor'        => 'Hon Ayden Armstrong',
+                    'type'         => 'health-and-welfare',
+                    'updatedAt'    => new DateTime('2017-03-24T16:21:52.804000+0000'),
+                    'progress'     => 'Completed',
+                    'rejectedDate' => null,
+                    'refreshId'    => null,
+                    'isReusable'   => true,
+                    'updatedBy'    => null,
+                    'lpa'          => new Lpa($lpa1),
+                ]),
+                new ArrayObject([
+                    'id'           => 5531003157,
+                    'version'      => 2,
+                    'donor'        => 'Hon Ayden Armstrong',
+                    'type'         => 'health-and-welfare',
+                    'updatedAt'    => new DateTime('2017-03-24T16:21:52.804000+0000'),
+                    'progress'     => 'Completed',
+                    'rejectedDate' => null,
+                    'refreshId'    => null,
+                    'isReusable'   => true,
+                    'updatedBy'    => null,
+                    'lpa'          => new Lpa($lpa2),
+                ]),
+            ],
+            'trackingEnabled' => true,
+        ], $result);
     }
 
     public function testAttorneyOverflowGetContinuationNoteKeys(): void
@@ -362,13 +410,13 @@ final class ApplicationTest extends TestCase
     {
         $mockLpa = new Lpa([
             'document' => [
-                'preference' => 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor
+                'preference'               => 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor
                                 incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud
                                 exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure
                                 dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
                                 Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt
                                 mollit anim id est laborum.',
-                'replacementAttorneys' => [
+                'replacementAttorneys'     => [
                     ['type' => 'human'],
                     ['type' => 'human'],
                     ['type' => 'human'],
@@ -390,9 +438,10 @@ final class ApplicationTest extends TestCase
 
     public function testSetWhoIsRegisteringWithKeyPresent(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/who-is-registering', ['whoIsRegistering' => [1, 2]], ['If-Match' => 11])
             ->willReturn(['whoIsRegistering' => [1, 2]]);
@@ -405,9 +454,10 @@ final class ApplicationTest extends TestCase
 
     public function testSetWhoIsRegisteringKeyAbsentInResponse(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/who-is-registering', ['whoIsRegistering' => null], ['If-Match' => 10])
             ->willReturn([]); // API omits the key when value is null
@@ -430,7 +480,8 @@ final class ApplicationTest extends TestCase
 
     public function testCreateApplication(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/user/4321/applications')
             ->willReturn(['id' => 1234, 'document' => []]);
@@ -443,11 +494,12 @@ final class ApplicationTest extends TestCase
 
     public function testCreateApplicationFailure(): void
     {
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $apiClient    = $this->mockApiClient();
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockResponse->method('getStatusCode')->willReturn(500);
         $mockResponse->method('getBody')->willReturn(Utils::streamFor('{}'));
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/user/4321/applications')
             ->willThrowException(new ApiException($mockResponse));
@@ -457,9 +509,10 @@ final class ApplicationTest extends TestCase
 
     public function testUpdateApplication(): void
     {
-        $data = ['status' => 'updated'];
+        $apiClient = $this->mockApiClient();
+        $data      = ['status' => 'updated'];
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPatch')
             ->with('/v2/user/4321/applications/1234', $data, ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn(['id' => 1234, 'document' => ['type' => 'health-and-welfare']]);
@@ -473,11 +526,12 @@ final class ApplicationTest extends TestCase
 
     public function testUpdateApplicationFailure(): void
     {
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $apiClient    = $this->mockApiClient();
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockResponse->method('getStatusCode')->willReturn(422);
         $mockResponse->method('getBody')->willReturn(Utils::streamFor('{"validation":{"status":"invalid"}}'));
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPatch')
             ->with('/v2/user/4321/applications/1234', ['status' => 'updated'], ['If-Match' => self::IF_MATCH_VERSION])
             ->willThrowException(new ApiException($mockResponse));
@@ -487,7 +541,8 @@ final class ApplicationTest extends TestCase
 
     public function testDeleteApplication(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpDelete')
             ->with('/v2/user/4321/applications/1234', []);
 
@@ -496,11 +551,12 @@ final class ApplicationTest extends TestCase
 
     public function testDeleteApplicationFailure(): void
     {
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $apiClient    = $this->mockApiClient();
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockResponse->method('getStatusCode')->willReturn(500);
         $mockResponse->method('getBody')->willReturn(Utils::streamFor('{}'));
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpDelete')
             ->with('/v2/user/4321/applications/1234', [])
             ->willThrowException(new ApiException($mockResponse));
@@ -510,7 +566,8 @@ final class ApplicationTest extends TestCase
 
     public function testGetSeedDetails(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/v2/user/4321/applications/1234/seed')
             ->willReturn(['seed' => 4567]);
@@ -520,7 +577,8 @@ final class ApplicationTest extends TestCase
 
     public function testGetPdf(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/v2/user/4321/applications/1234/pdfs/lpa12')
             ->willReturn(['filename' => 'lpa12.pdf']);
@@ -530,7 +588,8 @@ final class ApplicationTest extends TestCase
 
     public function testGetPdfContents(): void
     {
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->mockApiClient();
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with(
                 '/v2/user/4321/applications/1234/pdfs/lpa12.pdf',
@@ -546,16 +605,17 @@ final class ApplicationTest extends TestCase
 
     public function testAddPrimaryAttorney(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient       = $this->mockApiClient();
+        $lpa             = FixturesData::getPfLpa();
         $primaryAttorney = new Human([
-            'id' => 99,
-            'type' => 'human',
-            'name' => ['title' => 'Ms', 'first' => 'Ada', 'last' => 'Lovelace'],
+            'id'      => 99,
+            'type'    => 'human',
+            'name'    => ['title' => 'Ms', 'first' => 'Ada', 'last' => 'Lovelace'],
             'address' => ['address1' => '1 Binary Way', 'postcode' => 'AB1 2CD'],
-            'dob' => ['date' => '1980-01-01'],
+            'dob'     => ['date' => '1980-01-01'],
         ]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/primary-attorneys', $primaryAttorney->toArray(), ['If-Match' => 9])
             ->willReturn($primaryAttorney->toArray());
@@ -569,16 +629,17 @@ final class ApplicationTest extends TestCase
 
     public function testAddReplacementAttorney(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient           = $this->mockApiClient();
+        $lpa                 = FixturesData::getPfLpa();
         $replacementAttorney = new TrustCorporation([
-            'id' => 77,
-            'name' => ['company' => 'Trust Co'],
+            'id'      => 77,
+            'name'    => ['company' => 'Trust Co'],
             'address' => ['address1' => '2 Trust Street', 'postcode' => 'ZX9 9ZX'],
-            'number' => '12345',
-            'type' => 'trust',
+            'number'  => '12345',
+            'type'    => 'trust',
         ]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/replacement-attorneys', $replacementAttorney->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($replacementAttorney->toArray());
@@ -595,14 +656,15 @@ final class ApplicationTest extends TestCase
 
     public function testAddNotifiedPerson(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient      = $this->mockApiClient();
+        $lpa            = FixturesData::getPfLpa();
         $notifiedPerson = new NotifiedPerson([
-            'id' => 88,
-            'name' => ['title' => 'Mr', 'first' => 'John', 'last' => 'Smith'],
+            'id'      => 88,
+            'name'    => ['title' => 'Mr', 'first' => 'John', 'last' => 'Smith'],
             'address' => ['address1' => '3 Notify Road', 'postcode' => 'AA1 1AA'],
         ]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/notified-people', $notifiedPerson->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($notifiedPerson->toArray());
@@ -618,16 +680,17 @@ final class ApplicationTest extends TestCase
 
     public function testSetPrimaryAttorney(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient       = $this->mockApiClient();
+        $lpa             = FixturesData::getPfLpa();
         $primaryAttorney = new Human([
-            'id' => 1,
-            'type' => 'human',
-            'name' => ['title' => 'Dr', 'first' => 'Updated', 'last' => 'Attorney'],
+            'id'      => 1,
+            'type'    => 'human',
+            'name'    => ['title' => 'Dr', 'first' => 'Updated', 'last' => 'Attorney'],
             'address' => ['address1' => '4 Update Lane', 'postcode' => 'BB1 2BB'],
-            'dob' => ['date' => '1970-01-01'],
+            'dob'     => ['date' => '1970-01-01'],
         ]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/primary-attorneys/1', $primaryAttorney->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($primaryAttorney->toArray());
@@ -640,25 +703,26 @@ final class ApplicationTest extends TestCase
 
     public function testSetReplacementAttorney(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient                           = $this->mockApiClient();
+        $lpa                                 = FixturesData::getPfLpa();
         $lpa->document->replacementAttorneys = [
             new TrustCorporation([
-                'id' => 7,
-                'name' => ['company' => 'Old Trust'],
+                'id'      => 7,
+                'name'    => ['company' => 'Old Trust'],
                 'address' => ['address1' => '5 Old Street', 'postcode' => 'CC1 3CC'],
-                'number' => '11111',
-                'type' => 'trust',
+                'number'  => '11111',
+                'type'    => 'trust',
             ]),
         ];
-        $replacementAttorney = new TrustCorporation([
-            'id' => 7,
-            'name' => ['company' => 'New Trust'],
+        $replacementAttorney                 = new TrustCorporation([
+            'id'      => 7,
+            'name'    => ['company' => 'New Trust'],
             'address' => ['address1' => '6 New Street', 'postcode' => 'DD1 4DD'],
-            'number' => '22222',
-            'type' => 'trust',
+            'number'  => '22222',
+            'type'    => 'trust',
         ]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/replacement-attorneys/7', $replacementAttorney->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($replacementAttorney->toArray());
@@ -672,9 +736,10 @@ final class ApplicationTest extends TestCase
 
     public function testDeletePrimaryAttorney(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient = $this->mockApiClient();
+        $lpa       = FixturesData::getPfLpa();
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpDelete')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/primary-attorneys/1', ['If-Match' => self::IF_MATCH_VERSION]);
 
@@ -682,14 +747,15 @@ final class ApplicationTest extends TestCase
 
         $this->assertTrue($result);
         $this->assertCount(2, $lpa->document->primaryAttorneys);
-        $this->assertSame([2, 3], array_values(array_map(fn($attorney) => $attorney->id, (array)$lpa->document->primaryAttorneys)));
+        $this->assertSame([2, 3], array_values(array_map(fn($attorney) => $attorney->id, (array) $lpa->document->primaryAttorneys)));
     }
 
     public function testDeleteReplacementAttorney(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $apiClient = $this->mockApiClient();
+        $lpa       = FixturesData::getPfLpa();
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpDelete')
             ->with('/v2/user/4321/applications/' . $lpa->id . '/replacement-attorneys/1', ['If-Match' => self::IF_MATCH_VERSION]);
 
@@ -697,15 +763,16 @@ final class ApplicationTest extends TestCase
 
         $this->assertTrue($result);
         $this->assertCount(2, $lpa->document->replacementAttorneys);
-        $this->assertSame([2, 3], array_values(array_map(fn($attorney) => $attorney->id, (array)$lpa->document->replacementAttorneys)));
+        $this->assertSame([2, 3], array_values(array_map(fn($attorney) => $attorney->id, (array) $lpa->document->replacementAttorneys)));
     }
 
     public function testSetWhoAreYou(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
         $whoAreYou = new WhoAreYou(['who' => 'donor']);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/who-are-you', $whoAreYou->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($whoAreYou->toArray());
@@ -718,9 +785,10 @@ final class ApplicationTest extends TestCase
 
     public function testSetType(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/type', ['type' => 'health-and-welfare'], ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn(['type' => 'health-and-welfare']);
@@ -733,10 +801,11 @@ final class ApplicationTest extends TestCase
 
     public function testSetDonor(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
-        $donor = new Donor(FixturesData::getPfLpa()->document->donor->toArray());
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
+        $donor     = new Donor(FixturesData::getPfLpa()->document->donor->toArray());
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/donor', $donor->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($donor->toArray());
@@ -750,10 +819,11 @@ final class ApplicationTest extends TestCase
 
     public function testSetCertificateProvider(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient           = $this->mockApiClient();
+        $lpa                 = new Lpa(['id' => 123, 'document' => new Document()]);
         $certificateProvider = new CertificateProvider(FixturesData::getPfLpa()->document->certificateProvider->toArray());
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/certificate-provider', $certificateProvider->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($certificateProvider->toArray());
@@ -767,13 +837,14 @@ final class ApplicationTest extends TestCase
 
     public function testSetInstructionsPreferences(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/instruction-preference', [
                 'instruction' => 'Instructions text',
-                'preference' => 'Preference text',
+                'preference'  => 'Preference text',
             ], ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn([['instruction' => 'Instructions text'], ['preference' => 'Preference text']]);
 
@@ -786,12 +857,13 @@ final class ApplicationTest extends TestCase
 
     public function testSetWhoIsRegisteringFailure(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $apiClient    = $this->mockApiClient();
+        $lpa          = new Lpa(['id' => 123, 'document' => new Document()]);
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockResponse->method('getStatusCode')->willReturn(500);
         $mockResponse->method('getBody')->willReturn(Utils::streamFor('{}'));
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/who-is-registering', ['whoIsRegistering' => ['donor']], ['If-Match' => self::IF_MATCH_VERSION])
             ->willThrowException(new ApiException($mockResponse));
@@ -802,10 +874,11 @@ final class ApplicationTest extends TestCase
 
     public function testSetCorrespondent(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient     = $this->mockApiClient();
+        $lpa           = new Lpa(['id' => 123, 'document' => new Document()]);
         $correspondent = new Correspondence(FixturesData::getPfLpa()->document->correspondent->toArray());
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/correspondent', $correspondent->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($correspondent->toArray());
@@ -819,9 +892,10 @@ final class ApplicationTest extends TestCase
 
     public function testSetRepeatCaseNumber(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/repeat-case-number', ['repeatCaseNumber' => 'A1234567B'], ['If-Match' => self::IF_MATCH_VERSION])  // pragma: allowlist secret
             ->willReturn(['repeatCaseNumber' => 'A1234567B']);  // pragma: allowlist secret
@@ -834,10 +908,11 @@ final class ApplicationTest extends TestCase
 
     public function testSetPayment(): void
     {
-        $lpa = new Lpa(['id' => 123, 'document' => new Document()]);
-        $payment = new Payment(FixturesData::getPfLpa()->payment->toArray());
+        $apiClient = $this->mockApiClient();
+        $lpa       = new Lpa(['id' => 123, 'document' => new Document()]);
+        $payment   = new Payment(FixturesData::getPfLpa()->payment->toArray());
 
-        $this->apiClient->expects($this->once())
+        $apiClient->expects($this->once())
             ->method('httpPut')
             ->with('/v2/user/4321/applications/123/payment', $payment->toArray(), ['If-Match' => self::IF_MATCH_VERSION])
             ->willReturn($payment->toArray());

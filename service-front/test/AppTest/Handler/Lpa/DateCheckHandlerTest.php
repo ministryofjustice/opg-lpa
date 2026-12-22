@@ -4,59 +4,67 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\DateCheckForm;
 use App\Handler\Lpa\DateCheckHandler;
 use App\Middleware\RequestAttribute;
 use App\Service\DateCheckViewModelHelper;
+use DateTime;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Form\FormElementManager;
+use MakeShared\DataModel\Common\LongName;
 use MakeShared\DataModel\Lpa\Document\Document;
 use MakeShared\DataModel\Lpa\Document\Donor;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class DateCheckHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private UrlHelper&MockObject $urlHelper;
-    private MockObject $form;
-    private DateCheckHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private UrlHelper&Stub $urlHelper;
+    private DateCheckForm&Stub $form;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\DateCheckForm::class);
+        $this->renderer  = $this->createStub(TemplateRendererInterface::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->form      = $this->createStub(DateCheckForm::class);
+    }
 
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?UrlHelper $urlHelper = null,
+        ?DateCheckForm $form = null,
+    ): DateCheckHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturn($form ?? $this->form);
 
-        $this->handler = new DateCheckHandler(
-            $this->renderer,
+        return new DateCheckHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->urlHelper,
+            $urlHelper ?? $this->urlHelper,
         );
     }
 
     private function createLpa(?string $completedAt = null): Lpa
     {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
-        $lpa->document = new Document();
-        $lpa->document->donor = new Donor();
-        $lpa->document->donor->canSign = true;
-        $lpa->document->primaryAttorneys = [];
+        $lpa                                 = new Lpa();
+        $lpa->id                             = 91333263035;
+        $lpa->document                       = new Document();
+        $lpa->document->donor                = new Donor();
+        $lpa->document->donor->canSign       = true;
+        $lpa->document->primaryAttorneys     = [];
         $lpa->document->replacementAttorneys = [];
-        $lpa->document->whoIsRegistering = null;
+        $lpa->document->whoIsRegistering     = null;
 
         if ($completedAt !== null) {
-            $lpa->completedAt = new \DateTime($completedAt);
+            $lpa->completedAt = new DateTime($completedAt);
         }
 
         return $lpa;
@@ -87,34 +95,37 @@ final class DateCheckHandlerTest extends TestCase
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/date-check');
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler()->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testGetRendersFormWithFormAction(): void
     {
-        $this->urlHelper
+        $form      = $this->createMock(DateCheckForm::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper
             ->expects($this->once())
             ->method('generate')
             ->with('lpa/date-check', ['lpa-id' => 91333263035])
             ->willReturn('/lpa/91333263035/date-check');
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('setAttribute')
             ->with('action', '/lpa/91333263035/date-check');
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $this->handler->handle($this->createRequest());
+        $this->createHandler(urlHelper: $urlHelper, form: $form)->handle($this->createRequest());
     }
 
     public function testGetFromCompleteRouteSetsReturnRoute(): void
     {
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/date-check/complete');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -126,7 +137,7 @@ final class DateCheckHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer)->handle(
             $this->createRequest('GET', [], null, 'lpa/date-check/complete')
         );
 
@@ -137,7 +148,8 @@ final class DateCheckHandlerTest extends TestCase
     {
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/date-check');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -149,7 +161,7 @@ final class DateCheckHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler(renderer: $renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -159,12 +171,13 @@ final class DateCheckHandlerTest extends TestCase
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/date-check');
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer)->handle(
             $this->createRequest('POST', ['sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024']])
         );
 
@@ -176,9 +189,9 @@ final class DateCheckHandlerTest extends TestCase
         $lpa = $this->createLpa();
 
         $formData = [
-            'sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024'],
+            'sign-date-donor'                => ['day' => '1', 'month' => '1', 'year' => '2024'],
             'sign-date-certificate-provider' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'           => ['day' => '2', 'month' => '1', 'year' => '2024'],
         ];
 
         $this->form->method('isValid')->willReturn(true);
@@ -193,7 +206,7 @@ final class DateCheckHandlerTest extends TestCase
                 return '/lpa/91333263035/date-check';
             });
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler()->handle(
             $this->createRequest('POST', $formData, $lpa)
         );
 
@@ -206,10 +219,10 @@ final class DateCheckHandlerTest extends TestCase
         $lpa = $this->createLpa();
 
         $formData = [
-            'return-route' => 'lpa/complete',
-            'sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024'],
+            'return-route'                   => 'lpa/complete',
+            'sign-date-donor'                => ['day' => '1', 'month' => '1', 'year' => '2024'],
             'sign-date-certificate-provider' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'           => ['day' => '2', 'month' => '1', 'year' => '2024'],
         ];
 
         $this->form->method('isValid')->willReturn(true);
@@ -226,7 +239,7 @@ final class DateCheckHandlerTest extends TestCase
                 return '/lpa/91333263035/date-check';
             });
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler()->handle(
             $this->createRequest('POST', $formData, $lpa)
         );
 
@@ -235,30 +248,32 @@ final class DateCheckHandlerTest extends TestCase
 
     public function testPostInvalidDatesRendersFormWithErrors(): void
     {
-        $lpa = $this->createLpa();
+        $form = $this->createMock(DateCheckForm::class);
+        $lpa  = $this->createLpa();
 
         // Use dates where donor signs after certificate provider - invalid order
         $formData = [
-            'sign-date-donor' => ['day' => '10', 'month' => '1', 'year' => '2024'],
+            'sign-date-donor'                => ['day' => '10', 'month' => '1', 'year' => '2024'],
             'sign-date-certificate-provider' => ['day' => '1', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'           => ['day' => '2', 'month' => '1', 'year' => '2024'],
         ];
 
-        $this->form->method('isValid')->willReturn(true);
-        $this->form->method('getData')->willReturn($formData);
+        $form->method('isValid')->willReturn(true);
+        $form->method('getData')->willReturn($formData);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('setMessages');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/date-check');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer, form: $form)->handle(
             $this->createRequest('POST', $formData, $lpa)
         );
 
@@ -270,10 +285,10 @@ final class DateCheckHandlerTest extends TestCase
         $lpa = $this->createLpa();
 
         $formData = [
-            'return-route' => 'lpa/summary',
-            'sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024'],
+            'return-route'                   => 'lpa/summary',
+            'sign-date-donor'                => ['day' => '1', 'month' => '1', 'year' => '2024'],
             'sign-date-certificate-provider' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'           => ['day' => '2', 'month' => '1', 'year' => '2024'],
         ];
 
         $this->form->method('isValid')->willReturn(true);
@@ -289,7 +304,7 @@ final class DateCheckHandlerTest extends TestCase
                 return '/lpa/91333263035/date-check/complete';
             });
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler()->handle(
             $this->createRequest('POST', $formData, $lpa, 'lpa/date-check/complete')
         );
 
@@ -304,7 +319,8 @@ final class DateCheckHandlerTest extends TestCase
 
         $expectedHelperResult = DateCheckViewModelHelper::build($lpa);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -317,7 +333,7 @@ final class DateCheckHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $this->createHandler(renderer: $renderer)->handle($this->createRequest('GET', [], $lpa));
     }
 
     public function testPostWithReplacementAttorneyDatesExtractedCorrectly(): void
@@ -325,9 +341,9 @@ final class DateCheckHandlerTest extends TestCase
         $lpa = $this->createLpa();
 
         $formData = [
-            'sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024'],
-            'sign-date-certificate-provider' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-donor'                  => ['day' => '1', 'month' => '1', 'year' => '2024'],
+            'sign-date-certificate-provider'   => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'             => ['day' => '2', 'month' => '1', 'year' => '2024'],
             'sign-date-replacement-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
         ];
 
@@ -343,7 +359,7 @@ final class DateCheckHandlerTest extends TestCase
                 return '/lpa/91333263035/date-check';
             });
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler()->handle(
             $this->createRequest('POST', $formData, $lpa)
         );
 
@@ -352,19 +368,19 @@ final class DateCheckHandlerTest extends TestCase
 
     public function testPostWithApplicantDatesForCompletedLpa(): void
     {
-        $lpa = $this->createLpa();
+        $lpa                             = $this->createLpa();
         $lpa->document->whoIsRegistering = 'donor';
-        $lpa->document->donor->name = new \MakeShared\DataModel\Common\LongName([
+        $lpa->document->donor->name      = new LongName([
             'title' => 'Mr',
             'first' => 'John',
-            'last' => 'Doe',
+            'last'  => 'Doe',
         ]);
 
         $formData = [
-            'sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024'],
+            'sign-date-donor'                => ['day' => '1', 'month' => '1', 'year' => '2024'],
             'sign-date-certificate-provider' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-applicant-0' => ['day' => '3', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'           => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-applicant-0'          => ['day' => '3', 'month' => '1', 'year' => '2024'],
         ];
 
         $this->form->method('isValid')->willReturn(true);
@@ -379,7 +395,7 @@ final class DateCheckHandlerTest extends TestCase
                 return '/lpa/91333263035/date-check';
             });
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler()->handle(
             $this->createRequest('POST', $formData, $lpa)
         );
 
@@ -388,14 +404,14 @@ final class DateCheckHandlerTest extends TestCase
 
     public function testPostWithLifeSustainingDateForHwLpa(): void
     {
-        $lpa = $this->createLpa();
+        $lpa                 = $this->createLpa();
         $lpa->document->type = Document::LPA_TYPE_HW;
 
         $formData = [
-            'sign-date-donor' => ['day' => '1', 'month' => '1', 'year' => '2024'],
+            'sign-date-donor'                 => ['day' => '1', 'month' => '1', 'year' => '2024'],
             'sign-date-donor-life-sustaining' => ['day' => '1', 'month' => '1', 'year' => '2024'],
-            'sign-date-certificate-provider' => ['day' => '2', 'month' => '1', 'year' => '2024'],
-            'sign-date-attorney-0' => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-certificate-provider'  => ['day' => '2', 'month' => '1', 'year' => '2024'],
+            'sign-date-attorney-0'            => ['day' => '2', 'month' => '1', 'year' => '2024'],
         ];
 
         $this->form->method('isValid')->willReturn(true);
@@ -410,7 +426,7 @@ final class DateCheckHandlerTest extends TestCase
                 return '/lpa/91333263035/date-check';
             });
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler()->handle(
             $this->createRequest('POST', $formData, $lpa)
         );
 

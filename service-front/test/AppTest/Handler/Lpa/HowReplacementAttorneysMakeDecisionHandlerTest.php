@@ -21,6 +21,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -28,20 +29,34 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
     /** @var \App\Form\Lpa\HowAttorneysMakeDecisionForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private \PHPUnit\Framework\MockObject\Stub $form;
     private HowReplacementAttorneysMakeDecisionHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\HowAttorneysMakeDecisionForm::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
+        $this->form = in_array('form', $mocks, true)
+            ? $this->createMock(\App\Form\Lpa\HowAttorneysMakeDecisionForm::class)
+            : $this->createStub(\App\Form\Lpa\HowAttorneysMakeDecisionForm::class);
 
         $formElementManager
             ->method('get')
@@ -72,7 +87,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/certificate-provider');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -93,6 +108,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function getWithNoExistingDecisionsRendersFormWithoutBind(): void
     {
+        $this->buildFixtures(['form']);
         $lpa = $this->createLpa();
 
         $this->form
@@ -109,6 +125,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function getWithExistingDecisionsBindsAndRendersForm(): void
     {
+        $this->buildFixtures(['form']);
         $decisions = new ReplacementAttorneyDecisions();
         $decisions->how = ReplacementAttorneyDecisions::LPA_DECISION_HOW_JOINTLY;
 
@@ -128,6 +145,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function postInvalidRendersForm(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->form->method('isValid')->willReturn(false);
 
         $this->renderer
@@ -148,6 +166,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function postValidValueUnchangedSkipsSaveAndRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $decisions = new ReplacementAttorneyDecisions();
         $decisions->how = ReplacementAttorneyDecisions::LPA_DECISION_HOW_JOINTLY;
         $decisions->howDetails = null;
@@ -182,6 +201,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function postValidValueChangedSavesAndRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $decisions = new ReplacementAttorneyDecisions();
         $decisions->how = ReplacementAttorneyDecisions::LPA_DECISION_HOW_JOINTLY;
         $decisions->howDetails = null;
@@ -213,6 +233,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function postValidCreatesNewDecisionsWhenNoneExist(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpa();
 
         $this->form->method('isValid')->willReturn(true);
@@ -240,6 +261,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function postValidWithDependsSavesHowDetails(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpa();
 
         $this->form->method('isValid')->willReturn(true);
@@ -328,6 +350,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
         string $how,
         bool $expectsValidationGroup,
     ): void {
+        $this->buildFixtures(['form']);
         $lpa = $this->createLpa();
         $postData = ['how' => $how, 'version' => self::IF_MATCH_VALUE];
 
@@ -353,6 +376,7 @@ final class HowReplacementAttorneysMakeDecisionHandlerTest extends TestCase
     #[Test]
     public function postNonDependsClearsHowDetails(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $decisions = new ReplacementAttorneyDecisions();
         $decisions->how = ReplacementAttorneyDecisions::LPA_DECISION_HOW_DEPENDS;
         $decisions->howDetails = 'Old details';

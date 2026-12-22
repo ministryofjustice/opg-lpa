@@ -20,45 +20,53 @@ use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
+use function str_contains;
+
 final class DownloadHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private LoggerInterface&MockObject $logger;
-    private DownloadHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private LoggerInterface&Stub $logger;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
+        $this->logger                = $this->createStub(LoggerInterface::class);
 
         $this->renderer->method('render')->willReturn('html');
+    }
 
-        $this->handler = new DownloadHandler(
-            $this->renderer,
-            $this->lpaApplicationService,
-            $this->urlHelper,
-            $this->logger,
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?UrlHelper $urlHelper = null,
+        ?LoggerInterface $logger = null,
+    ): DownloadHandler {
+        return new DownloadHandler(
+            $renderer ?? $this->renderer,
+            $lpaApplicationService ?? $this->lpaApplicationService,
+            $urlHelper ?? $this->urlHelper,
+            $logger ?? $this->logger,
         );
     }
 
     private function createRequest(Lpa $lpa, string $pdfType): ServerRequest
     {
-        $route = new Route(
+        $route       = new Route(
             '/lpa/:lpa-id/download/:pdf-type',
             new StubMiddleware(),
             null,
             'lpa/download'
         );
         $routeResult = RouteResult::fromRoute($route, [
-            'lpa-id' => $lpa->id,
+            'lpa-id'   => $lpa->id,
             'pdf-type' => $pdfType,
         ]);
 
@@ -74,20 +82,22 @@ final class DownloadHandlerTest extends TestCase
     {
         $lpa = FixturesData::getPfLpa();
 
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
             ->method('debug')
             ->with('PDF type is lpa120', $this->anything());
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with('PDF not available', $this->anything());
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with('error/404.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lpa120'));
+        $response = $this->createHandler(renderer: $renderer, logger: $logger)->handle($this->createRequest($lpa, 'lpa120'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(404, $response->getStatusCode());
@@ -95,15 +105,16 @@ final class DownloadHandlerTest extends TestCase
 
     public function testIndexReturns404PageWhenLp3NotAvailable(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpa                           = FixturesData::getPfLpa();
         $lpa->document->peopleToNotify = [];
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with('error/404.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lp3'));
+        $response = $this->createHandler(renderer: $renderer)->handle($this->createRequest($lpa, 'lp3'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(404, $response->getStatusCode());
@@ -113,16 +124,18 @@ final class DownloadHandlerTest extends TestCase
     {
         $lpa = FixturesData::getPfLpa();
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'in-queue']);
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with('layout/download.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lp1'));
+        $response = $this->createHandler(renderer: $renderer, lpaApplicationService: $lpaApplicationService)->handle($this->createRequest($lpa, 'lp1'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -131,11 +144,13 @@ final class DownloadHandlerTest extends TestCase
     {
         $lpa = FixturesData::getPfLpa();
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with(
                 'lpa/download/check',
@@ -147,7 +162,7 @@ final class DownloadHandlerTest extends TestCase
             )
             ->willReturn('/lpa/' . $lpa->id . '/download/lp1/check');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lp1'));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, urlHelper: $urlHelper)->handle($this->createRequest($lpa, 'lp1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -157,11 +172,13 @@ final class DownloadHandlerTest extends TestCase
         $lpa = FixturesData::getPfLpa();
         $lpa->setPayment(null);
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with(
                 'lpa/download/check',
@@ -171,21 +188,23 @@ final class DownloadHandlerTest extends TestCase
             )
             ->willReturn('/some-url');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lp1'));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, urlHelper: $urlHelper)->handle($this->createRequest($lpa, 'lp1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
 
     public function testIndexRedirectsWithLp3FilenameWhenReady(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpa                           = FixturesData::getPfLpa();
         $lpa->document->peopleToNotify = [new NotifiedPerson()];
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('getPdf')
             ->with($lpa->id, 'lp3')
             ->willReturn(['status' => 'ready']);
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with(
                 'lpa/download/check',
@@ -196,7 +215,7 @@ final class DownloadHandlerTest extends TestCase
             )
             ->willReturn('/some-url');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lp3'));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, urlHelper: $urlHelper)->handle($this->createRequest($lpa, 'lp3'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -205,11 +224,13 @@ final class DownloadHandlerTest extends TestCase
     {
         $lpa = FixturesData::getHwLpa();
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with(
                 'lpa/download/check',
@@ -219,7 +240,7 @@ final class DownloadHandlerTest extends TestCase
             )
             ->willReturn('/some-url');
 
-        $response = $this->handler->handle($this->createRequest($lpa, 'lp1'));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, urlHelper: $urlHelper)->handle($this->createRequest($lpa, 'lp1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -232,12 +253,13 @@ final class DownloadHandlerTest extends TestCase
         $lpa = FixturesData::getPfLpa();
         $lpaModifier($lpa);
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with('error/404.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest($lpa, $pdfType));
+        $response = $this->createHandler(renderer: $renderer)->handle($this->createRequest($lpa, $pdfType));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(404, $response->getStatusCode());
@@ -249,7 +271,7 @@ final class DownloadHandlerTest extends TestCase
     public static function pdfTypeNotAvailableProvider(): array
     {
         return [
-            'lpa120 not eligible' => [
+            'lpa120 not eligible'     => [
                 'lpa120',
                 function (Lpa $lpa): void {
                     // Default PF LPA is completed but not eligible for fee reduction

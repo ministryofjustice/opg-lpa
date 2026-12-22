@@ -49,7 +49,7 @@ final class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
 
     private function makeHandler(): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn(new EmptyResponse());
         return $handler;
     }

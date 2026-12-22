@@ -16,14 +16,14 @@ use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class DeleteSharedSpaceMemberHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private SharedSpaceService&MockObject $sharedSpaceService;
-    private FlashMessagesInterface&MockObject $flash;
+    private TemplateRendererInterface&Stub $renderer;
+    private SharedSpaceService&Stub $sharedSpaceService;
+    private FlashMessagesInterface&Stub $flash;
     private DeleteSharedSpaceMemberHandler $handler;
     private SharedSpaceMember $member;
 
@@ -42,32 +42,46 @@ final class DeleteSharedSpaceMemberHandlerTest extends TestCase
             'sharedSpaceName' => 'Test Shared Space',
         ]);
 
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->sharedSpaceService = $this->createStub(SharedSpaceService::class);
+        $this->flash = $this->createStub(FlashMessagesInterface::class);
 
-        $this->handler = new DeleteSharedSpaceMemberHandler(
-            $this->renderer,
-            $this->sharedSpaceService,
-        );
+        $this->handler = $this->buildHandler($this->renderer, $this->sharedSpaceService);
     }
 
-    private function createRequest(string $memberId = self::MEMBER_ID): ServerRequest
-    {
-        $routeResult = $this->createMock(RouteResult::class);
+    private function buildHandler(
+        TemplateRendererInterface $renderer,
+        SharedSpaceService $sharedSpaceService
+    ): DeleteSharedSpaceMemberHandler {
+        return new DeleteSharedSpaceMemberHandler($renderer, $sharedSpaceService);
+    }
+
+    private function createRequest(
+        string $memberId = self::MEMBER_ID,
+        ?FlashMessagesInterface $flash = null
+    ): ServerRequest {
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['member-id' => $memberId]);
 
         return (new ServerRequest())
             ->withAttribute(RouteResult::class, $routeResult)
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token')
-            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->flash);
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flash ?? $this->flash);
     }
 
     public function testGetRequestDisplaysPageForExistingMember(): void
     {
-        $this->sharedSpaceService->method('getMember')->with(self::MEMBER_ID)->willReturn($this->member);
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->buildHandler($renderer, $sharedSpaceService);
 
-        $this->renderer->method('render')
+        $sharedSpaceService->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with(self::MEMBER_ID)
+            ->willReturn($this->member);
+
+        $renderer->expects($this->once())
+            ->method('render')
             ->with('application/authenticated/shared-space/delete-member.twig', [
                 'member' => $this->member,
                 'signedInUser' => null,
@@ -79,7 +93,7 @@ final class DeleteSharedSpaceMemberHandlerTest extends TestCase
             ])
             ->willReturn('<html>member</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $handler->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -96,18 +110,23 @@ final class DeleteSharedSpaceMemberHandlerTest extends TestCase
 
     public function testPostRemovesMemberAndRedirectsWithSuccessMessage(): void
     {
-        $this->sharedSpaceService->method('getMember')->willReturn($this->member);
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $flash = $this->createMock(FlashMessagesInterface::class);
+        $handler = $this->buildHandler($this->renderer, $sharedSpaceService);
 
-        $this->sharedSpaceService
+        $sharedSpaceService->method('getMember')->willReturn($this->member);
+
+        $sharedSpaceService
+            ->expects($this->once())
             ->method('deleteMember')
             ->with($this->member)
             ->willReturn(true);
 
-        $this->flash->expects($this->once())
+        $flash->expects($this->once())
             ->method('flash')
             ->with(FlashMessenger::SUCCESS, ['Member One has been removed.']);
 
-        $response = $this->handler->handle($this->createRequest()->withMethod('POST'));
+        $response = $handler->handle($this->createRequest(flash: $flash)->withMethod('POST'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/shared-space', $response->getHeaderLine('Location'));
@@ -115,16 +134,23 @@ final class DeleteSharedSpaceMemberHandlerTest extends TestCase
 
     public function testPostDeletesMemberWhenError(): void
     {
-        $this->sharedSpaceService->method('getMember')->willReturn($this->member);
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $flash = $this->createMock(FlashMessagesInterface::class);
+        $handler = $this->buildHandler($renderer, $sharedSpaceService);
 
-        $this->sharedSpaceService
+        $sharedSpaceService->method('getMember')->willReturn($this->member);
+
+        $sharedSpaceService
+            ->expects($this->once())
             ->method('deleteMember')
             ->with($this->member)
             ->willReturn(false);
 
-        $this->flash->expects($this->never())->method('flash');
+        $flash->expects($this->never())->method('flash');
 
-        $this->renderer->method('render')
+        $renderer->expects($this->once())
+            ->method('render')
             ->with('application/authenticated/shared-space/delete-member.twig', [
                 'member' => $this->member,
                 'signedInUser' => null,
@@ -136,7 +162,7 @@ final class DeleteSharedSpaceMemberHandlerTest extends TestCase
             ])
             ->willReturn('<html>member</html>');
 
-        $response = $this->handler->handle($this->createRequest()->withMethod('POST'));
+        $response = $handler->handle($this->createRequest(flash: $flash)->withMethod('POST'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

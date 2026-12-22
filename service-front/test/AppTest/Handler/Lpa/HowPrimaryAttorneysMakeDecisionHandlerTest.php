@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\HowAttorneysMakeDecisionForm;
 use App\Handler\Lpa\HowPrimaryAttorneysMakeDecisionHandler;
 use App\Middleware\CsrfValidationMiddleware;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
-use App\Form\Lpa\HowAttorneysMakeDecisionForm;
 use App\Service\Lpa\Applicant as ApplicantService;
 use App\Service\Lpa\Application as LpaApplicationService;
 use App\Service\Lpa\ReplacementAttorneyCleanup;
@@ -21,36 +21,43 @@ use MakeShared\DataModel\Lpa\Document\Document;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private ApplicantService&MockObject $applicantService;
-    private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
-    /** @var HowAttorneysMakeDecisionForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private ApplicantService&Stub $applicantService;
+    private ReplacementAttorneyCleanup&Stub $replacementAttorneyCleanup;
+    /** @var HowAttorneysMakeDecisionForm&Stub */
+    private Stub $form;
     private HowPrimaryAttorneysMakeDecisionHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->applicantService = $this->createMock(ApplicantService::class);
-        $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
-        $this->form = $this->createMock(HowAttorneysMakeDecisionForm::class);
+        $this->renderer                   = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService      = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper                  = $this->createStub(UrlHelper::class);
+        $this->applicantService           = $this->createStub(ApplicantService::class);
+        $this->replacementAttorneyCleanup = $this->createStub(ReplacementAttorneyCleanup::class);
+        $this->form                       = $this->createStub(HowAttorneysMakeDecisionForm::class);
 
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): HowPrimaryAttorneysMakeDecisionHandler
+    {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
-        $this->handler = new HowPrimaryAttorneysMakeDecisionHandler(
+        return new HowPrimaryAttorneysMakeDecisionHandler(
             $this->renderer,
             $formElementManager,
             $this->lpaApplicationService,
@@ -64,14 +71,14 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
         ?string $how = null,
         ?string $howDetails = null,
     ): Lpa {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
-        $lpa->version = 5;
+        $lpa           = new Lpa();
+        $lpa->id       = 91333263035;
+        $lpa->version  = 5;
         $lpa->document = new Document();
 
-        $decisions = new PrimaryAttorneyDecisions();
-        $decisions->how = $how;
-        $decisions->howDetails = $howDetails;
+        $decisions                               = new PrimaryAttorneyDecisions();
+        $decisions->how                          = $how;
+        $decisions->howDetails                   = $howDetails;
         $lpa->document->primaryAttorneyDecisions = $decisions;
 
         return $lpa;
@@ -84,7 +91,7 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY);
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/replacement-attorney');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -102,11 +109,24 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetBindsExistingDecisionsAndRendersForm(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
+        $form = $this->mockProperty('form', HowAttorneysMakeDecisionForm::class);
+        $lpa  = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind');
 
@@ -119,16 +139,17 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostInvalidRendersForm(): void
     {
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
                 'version' => '5',
             ])
         );
@@ -138,17 +159,18 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostSetsValidationGroupWhenNotDepends(): void
     {
-        $this->form
+        $form = $this->mockProperty('form', HowAttorneysMakeDecisionForm::class);
+        $form
             ->expects($this->once())
             ->method('setValidationGroup')
             ->with(['how']);
 
-        $this->form->method('isValid')->willReturn(false);
+        $form->method('isValid')->willReturn(false);
         $this->renderer->method('render')->willReturn('rendered-html');
 
         $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
                 'version' => '5',
             ])
         );
@@ -156,16 +178,17 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostDoesNotSetValidationGroupWhenDepends(): void
     {
-        $this->form
+        $form = $this->mockProperty('form', HowAttorneysMakeDecisionForm::class);
+        $form
             ->expects($this->never())
             ->method('setValidationGroup');
 
-        $this->form->method('isValid')->willReturn(false);
+        $form->method('isValid')->willReturn(false);
         $this->renderer->method('render')->willReturn('rendered-html');
 
         $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
                 'version' => '5',
             ])
         );
@@ -173,22 +196,25 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostValidValueUnchangedSkipsSaveAndRedirects(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
+        $lpaApplicationService      = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $replacementAttorneyCleanup = $this->mockProperty('replacementAttorneyCleanup', ReplacementAttorneyCleanup::class);
+        $applicantService           = $this->mockProperty('applicantService', ApplicantService::class);
+        $lpa                        = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPrimaryAttorneyDecisions');
 
-        $this->replacementAttorneyCleanup
+        $replacementAttorneyCleanup
             ->expects($this->never())
             ->method('cleanUp');
 
-        $this->applicantService
+        $applicantService
             ->expects($this->never())
             ->method('cleanUp');
 
@@ -197,7 +223,7 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
                 'version' => '5',
             ], $lpa)
         );
@@ -211,23 +237,26 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostValidValueChangedSavesAndRedirects(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
+        $lpaApplicationService      = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $replacementAttorneyCleanup = $this->mockProperty('replacementAttorneyCleanup', ReplacementAttorneyCleanup::class);
+        $applicantService           = $this->mockProperty('applicantService', ApplicantService::class);
+        $lpa                        = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->willReturn(true);
 
-        $this->replacementAttorneyCleanup
+        $replacementAttorneyCleanup
             ->expects($this->once())
             ->method('cleanUp');
 
-        $this->applicantService
+        $applicantService
             ->expects($this->once())
             ->method('cleanUp');
 
@@ -236,7 +265,7 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,
                 'version' => '5',
             ], $lpa)
         );
@@ -246,24 +275,27 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostValidDependsWithDetailsChangedSavesAndRedirects(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
+        $lpaApplicationService      = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $replacementAttorneyCleanup = $this->mockProperty('replacementAttorneyCleanup', ReplacementAttorneyCleanup::class);
+        $applicantService           = $this->mockProperty('applicantService', ApplicantService::class);
+        $lpa                        = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
-            'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
+            'how'        => PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
             'howDetails' => 'Some details about decisions',
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->willReturn(true);
 
-        $this->replacementAttorneyCleanup
+        $replacementAttorneyCleanup
             ->expects($this->once())
             ->method('cleanUp');
 
-        $this->applicantService
+        $applicantService
             ->expects($this->once())
             ->method('cleanUp');
 
@@ -272,9 +304,9 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
+                'how'        => PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
                 'howDetails' => 'Some details about decisions',
-                'version' => '5',
+                'version'    => '5',
             ], $lpa)
         );
 
@@ -283,7 +315,8 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
     public function testPostValidDependsWithoutDetailsStripsHowDetails(): void
     {
-        $lpa = $this->createLpa(
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(
             PrimaryAttorneyDecisions::LPA_DECISION_HOW_DEPENDS,
             'Old details'
         );
@@ -293,7 +326,7 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
             'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->with(
@@ -311,7 +344,7 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
                 'version' => '5',
             ], $lpa)
         );
@@ -339,20 +372,21 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 
         $this->handler->handle(
             $this->createRequest('POST', [
-                'how' => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,
+                'how'     => PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,
                 'version' => '5',
             ], $lpa)
         );
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('howDetailsUnchangedProvider')]
+    #[DataProvider('howDetailsUnchangedProvider')]
     public function testPostValidDetailsUnchangedSkipsSave(
         string $existingHow,
         ?string $existingHowDetails,
         string $postHow,
         ?string $postHowDetails,
     ): void {
-        $lpa = $this->createLpa($existingHow, $existingHowDetails);
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa($existingHow, $existingHowDetails);
 
         $formData = ['how' => $postHow, 'version' => '5'];
         if ($postHowDetails !== null) {
@@ -362,7 +396,7 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($formData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPrimaryAttorneyDecisions');
 
@@ -382,13 +416,13 @@ final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
     public static function howDetailsUnchangedProvider(): array
     {
         return [
-            'jointly unchanged' => [
+            'jointly unchanged'                   => [
                 PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
                 null,
                 PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY,
                 null,
             ],
-            'jointly-and-severally unchanged' => [
+            'jointly-and-severally unchanged'     => [
                 PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,
                 null,
                 PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY,

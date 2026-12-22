@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace AppTest\Storage;
 
-use App\Storage\MezzioSessionStorage;
 use App\Model\Service\Authentication\Identity\User;
+use App\Storage\MezzioSessionStorage;
 use DateTime;
 use Mezzio\Session\SessionInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class MezzioSessionStorageTest extends TestCase
 {
-    private SessionInterface&MockObject $session;
+    private SessionInterface&Stub $session;
     private MezzioSessionStorage $storage;
 
     protected function setUp(): void
     {
-        $this->session = $this->createMock(SessionInterface::class);
+        $this->session = $this->createStub(SessionInterface::class);
         $this->storage = new MezzioSessionStorage();
     }
 
@@ -29,7 +29,7 @@ final class MezzioSessionStorageTest extends TestCase
 
     public function testIsEmptyWhenSessionHasNoIdentityKey(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
         $this->storage->setSession($this->session);
 
         $this->assertTrue($this->storage->isEmpty());
@@ -37,7 +37,7 @@ final class MezzioSessionStorageTest extends TestCase
 
     public function testIsNotEmptyWhenSessionHasIdentity(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(true);
+        $this->session->method('has')->willReturn(true);
         $this->storage->setSession($this->session);
 
         $this->assertFalse($this->storage->isEmpty());
@@ -50,7 +50,7 @@ final class MezzioSessionStorageTest extends TestCase
 
     public function testReadReturnsNullWhenNoIdentityKey(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(false);
+        $this->session->method('has')->willReturn(false);
         $this->storage->setSession($this->session);
 
         $this->assertNull($this->storage->read());
@@ -58,8 +58,8 @@ final class MezzioSessionStorageTest extends TestCase
 
     public function testReadReturnsNullWhenIdentityDataInvalid(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(true);
-        $this->session->method('get')->with('identity')->willReturn(['incomplete' => 'data']);
+        $this->session->method('has')->willReturn(true);
+        $this->session->method('get')->willReturn(['incomplete' => 'data']);
         $this->storage->setSession($this->session);
 
         $this->assertNull($this->storage->read());
@@ -68,10 +68,10 @@ final class MezzioSessionStorageTest extends TestCase
     public function testReadReturnsUserWithCorrectData(): void
     {
         $tokenExpiresAt = new DateTime('+1 hour');
-        $lastLogin = new DateTime('2026-01-01T10:00:00+00:00');
+        $lastLogin      = new DateTime('2026-01-01T10:00:00+00:00');
 
-        $this->session->method('has')->with('identity')->willReturn(true);
-        $this->session->method('get')->with('identity')->willReturn([
+        $this->session->method('has')->willReturn(true);
+        $this->session->method('get')->willReturn([
             'userId'         => 'user-123',
             'token'          => 'my-token',
             'tokenExpiresAt' => $tokenExpiresAt->format('c'),
@@ -97,8 +97,9 @@ final class MezzioSessionStorageTest extends TestCase
 
     public function testWriteDoesNothingWithNonUserContents(): void
     {
-        $this->session->expects($this->never())->method('set');
-        $this->storage->setSession($this->session);
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->never())->method('set');
+        $this->storage->setSession($session);
 
         $this->storage->write('not a user');
     }
@@ -106,9 +107,10 @@ final class MezzioSessionStorageTest extends TestCase
     public function testWritePersistsUserDataToSession(): void
     {
         $lastLogin = new DateTime('2026-01-01T10:00:00+00:00');
-        $user = new User('user-123', 'my-token', 3600, $lastLogin);
+        $user      = new User('user-123', 'my-token', 3600, $lastLogin);
 
-        $this->session->expects($this->once())
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->once())
             ->method('set')
             ->with('identity', $this->callback(function ($data): bool {
                 $this->assertSame('user-123', $data['userId']);
@@ -119,7 +121,7 @@ final class MezzioSessionStorageTest extends TestCase
                 $this->assertNotNull($data['lastLogin']);
                 return true;
             }));
-        $this->storage->setSession($this->session);
+        $this->storage->setSession($session);
 
         $this->storage->write($user);
     }
@@ -133,8 +135,9 @@ final class MezzioSessionStorageTest extends TestCase
 
     public function testClearUnsetsIdentityKey(): void
     {
-        $this->session->expects($this->once())->method('unset')->with('identity');
-        $this->storage->setSession($this->session);
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->once())->method('unset')->with('identity');
+        $this->storage->setSession($session);
 
         $this->storage->clear();
     }

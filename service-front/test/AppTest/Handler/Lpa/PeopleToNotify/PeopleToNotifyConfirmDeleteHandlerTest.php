@@ -20,21 +20,33 @@ use Mezzio\Helper\UrlHelper;
 use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private TemplateRendererInterface&MockObject $renderer;
-    private UrlHelper&MockObject $urlHelper;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private TemplateRendererInterface&Stub $renderer;
+    private UrlHelper&Stub $urlHelper;
     private PeopleToNotifyConfirmDeleteHandler $handler;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
 
         $this->handler = new PeopleToNotifyConfirmDeleteHandler(
             $this->lpaApplicationService,
@@ -88,6 +100,7 @@ final class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
 
     public function testRendersConfirmDeletePage(): void
     {
+        $this->buildFixtures(['renderer']);
         $lpa = $this->createLpa();
 
         $this->urlHelper->method('generate')->willReturn('/some-url');
@@ -121,6 +134,7 @@ final class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
 
     public function testPopupRequestSetsIsPopup(): void
     {
+        $this->buildFixtures(['renderer']);
         $lpa = $this->createLpa();
 
         $this->urlHelper->method('generate')->willReturn('/some-url');
@@ -146,6 +160,7 @@ final class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
 
     public function testPostDeletesPersonAndRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpa();
 
         $this->lpaApplicationService->expects($this->once())

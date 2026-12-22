@@ -23,16 +23,19 @@ use MakeShared\DataModel\Lpa\Document\Donor;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class DonorEditHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    /**
+     * @var \PHPUnit\Framework\MockObject\MockObject&\App\Form\Lpa\DonorForm
+     */
+    private \PHPUnit\Framework\MockObject\Stub $form;
     private DonorEditHandler $handler;
 
     private array $postData = [
@@ -45,13 +48,27 @@ final class DonorEditHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
+        $actorReuseDetailsService = $this->createStub(ActorReuseDetailsService::class);
         $actorReuseDetailsService->method('getActorsList')->willReturn([]);
-        $this->form = $this->createMock(\App\Form\Lpa\DonorForm::class);
+        $this->form = in_array('form', $mocks, true)
+            ? $this->createMock(\App\Form\Lpa\DonorForm::class)
+            : $this->createStub(\App\Form\Lpa\DonorForm::class);
         $formElementManager->method('get')->willReturn($this->form);
         $this->handler = new DonorEditHandler(
             $this->renderer,
@@ -89,7 +106,7 @@ final class DonorEditHandlerTest extends TestCase
         bool $isXhr = false,
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-lpa-starts');
         $flowChecker->method('getRouteOptions')->willReturn([]);
         $request = (new ServerRequest())
@@ -108,6 +125,7 @@ final class DonorEditHandlerTest extends TestCase
 
     public function testGetRendersFormWithBoundDonorData(): void
     {
+        $this->buildFixtures(['renderer', 'form']);
         $this->form->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/url');
         $this->renderer->expects($this->once())->method('render')
@@ -124,6 +142,7 @@ final class DonorEditHandlerTest extends TestCase
 
     public function testGetPopupRendersFormWithIsPopup(): void
     {
+        $this->buildFixtures(['renderer', 'form']);
         $this->form->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/url');
         $this->renderer->expects($this->once())->method('render')
@@ -143,6 +162,7 @@ final class DonorEditHandlerTest extends TestCase
 
     public function testPostInvalidRendersForm(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->form->method('isValid')->willReturn(false);
         $this->urlHelper->method('generate')->willReturn('/url');
         $this->renderer->expects($this->once())->method('render')->willReturn('html');
@@ -166,6 +186,7 @@ final class DonorEditHandlerTest extends TestCase
 
     public function testPostValidSuccessRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postData);
         $this->urlHelper->method('generate')->willReturnCallback(
@@ -182,6 +203,7 @@ final class DonorEditHandlerTest extends TestCase
 
     public function testPostValidXhrReturnsJsonSuccess(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postData);
         $this->urlHelper->method('generate')->willReturn('/url');
@@ -195,6 +217,7 @@ final class DonorEditHandlerTest extends TestCase
 
     public function testPostValidUpdatesCorrespondentWhenDonorIsCorrespondent(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $donor = $this->createDonor();
         $correspondent = new Correspondence();
         $correspondent->who = Correspondence::WHO_DONOR;

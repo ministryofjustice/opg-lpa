@@ -21,32 +21,37 @@ use MakeShared\DataModel\Lpa\Document\NotifiedPerson;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class PeopleToNotifyHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private UrlHelper&MockObject $urlHelper;
-    private Metadata&MockObject $metadata;
+    private TemplateRendererInterface&Stub $renderer;
+    private FormElementManager&Stub $formElementManager;
+    private UrlHelper&Stub $urlHelper;
+    private Metadata&Stub $metadata;
     private PeopleToNotifyHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->metadata = $this->createMock(Metadata::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->metadata = $this->createStub(Metadata::class);
 
-        $this->handler = new PeopleToNotifyHandler(
+        $this->handler = $this->createHandler($this->metadata);
+    }
+
+    private function createHandler(Metadata $metadata): PeopleToNotifyHandler
+    {
+        return new PeopleToNotifyHandler(
             $this->renderer,
             $this->formElementManager,
             $this->createStub(LpaApplicationService::class),
             $this->urlHelper,
-            $this->metadata,
+            $metadata,
         );
     }
 
@@ -72,7 +77,7 @@ final class PeopleToNotifyHandlerTest extends TestCase
 
     private function createRequest(string $method, Lpa $lpa, array $postData = []): ServerRequest
     {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/instructions');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -123,13 +128,15 @@ final class PeopleToNotifyHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(1);
 
-        $form = $this->createMock(\Laminas\Form\FormInterface::class);
+        $form = $this->createStub(\Laminas\Form\FormInterface::class);
         $form->method('isValid')->willReturn(true);
         $this->formElementManager->method('get')->willReturn($form);
-        $this->metadata->expects($this->once())->method('setPeopleToNotifyConfirmed');
+        $metadata = $this->createMock(Metadata::class);
+        $metadata->expects($this->once())->method('setPeopleToNotifyConfirmed');
+        $handler = $this->createHandler($metadata);
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/instructions');
 
-        $response = $this->handler->handle($this->createRequest('POST', $lpa, ['submit' => 'Save and continue', 'version' => self::IF_MATCH_VALUE]));
+        $response = $handler->handle($this->createRequest('POST', $lpa, ['submit' => 'Save and continue', 'version' => self::IF_MATCH_VALUE]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -138,7 +145,7 @@ final class PeopleToNotifyHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(1);
 
-        $form = $this->createMock(\Laminas\Form\FormInterface::class);
+        $form = $this->createStub(\Laminas\Form\FormInterface::class);
         $form->method('isValid')->willReturn(false);
         $this->formElementManager->method('get')->willReturn($form);
         $this->urlHelper->method('generate')->willReturn('/some-url');

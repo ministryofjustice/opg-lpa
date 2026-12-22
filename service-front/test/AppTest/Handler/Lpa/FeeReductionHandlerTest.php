@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\FeeReductionForm;
 use App\Handler\Lpa\FeeReductionHandler;
 use App\Middleware\CsrfValidationMiddleware;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
-use App\Form\Lpa\FeeReductionForm;
 use App\Service\Lpa\Application as LpaApplicationService;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\JsonResponse;
@@ -22,7 +22,7 @@ use MakeShared\DataModel\Lpa\Payment\Payment;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -30,21 +30,26 @@ final class FeeReductionHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private FeeReductionForm&MockObject $form;
-    private FeeReductionHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private FeeReductionForm&Stub $form;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(FeeReductionForm::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
+        $this->form                  = $this->createForm();
+    }
 
-        $reductionOptions = $this->createMock(Radio::class);
+    private function createForm(bool $withExpectations = false): FeeReductionForm&Stub
+    {
+        $form = $withExpectations
+            ? $this->createMock(FeeReductionForm::class)
+            : $this->createStub(FeeReductionForm::class);
+
+        $reductionOptions = $this->createStub(Radio::class);
         $reductionOptions->method('getOptions')->willReturn([
             'value_options' => [
                 'reducedFeeReceivesBenefits' => ['value' => 'reducedFeeReceivesBenefits'],
@@ -55,28 +60,36 @@ final class FeeReductionHandlerTest extends TestCase
         ]);
         $reductionOptions->method('getValue')->willReturn('');
 
-        $this->form->method('get')
-            ->with('reductionOptions')
-            ->willReturn($reductionOptions);
+        $form->method('get')->willReturn($reductionOptions);
 
+        return $form;
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?UrlHelper $urlHelper = null,
+        ?FeeReductionForm $form = null,
+    ): FeeReductionHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturn($form ?? $this->form);
 
-        $this->handler = new FeeReductionHandler(
-            $this->renderer,
+        return new FeeReductionHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->lpaApplicationService,
-            $this->urlHelper,
+            $lpaApplicationService ?? $this->lpaApplicationService,
+            $urlHelper ?? $this->urlHelper,
         );
     }
 
     private function createLpa(?Payment $payment = null): Lpa
     {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
+        $lpa           = new Lpa();
+        $lpa->id       = 91333263035;
         $lpa->document = new Document();
-        $lpa->payment = $payment;
+        $lpa->payment  = $payment;
 
         return $lpa;
     }
@@ -88,7 +101,7 @@ final class FeeReductionHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/checkout');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -108,15 +121,16 @@ final class FeeReductionHandlerTest extends TestCase
 
     public function testWithNoExistingPaymentRendersFormWithoutBind(): void
     {
-        $lpa = $this->createLpa();
+        $form = $this->createForm(true);
+        $lpa  = $this->createLpa();
 
-        $this->form
+        $form
             ->expects($this->never())
             ->method('bind');
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(200, $response->getStatusCode());
@@ -124,80 +138,84 @@ final class FeeReductionHandlerTest extends TestCase
 
     public function testWithExistingPaymentReducedFeeReceivesBenefitsBindsCorrectly(): void
     {
-        $payment = new Payment();
+        $form                                = $this->createForm(true);
+        $payment                             = new Payment();
         $payment->reducedFeeReceivesBenefits = true;
-        $payment->reducedFeeAwardedDamages = true;
+        $payment->reducedFeeAwardedDamages   = true;
 
         $lpa = $this->createLpa($payment);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind')
             ->with(['reductionOptions' => 'reducedFeeReceivesBenefits']);
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testWithExistingPaymentReducedFeeUniversalCreditBindsCorrectly(): void
     {
-        $payment = new Payment();
+        $form                               = $this->createForm(true);
+        $payment                            = new Payment();
         $payment->reducedFeeUniversalCredit = true;
 
         $lpa = $this->createLpa($payment);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind')
             ->with(['reductionOptions' => 'reducedFeeUniversalCredit']);
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testWithExistingPaymentReducedFeeLowIncomeBindsCorrectly(): void
     {
-        $payment = new Payment();
+        $form                         = $this->createForm(true);
+        $payment                      = new Payment();
         $payment->reducedFeeLowIncome = true;
 
         $lpa = $this->createLpa($payment);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind')
             ->with(['reductionOptions' => 'reducedFeeLowIncome']);
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testWithExistingPaymentNotApplyBindsCorrectly(): void
     {
-        $payment = new Payment();
+        $form                                = $this->createForm(true);
+        $payment                             = new Payment();
         $payment->reducedFeeReceivesBenefits = false;
-        $payment->reducedFeeAwardedDamages = false;
-        $payment->reducedFeeUniversalCredit = false;
-        $payment->reducedFeeLowIncome = false;
+        $payment->reducedFeeAwardedDamages   = false;
+        $payment->reducedFeeUniversalCredit  = false;
+        $payment->reducedFeeLowIncome        = false;
 
         $lpa = $this->createLpa($payment);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind')
             ->with(['reductionOptions' => 'notApply']);
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -206,7 +224,8 @@ final class FeeReductionHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -226,7 +245,7 @@ final class FeeReductionHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $this->createHandler(renderer: $renderer)->handle($this->createRequest('GET', [], $lpa));
     }
 
     public function testInvalidRendersForm(): void
@@ -235,12 +254,13 @@ final class FeeReductionHandlerTest extends TestCase
 
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer)->handle(
             $this->createRequest('POST', ['reductionOptions' => 'notApply', 'version' => self::IF_MATCH_VALUE], $lpa)
         );
 
@@ -262,7 +282,7 @@ final class FeeReductionHandlerTest extends TestCase
                     'reducedFeeUniversalCredit'  => null,
                 ],
             ],
-            'reducedFeeUniversalCredit' => [
+            'reducedFeeUniversalCredit'  => [
                 'reducedFeeUniversalCredit',
                 [
                     'reducedFeeReceivesBenefits' => false,
@@ -271,7 +291,7 @@ final class FeeReductionHandlerTest extends TestCase
                     'reducedFeeUniversalCredit'  => true,
                 ],
             ],
-            'reducedFeeLowIncome' => [
+            'reducedFeeLowIncome'        => [
                 'reducedFeeLowIncome',
                 [
                     'reducedFeeReceivesBenefits' => false,
@@ -280,7 +300,7 @@ final class FeeReductionHandlerTest extends TestCase
                     'reducedFeeUniversalCredit'  => false,
                 ],
             ],
-            'notApply' => [
+            'notApply'                   => [
                 'notApply',
                 [
                     'reducedFeeReceivesBenefits' => null,
@@ -304,7 +324,8 @@ final class FeeReductionHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPayment')
             ->with(
@@ -321,7 +342,7 @@ final class FeeReductionHandlerTest extends TestCase
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/checkout');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle(
             $this->createRequest('POST', $postData, $lpa)
         );
 
@@ -345,13 +366,14 @@ final class FeeReductionHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPayment');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/checkout');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle(
             $this->createRequest('POST', $postData, $lpa)
         );
 
@@ -374,14 +396,15 @@ final class FeeReductionHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPayment')
             ->willReturn(true);
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/checkout');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle(
             $this->createRequest('POST', $postData, $lpa)
         );
 
@@ -406,7 +429,7 @@ final class FeeReductionHandlerTest extends TestCase
             'API client failed to set payment details for id: 91333263035 in FeeReductionHandler'
         );
 
-        $this->handler->handle(
+        $this->createHandler()->handle(
             $this->createRequest('POST', $postData, $lpa)
         );
     }
@@ -424,7 +447,7 @@ final class FeeReductionHandlerTest extends TestCase
             ->method('setPayment')
             ->willReturn(true);
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/checkout');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -437,7 +460,7 @@ final class FeeReductionHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/fee-reduction')
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(JsonResponse::class, $response);
     }
@@ -459,30 +482,31 @@ final class FeeReductionHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/fee-reduction')
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testDoesNotBindExistingPaymentOnPost(): void
     {
-        $payment = new Payment();
+        $form                         = $this->createForm(true);
+        $payment                      = new Payment();
         $payment->reducedFeeLowIncome = true;
 
         $lpa = $this->createLpa($payment);
 
         $postData = ['reductionOptions' => 'notApply', 'version' => self::IF_MATCH_VALUE];
 
-        $this->form
+        $form
             ->expects($this->never())
             ->method('bind');
 
-        $this->form->method('isValid')->willReturn(true);
-        $this->form->method('getData')->willReturn($postData);
+        $form->method('isValid')->willReturn(true);
+        $form->method('getData')->willReturn($postData);
 
         $this->lpaApplicationService->method('setPayment')->willReturn(true);
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/checkout');
 
-        $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $this->createHandler(form: $form)->handle($this->createRequest('POST', $postData, $lpa));
     }
 }

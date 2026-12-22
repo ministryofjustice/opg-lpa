@@ -25,7 +25,7 @@ use Mezzio\Helper\UrlHelper;
 use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -33,36 +33,46 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    /** @var \App\Form\Lpa\AttorneyForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $attorneyForm;
-    /** @var \App\Form\Lpa\TrustCorporationForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $trustForm;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private \App\Form\Lpa\AttorneyForm&Stub $attorneyForm;
+    private \App\Form\Lpa\TrustCorporationForm&Stub $trustForm;
     private PrimaryAttorneyEditHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->attorneyForm = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
-        $this->trustForm = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->attorneyForm = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
+        $this->trustForm = $this->createStub(\App\Form\Lpa\TrustCorporationForm::class);
 
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?\App\Form\Lpa\AttorneyForm $attorneyForm = null,
+        ?\App\Form\Lpa\TrustCorporationForm $trustForm = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+    ): PrimaryAttorneyEditHandler {
+        $attorneyForm ??= $this->attorneyForm;
+        $trustForm ??= $this->trustForm;
+
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager->method('get')
-            ->willReturnCallback(function (string $name): mixed {
+            ->willReturnCallback(function (string $name) use ($attorneyForm, $trustForm): mixed {
                 if ($name === 'App\Form\Lpa\TrustCorporationForm') {
-                    return $this->trustForm;
+                    return $trustForm;
                 }
-                return $this->attorneyForm;
+                return $attorneyForm;
             });
 
-        $this->handler = new PrimaryAttorneyEditHandler(
-            $this->renderer,
+        return new PrimaryAttorneyEditHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->lpaApplicationService,
+            $lpaApplicationService ?? $this->lpaApplicationService,
             $this->urlHelper,
         );
     }
@@ -114,7 +124,7 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpaWithAttorney($this->createHumanAttorney());
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/how-primary-attorneys-make-decision');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -141,10 +151,12 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
 
     public function testGetWithHumanAttorneyBindsDataAndRendersPersonForm(): void
     {
-        $this->attorneyForm->expects($this->once())->method('bind');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $attorneyForm = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $attorneyForm->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -153,19 +165,21 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler($renderer, $attorneyForm)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testGetWithTrustAttorneyRendersTrustForm(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $trustForm = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
         $lpa = $this->createLpaWithAttorney($this->createTrustAttorney());
 
-        $this->trustForm->expects($this->once())->method('bind');
+        $trustForm->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -174,7 +188,7 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler($renderer, null, $trustForm)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -189,19 +203,20 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
 
     public function testPostValidFormUpdatesAndRedirects(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->attorneyForm->method('isValid')->willReturn(true);
         $this->attorneyForm->method('getModelDataFromValidatedForm')->willReturn([
             'name' => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Attorney'],
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorney')
             ->willReturn(true);
 
         $this->urlHelper->method('generate')->willReturn('/next-route');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(null, null, null, $lpaApplicationService)->handle(
             $this->createRequest('POST', ['name-first' => 'Updated', 'version' => self::IF_MATCH_VALUE])
         );
 
@@ -244,12 +259,13 @@ final class PrimaryAttorneyEditHandlerTest extends TestCase
 
     public function testPostInvalidFormRendersForm(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->attorneyForm->method('isValid')->willReturn(false);
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
-        $this->renderer->expects($this->once())->method('render')->willReturn('rendered-html');
+        $renderer->expects($this->once())->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler($renderer)->handle(
             $this->createRequest('POST', ['name-first' => '', 'version' => self::IF_MATCH_VALUE])
         );
 

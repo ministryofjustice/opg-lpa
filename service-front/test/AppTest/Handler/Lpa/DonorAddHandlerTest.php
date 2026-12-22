@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\DonorForm;
 use App\Handler\Lpa\DonorAddHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -28,11 +29,12 @@ use RuntimeException;
 
 final class DonorAddHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface $renderer;
+    private FormElementManager $formElementManager;
+    private LpaApplicationService $lpaApplicationService;
+    private UrlHelper $urlHelper;
+    private DonorForm $form;
+    private ActorReuseDetailsService $reuseService;
     private DonorAddHandler $handler;
 
     private array $postData = [
@@ -45,21 +47,53 @@ final class DonorAddHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $actorReuseDetailsService = $this->createStub(ActorReuseDetailsService::class);
         $actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
-        $this->form = $this->createMock(\App\Form\Lpa\DonorForm::class);
-        $this->formElementManager->method('get')->willReturn($this->form);
-        $this->handler = new DonorAddHandler(
+        $this->form = $this->createStub(DonorForm::class);
+        $this->formElementManager->method('get')->willReturnCallback(fn(): DonorForm => $this->form);
+        $this->reuseService = $actorReuseDetailsService;
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(?ActorReuseDetailsService $reuseService = null): DonorAddHandler
+    {
+        return new DonorAddHandler(
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
-            $actorReuseDetailsService,
+            $reuseService ?? $this->reuseService,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockLpaApplicationService(): MockObject&LpaApplicationService
+    {
+        $mock = $this->createMock(LpaApplicationService::class);
+        $this->lpaApplicationService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockForm(): MockObject&DonorForm
+    {
+        $mock = $this->createMock(DonorForm::class);
+        $this->form = $mock;
+
+        return $mock;
     }
 
     private function createLpa(?Donor $donor = null): Lpa
@@ -86,7 +120,7 @@ final class DonorAddHandlerTest extends TestCase
         bool $isXhr = false,
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-lpa-starts');
         $flowChecker->method('getRouteOptions')->willReturn([]);
         $request = (new ServerRequest())
@@ -114,23 +148,16 @@ final class DonorAddHandlerTest extends TestCase
 
     private function createHandlerWithReuseDetails(array $reuseDetails): DonorAddHandler
     {
-        $reuseService = $this->createMock(ActorReuseDetailsService::class);
+        $reuseService = $this->createStub(ActorReuseDetailsService::class);
         $reuseService->method('getActorReuseDetails')->willReturn($reuseDetails);
 
-        return new DonorAddHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->lpaApplicationService,
-            $this->urlHelper,
-            $reuseService,
-        );
+        return $this->buildHandler($reuseService);
     }
 
     public function testGetWithOneReuseOptionShowsUseMyDetailsLink(): void
     {
-        $handler = $this->createHandlerWithReuseDetails([['label' => 'Me', 'data' => []]]);
         $this->urlHelper->method('generate')->willReturn('/url');
-        $this->renderer->expects($this->once())->method('render')
+        $this->mockRenderer()->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/donor/form.twig', $this->callback(
                 function (array $vars): bool {
                     $this->assertTrue($vars['displayReuseSessionUserLink']);
@@ -139,18 +166,19 @@ final class DonorAddHandlerTest extends TestCase
             ))
             ->willReturn('html');
 
+        $handler = $this->createHandlerWithReuseDetails([['label' => 'Me', 'data' => []]]);
         $response = $handler->handle($this->createRequest());
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testGetWithMultipleReuseOptionsRedirectsToReuseDetails(): void
     {
+        $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/reuse-details');
+
         $handler = $this->createHandlerWithReuseDetails([
             ['label' => 'Me', 'data' => []],
             ['label' => 'Other', 'data' => []],
         ]);
-        $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/reuse-details');
-
         $response = $handler->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
@@ -165,7 +193,7 @@ final class DonorAddHandlerTest extends TestCase
                 default => '/lpa/91333263035/donor',
             }
         );
-        $this->renderer->expects($this->once())->method('render')
+        $this->mockRenderer()->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/donor/form.twig', $this->callback(
                 fn(array $vars) => isset($vars['form'])
                     && $vars['cancelUrl'] === '/lpa/91333263035/donor'
@@ -184,7 +212,7 @@ final class DonorAddHandlerTest extends TestCase
                 default => '/lpa/91333263035/donor',
             }
         );
-        $this->renderer->expects($this->once())->method('render')
+        $this->mockRenderer()->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/donor/form.twig', $this->callback(
                 function (array $vars): bool {
                     $this->assertArrayHasKey('form', $vars);
@@ -202,20 +230,20 @@ final class DonorAddHandlerTest extends TestCase
     {
         $this->form->method('isValid')->willReturn(false);
         $this->urlHelper->method('generate')->willReturn('/url');
-        $this->renderer->expects($this->once())->method('render')->willReturn('html');
+        $this->mockRenderer()->expects($this->once())->method('render')->willReturn('html');
         $response = $this->handler->handle($this->createRequest('POST', $this->postData));
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostUseMyDetailsPrefillsFormAndRenders(): void
     {
+        $this->urlHelper->method('generate')->willReturn('/url');
+        $this->mockForm()->expects($this->once())->method('setData')->with($this->postData);
+        $this->mockRenderer()->expects($this->once())->method('render')->willReturn('html');
+
         $handler = $this->createHandlerWithReuseDetails([
             ['label' => 'Me', 'data' => $this->postData],
         ]);
-        $this->urlHelper->method('generate')->willReturn('/url');
-        $this->form->expects($this->once())->method('setData')->with($this->postData);
-        $this->renderer->expects($this->once())->method('render')->willReturn('html');
-
         $response = $handler->handle($this->createRequest('POST', ['reuse-details' => '0']));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
@@ -242,7 +270,7 @@ final class DonorAddHandlerTest extends TestCase
                 default => '/url',
             }
         );
-        $this->lpaApplicationService->expects($this->once())->method('setDonor')->willReturn(true);
+        $this->mockLpaApplicationService()->expects($this->once())->method('setDonor')->willReturn(true);
         $response = $this->handler->handle($this->createRequest('POST', $this->postData));
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -252,7 +280,7 @@ final class DonorAddHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postData);
         $this->urlHelper->method('generate')->willReturn('/url');
-        $this->lpaApplicationService->expects($this->once())->method('setDonor')->willReturn(true);
+        $this->mockLpaApplicationService()->expects($this->once())->method('setDonor')->willReturn(true);
         $response = $this->handler->handle($this->createRequest('POST', $this->postData, null, true));
         $this->assertInstanceOf(JsonResponse::class, $response);
         $body = json_decode($response->getBody()->__toString(), true);

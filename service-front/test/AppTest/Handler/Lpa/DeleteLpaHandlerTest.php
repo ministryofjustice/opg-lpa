@@ -12,20 +12,26 @@ use Laminas\Diactoros\ServerRequest;
 use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessagesInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class DeleteLpaHandlerTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private FlashMessagesInterface&MockObject $flash;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private FlashMessagesInterface&Stub $flash;
     private DeleteLpaHandler $handler;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->flash                 = $this->createStub(FlashMessagesInterface::class);
 
-        $this->handler = new DeleteLpaHandler($this->lpaApplicationService);
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): DeleteLpaHandler
+    {
+        return new DeleteLpaHandler($this->lpaApplicationService);
     }
 
     private function createRequest(?string $page = null): ServerRequest
@@ -42,15 +48,29 @@ final class DeleteLpaHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testRedirectsToDashboardWhenDeleteSucceedsWithoutPage(): void
     {
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $flash                 = $this->mockProperty('flash', FlashMessagesInterface::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('deleteApplication')
             ->with('123')
             ->willReturn(true);
 
-        $this->flash->expects($this->never())->method('flash');
+        $flash->expects($this->never())->method('flash');
 
         $response = $this->handler->handle($this->createRequest());
 
@@ -60,8 +80,9 @@ final class DeleteLpaHandlerTest extends TestCase
 
     public function testRedirectsToDashboardPageWhenDeleteSucceedsWithPage(): void
     {
+        $flash = $this->mockProperty('flash', FlashMessagesInterface::class);
         $this->lpaApplicationService->method('deleteApplication')->willReturn(true);
-        $this->flash->expects($this->never())->method('flash');
+        $flash->expects($this->never())->method('flash');
 
         $response = $this->handler->handle($this->createRequest('2'));
 
@@ -71,13 +92,15 @@ final class DeleteLpaHandlerTest extends TestCase
 
     public function testFlashesErrorAndRedirectsToDashboardWhenDeleteFails(): void
     {
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $flash                 = $this->mockProperty('flash', FlashMessagesInterface::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('deleteApplication')
             ->with('123')
             ->willReturn(false);
 
-        $this->flash
+        $flash
             ->expects($this->once())
             ->method('flash')
             ->with(FlashMessenger::ERROR, ['LPA could not be deleted']);

@@ -14,30 +14,39 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Form\FormElementManager;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class RegisterHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private UserService&MockObject $userService;
-    private LoggerInterface&MockObject $logger;
+    private TemplateRendererInterface&Stub $renderer;
+    private FormElementManager&Stub $formElementManager;
+    private UserService&Stub $userService;
+    private LoggerInterface&Stub $logger;
     private RegisterHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->userService = $this->createMock(UserService::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->userService = $this->createStub(UserService::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
 
-        $this->handler = new RegisterHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->userService,
-            $this->logger,
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?FormElementManager $formElementManager = null,
+        ?UserService $userService = null,
+        ?LoggerInterface $logger = null,
+    ): RegisterHandler {
+        return new RegisterHandler(
+            $renderer ?? $this->renderer,
+            $formElementManager ?? $this->formElementManager,
+            $userService ?? $this->userService,
+            $logger ?? $this->logger,
         );
     }
 
@@ -66,12 +75,13 @@ final class RegisterHandlerTest extends TestCase
         $request = (new ServerRequest([], [], '/signup', 'GET'))
             ->withAttribute(RequestAttribute::IDENTITY, $identity);
 
-        $this->logger
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
             ->expects($this->once())
             ->method('info')
             ->with('Authenticated user attempted to access registration page');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(null, null, null, $logger)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
@@ -83,17 +93,19 @@ final class RegisterHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::IDENTITY, null);
 
         $form = $this->createMock(Registration::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $form->expects($this->once())
             ->method('setAttribute')
             ->with('action', '/signup');
 
-        $this->formElementManager
+        $formElementManager
             ->expects($this->once())
             ->method('get')
             ->with(Registration::class)
             ->willReturn($form);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/index.twig', $this->callback(
@@ -106,7 +118,7 @@ final class RegisterHandlerTest extends TestCase
             ))
             ->willReturn('<html>Registration Form</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($renderer, $formElementManager)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -124,8 +136,8 @@ final class RegisterHandlerTest extends TestCase
             ]);
 
         $registrationForm = $this->createMock(Registration::class);
-        $registrationForm->method('setAttribute')->with('action', '/signup');
-        $registrationForm->method('setData')->with($request->getParsedBody());
+        $registrationForm->expects($this->atLeastOnce())->method('setAttribute')->with('action', '/signup');
+        $registrationForm->expects($this->atLeastOnce())->method('setData')->with($request->getParsedBody());
         $registrationForm->method('isValid')->willReturn(true);
         $registrationForm->method('getData')->willReturn([
             'email'    => 'test@example.com',
@@ -149,9 +161,14 @@ final class RegisterHandlerTest extends TestCase
             }
         );
 
-        $this->userService->method('registerAccount')->with('test@example.com', 'SecurePass123!')->willReturn(true);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $userService = $this->createMock(UserService::class);
+        $userService->expects($this->atLeastOnce())
+            ->method('registerAccount')
+            ->with('test@example.com', 'SecurePass123!')
+            ->willReturn(true);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/email-sent.twig', $this->callback(
@@ -167,7 +184,7 @@ final class RegisterHandlerTest extends TestCase
             ))
             ->willReturn('<html>Email Sent</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($renderer, null, $userService)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -178,7 +195,7 @@ final class RegisterHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => 'test@example.com', 'password' => 'SecurePass123!']);
 
-        $registrationForm = $this->createMock(Registration::class);
+        $registrationForm = $this->createStub(Registration::class);
         $registrationForm->method('isValid')->willReturn(true);
         $registrationForm->method('getData')->willReturn(['email' => 'test@example.com', 'password' => 'SecurePass123!']);
 
@@ -194,11 +211,13 @@ final class RegisterHandlerTest extends TestCase
 
         $this->userService->method('registerAccount')->willReturn('address-already-registered');
 
-        $this->renderer->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->atLeastOnce())
+            ->method('render')
             ->with('application/general/register/email-sent.twig', $this->anything())
             ->willReturn('<html>Email Sent</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -209,14 +228,15 @@ final class RegisterHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => 'test@example.com', 'password' => 'SecurePass123!']);
 
-        $form = $this->createMock(Registration::class);
+        $form = $this->createStub(Registration::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getData')->willReturn(['email' => 'test@example.com', 'password' => 'SecurePass123!']);
 
-        $this->formElementManager->method('get')->with(Registration::class)->willReturn($form);
+        $this->formElementManager->method('get')->willReturnMap([[Registration::class, null, $form]]);
         $this->userService->method('registerAccount')->willReturn('api-error');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/index.twig', $this->callback(
@@ -232,7 +252,7 @@ final class RegisterHandlerTest extends TestCase
             ))
             ->willReturn('<html>Error</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -243,11 +263,13 @@ final class RegisterHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => 'invalid-email', 'password' => 'short']);
 
-        $form = $this->createMock(Registration::class);
+        $form = $this->createStub(Registration::class);
         $form->method('isValid')->willReturn(false);
-        $this->formElementManager->method('get')->with(Registration::class)->willReturn($form);
+        $this->formElementManager->method('get')->willReturnMap([[Registration::class, null, $form]]);
 
-        $this->renderer->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->atLeastOnce())
+            ->method('render')
             ->with('application/general/register/index.twig', $this->callback(
                 function ($data) use ($form): bool {
                     $this->assertArrayHasKey('form', $data);
@@ -258,7 +280,7 @@ final class RegisterHandlerTest extends TestCase
             ))
             ->willReturn('<html>Form with Errors</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

@@ -30,12 +30,14 @@ use RuntimeException;
 
 final class ReuseDetailsHandlerTest extends TestCase
 {
-    private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&ActorReuseDetailsService $actorReuseDetailsService;
-    private MockObject&ReuseDetailsForm $form;
-    private MockObject&CorrespondentForm $correspondentForm;
-    private MockObject&CorrespondenceSetService $correspondenceSetService;
-    private MockObject&LoggerInterface $logger;
+    private TemplateRendererInterface $renderer;
+    private ActorReuseDetailsService $actorReuseDetailsService;
+    private ReuseDetailsForm $form;
+    private CorrespondentForm $correspondentForm;
+    private CorrespondenceSetService $correspondenceSetService;
+    private LoggerInterface $logger;
+    private FormElementManager $formElementManager;
+    private UrlHelper $urlHelper;
     private ReuseDetailsHandler $handler;
 
     private array $reuseDetails = [
@@ -45,27 +47,62 @@ final class ReuseDetailsHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $urlHelper = $this->createMock(UrlHelper::class);
-        $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
-        $this->form = $this->createMock(ReuseDetailsForm::class);
-        $this->correspondentForm = $this->createMock(CorrespondentForm::class);
-        $this->correspondenceSetService = $this->createMock(CorrespondenceSetService::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->actorReuseDetailsService = $this->createStub(ActorReuseDetailsService::class);
+        $this->form = $this->createStub(ReuseDetailsForm::class);
+        $this->correspondentForm = $this->createStub(CorrespondentForm::class);
+        $this->correspondenceSetService = $this->createStub(CorrespondenceSetService::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
 
-        $formElementManager->method('get')
-            ->willReturnOnConsecutiveCalls($this->form, $this->correspondentForm);
-        $urlHelper->method('generate')->willReturn('/lpa/123/reuse-details');
+        $formCalls = 0;
+        $this->formElementManager->method('get')
+            ->willReturnCallback(function () use (&$formCalls) {
+                return $formCalls++ === 0 ? $this->form : $this->correspondentForm;
+            });
+        $this->urlHelper->method('generate')->willReturn('/lpa/123/reuse-details');
 
-        $this->handler = new ReuseDetailsHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): ReuseDetailsHandler
+    {
+        return new ReuseDetailsHandler(
             $this->renderer,
-            $formElementManager,
-            $urlHelper,
+            $this->formElementManager,
+            $this->urlHelper,
             $this->actorReuseDetailsService,
             $this->correspondenceSetService,
             $this->logger,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockActorReuseDetailsService(): MockObject&ActorReuseDetailsService
+    {
+        $mock = $this->createMock(ActorReuseDetailsService::class);
+        $this->actorReuseDetailsService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockLogger(): MockObject&LoggerInterface
+    {
+        $mock = $this->createMock(LoggerInterface::class);
+        $this->logger = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
     }
 
     private function createLpa(): Lpa
@@ -84,7 +121,7 @@ final class ReuseDetailsHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -123,16 +160,18 @@ final class ReuseDetailsHandlerTest extends TestCase
 
     public function testGetRendersFormForNonCorrespondent(): void
     {
-        $this->actorReuseDetailsService
+        $actorReuseDetailsService = $this->mockActorReuseDetailsService();
+
+        $actorReuseDetailsService
             ->expects($this->once())
             ->method('getActorReuseDetails')
             ->willReturn($this->reuseDetails);
 
-        $this->actorReuseDetailsService
+        $actorReuseDetailsService
             ->expects($this->never())
             ->method('getCorrespondentReuseDetails');
 
-        $this->renderer->expects($this->once())
+        $this->mockRenderer()->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/reuse-details/index.twig',
@@ -153,12 +192,14 @@ final class ReuseDetailsHandlerTest extends TestCase
 
     public function testGetRendersFormForCorrespondent(): void
     {
-        $this->actorReuseDetailsService
+        $actorReuseDetailsService = $this->mockActorReuseDetailsService();
+
+        $actorReuseDetailsService
             ->expects($this->once())
             ->method('getCorrespondentReuseDetails')
             ->willReturn($this->reuseDetails);
 
-        $this->actorReuseDetailsService
+        $actorReuseDetailsService
             ->expects($this->never())
             ->method('getActorReuseDetails');
 
@@ -179,7 +220,7 @@ final class ReuseDetailsHandlerTest extends TestCase
     {
         $this->actorReuseDetailsService->method('getActorReuseDetails')->willReturn($this->reuseDetails);
 
-        $this->renderer->expects($this->once())
+        $this->mockRenderer()->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/reuse-details/index.twig',
@@ -242,7 +283,7 @@ final class ReuseDetailsHandlerTest extends TestCase
     #[DataProvider('offSiteCallingUrlDataProvider')]
     public function testOffSiteCallingUrlIsRejected(string $callingUrl): void
     {
-        $this->logger->expects($this->once())
+        $this->mockLogger()->expects($this->once())
             ->method('warning')
             ->with('lpa.reuse_details.calling_url_rejected', $this->anything());
 

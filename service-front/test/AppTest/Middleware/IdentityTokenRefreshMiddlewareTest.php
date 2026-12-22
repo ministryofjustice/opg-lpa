@@ -18,27 +18,43 @@ use Laminas\Diactoros\ServerRequest;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
 final class IdentityTokenRefreshMiddlewareTest extends TestCase
 {
-    private AuthenticationService&MockObject $authService;
-    private UserService&MockObject $userService;
-    private MezzioSessionStorage&MockObject $storage;
-    private ApiClient&MockObject $apiClient;
-    private SessionInterface&MockObject $session;
+    private AuthenticationService&Stub $authService;
+    private UserService&Stub $userService;
+    private MezzioSessionStorage&Stub $storage;
+    private ApiClient&Stub $apiClient;
+    private SessionInterface&Stub $session;
     private IdentityTokenRefreshMiddleware $middleware;
 
     protected function setUp(): void
     {
-        $this->authService = $this->createMock(AuthenticationService::class);
-        $this->userService = $this->createMock(UserService::class);
-        $this->storage = $this->createMock(MezzioSessionStorage::class);
-        $this->apiClient = $this->createMock(ApiClient::class);
-        $this->session = $this->createMock(SessionInterface::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->authService = in_array('authService', $mocks, true)
+            ? $this->createMock(AuthenticationService::class)
+            : $this->createStub(AuthenticationService::class);
+        $this->userService = in_array('userService', $mocks, true)
+            ? $this->createMock(UserService::class)
+            : $this->createStub(UserService::class);
+        $this->storage = in_array('storage', $mocks, true)
+            ? $this->createMock(MezzioSessionStorage::class)
+            : $this->createStub(MezzioSessionStorage::class);
+        $this->apiClient = in_array('apiClient', $mocks, true)
+            ? $this->createMock(ApiClient::class)
+            : $this->createStub(ApiClient::class);
+        $this->session = in_array('session', $mocks, true)
+            ? $this->createMock(SessionInterface::class)
+            : $this->createStub(SessionInterface::class);
 
         $this->middleware = new IdentityTokenRefreshMiddleware(
             $this->authService,
@@ -51,7 +67,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     private function makeHandler(): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn(new Response());
         return $handler;
     }
@@ -79,6 +95,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
     #[DataProvider('skipProvider')]
     public function testSkipsRefreshForPingsAndHealthChecks(string $uri): void
     {
+        $this->buildFixtures(['authService', 'storage']);
         $this->authService->expects($this->never())->method('getIdentity');
         $this->storage->expects($this->never())->method('setSession');
 
@@ -88,6 +105,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testSetsSessionOnStorageAndPropagatesToken(): void
     {
+        $this->buildFixtures(['storage', 'apiClient']);
         $identity = $this->makeIdentity();
 
         $this->storage->expects($this->once())->method('setSession')->with($this->session);
@@ -100,6 +118,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testDoesNothingWhenNoIdentityAfterRefresh(): void
     {
+        $this->buildFixtures(['authService', 'userService']);
         $this->storage->method('read')->willReturn(null);
         $this->authService->expects($this->once())->method('getIdentity')->willReturn(null);
         $this->userService->expects($this->never())->method('getTokenInfo');
@@ -109,6 +128,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testSkipsTokenUpdateForSessionStatePath(): void
     {
+        $this->buildFixtures(['authService', 'userService']);
         $this->storage->method('read')->willReturn(null);
         $this->authService->expects($this->once())->method('getIdentity')->willReturn(null);
         $this->userService->expects($this->never())->method('getTokenInfo');
@@ -119,6 +139,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testUpdatesTokenExpiryOnSuccess(): void
     {
+        $this->buildFixtures(['authService', 'userService', 'storage']);
         $identity = $this->makeIdentity();
 
         $this->storage->method('read')->willReturn($identity);
@@ -138,6 +159,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testClearsIdentityOnNonSuccessResponse(): void
     {
+        $this->buildFixtures(['authService', 'userService', 'session']);
         $identity = $this->makeIdentity();
 
         $this->storage->method('read')->willReturn($identity);
@@ -154,6 +176,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testRecordsFailureCodeInSessionOn500(): void
     {
+        $this->buildFixtures(['authService', 'userService', 'session']);
         $identity = $this->makeIdentity();
 
         $this->storage->method('read')->willReturn($identity);
@@ -173,6 +196,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testDoesNotSetSessionKeyWhenFailureCodeBelow500(): void
     {
+        $this->buildFixtures(['session']);
         $identity = $this->makeIdentity();
 
         $this->storage->method('read')->willReturn($identity);
@@ -187,6 +211,7 @@ final class IdentityTokenRefreshMiddlewareTest extends TestCase
 
     public function testClearsIdentityOnApiException(): void
     {
+        $this->buildFixtures(['authService', 'userService']);
         $identity = $this->makeIdentity();
 
         $this->storage->method('read')->willReturn($identity);

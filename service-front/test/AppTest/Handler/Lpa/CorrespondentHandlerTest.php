@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\CorrespondenceForm;
 use App\Handler\Lpa\CorrespondentHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -30,33 +31,66 @@ final class CorrespondentHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private MockObject $form;
+    private TemplateRendererInterface $renderer;
+    private LpaApplicationService $lpaApplicationService;
+    private CorrespondenceForm $form;
+    private FormElementManager $formElementManager;
+    private UrlHelper $urlHelper;
     private CorrespondentHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\CorrespondenceForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->form = $this->createStub(CorrespondenceForm::class);
 
-        $formElementManager
+        $this->formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturnCallback(fn(): CorrespondenceForm => $this->form);
 
-        $urlHelper
+        $this->urlHelper
             ->method('generate')
             ->willReturn('/lpa/123/correspondent');
 
-        $this->handler = new CorrespondentHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): CorrespondentHandler
+    {
+        return new CorrespondentHandler(
             $this->renderer,
-            $formElementManager,
+            $this->formElementManager,
             $this->lpaApplicationService,
-            $urlHelper,
+            $this->urlHelper,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockLpaApplicationService(): MockObject&LpaApplicationService
+    {
+        $mock = $this->createMock(LpaApplicationService::class);
+        $this->lpaApplicationService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockForm(): MockObject&CorrespondenceForm
+    {
+        $mock = $this->createMock(CorrespondenceForm::class);
+        $this->form = $mock;
+
+        return $mock;
     }
 
     private function createLpa(
@@ -100,7 +134,7 @@ final class CorrespondentHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa($this->createCorrespondence());
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -119,7 +153,7 @@ final class CorrespondentHandlerTest extends TestCase
 
     public function testGetRendersIndexTemplate(): void
     {
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with('application/authenticated/lpa/correspondent/index.twig', $this->anything())
@@ -139,7 +173,7 @@ final class CorrespondentHandlerTest extends TestCase
 
         $lpa = $this->createLpa($correspondence);
 
-        $this->form
+        $this->mockForm()
             ->expects($this->once())
             ->method('bind');
 
@@ -152,7 +186,7 @@ final class CorrespondentHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(null, Correspondence::WHO_DONOR);
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -181,7 +215,7 @@ final class CorrespondentHandlerTest extends TestCase
             ],
         ]);
 
-        $this->lpaApplicationService
+        $this->mockLpaApplicationService()
             ->expects($this->once())
             ->method('setCorrespondent')
             ->willReturn(true);
@@ -195,7 +229,7 @@ final class CorrespondentHandlerTest extends TestCase
     {
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->willReturn('<html></html>');
@@ -236,7 +270,7 @@ final class CorrespondentHandlerTest extends TestCase
 
         $lpa = $this->createLpa($correspondence);
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -259,7 +293,7 @@ final class CorrespondentHandlerTest extends TestCase
 
         $lpa = $this->createLpa($correspondence);
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with(

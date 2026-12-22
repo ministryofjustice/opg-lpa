@@ -13,17 +13,40 @@ use Laminas\Authentication\Adapter\Exception\RuntimeException;
 use Laminas\Authentication\Result;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+
+use function json_encode;
+
+use const JSON_THROW_ON_ERROR;
 
 final class LpaAuthAdapterTest extends TestCase
 {
-    private Client&MockObject $client;
+    private Client&Stub $client;
     private LpaAuthAdapter $adapter;
 
     protected function setUp(): void
     {
-        $this->client = $this->createMock(Client::class);
-        $this->adapter = new LpaAuthAdapter($this->client);
+        $this->client  = $this->createStub(Client::class);
+        $this->adapter = $this->buildAdapter();
+    }
+
+    private function buildAdapter(): LpaAuthAdapter
+    {
+        return new LpaAuthAdapter($this->client);
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->adapter     = $this->buildAdapter();
+
+        return $mock;
     }
 
     public function testSetEmailNormalisesValueAndReturnsSameInstance(): void
@@ -31,7 +54,7 @@ final class LpaAuthAdapterTest extends TestCase
         $result = $this->adapter->setEmail('  TEST@Example.COM ');
 
         $this->assertSame($this->adapter, $result);
-        $this->assertSame('test@example.com', (new \ReflectionProperty($this->adapter, 'email'))->getValue($this->adapter));
+        $this->assertSame('test@example.com', (new ReflectionProperty($this->adapter, 'email'))->getValue($this->adapter));
     }
 
     public function testSetPasswordStoresValueAndReturnsSameInstance(): void
@@ -39,7 +62,7 @@ final class LpaAuthAdapterTest extends TestCase
         $result = $this->adapter->setPassword('secret');  // pragma: allowlist secret
 
         $this->assertSame($this->adapter, $result);
-        $this->assertSame('secret', (new \ReflectionProperty($this->adapter, 'password'))->getValue($this->adapter));
+        $this->assertSame('secret', (new ReflectionProperty($this->adapter, 'password'))->getValue($this->adapter));
     }
 
     public function testAuthenticateThrowsWhenEmailMissing(): void
@@ -64,19 +87,20 @@ final class LpaAuthAdapterTest extends TestCase
 
     public function testAuthenticateReturnsSuccessResultWithIdentityAndMessage(): void
     {
+        $client = $this->mockProperty('client', Client::class);
         $this->adapter->setEmail(' TEST@example.com ')->setPassword('secret');
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/authenticate', [
                 'username' => 'test@example.com',
-                'password' => 'secret',  // pragma: allowlist secret
+                'password' => 'secret', // pragma: allowlist secret
             ])
             ->willReturn([
-                'userId' => 'user-123',
-                'token' => 'token-abc',
-                'expiresIn' => 900,
-                'last_login' => '2024-05-10T12:34:56+00:00',
+                'userId'                 => 'user-123',
+                'token'                  => 'token-abc',
+                'expiresIn'              => 900,
+                'last_login'             => '2024-05-10T12:34:56+00:00',
                 'inactivityFlagsCleared' => true,
             ]);
 
@@ -92,15 +116,16 @@ final class LpaAuthAdapterTest extends TestCase
 
     public function testAuthenticateReturnsCredentialFailureForUnauthenticatedResponseAndClearsPassword(): void
     {
+        $client = $this->mockProperty('client', Client::class);
         $this->adapter->setEmail('test@example.com')->setPassword('secret');  // pragma: allowlist secret
-        $this->client->expects($this->once())->method('httpPost')->willReturn([]);
+        $client->expects($this->once())->method('httpPost')->willReturn([]);
 
         $result = $this->adapter->authenticate();
 
         $this->assertSame(Result::FAILURE_CREDENTIAL_INVALID, $result->getCode());
         $this->assertSame([null], $result->getMessages());
         $this->assertNull($result->getIdentity());
-        $this->assertNull((new \ReflectionProperty($this->adapter, 'password'))->getValue($this->adapter));
+        $this->assertNull((new ReflectionProperty($this->adapter, 'password'))->getValue($this->adapter));
     }
 
     public function testAuthenticateReturnsGeneralFailureForServerError(): void
@@ -129,7 +154,7 @@ final class LpaAuthAdapterTest extends TestCase
     public static function authenticationFailureProvider(): array
     {
         return [
-            'locked account' => ['account-locked/max-login-attempts', 'locked'],
+            'locked account'   => ['account-locked/max-login-attempts', 'locked'],
             'inactive account' => ['account-not-active', 'not-activated'],
             'other auth error' => ['anything-else', 'authentication-failed'],
         ];
@@ -137,7 +162,8 @@ final class LpaAuthAdapterTest extends TestCase
 
     public function testGetSessionExpiryReturnsApiResponse(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->mockProperty('client', Client::class);
+        $client->expects($this->once())
             ->method('httpGet')
             ->with('/v2/session-expiry', [], true, true, ['CheckedToken' => 'token-abc'])
             ->willReturn(['valid' => true, 'remainingSeconds' => 120]);
@@ -154,7 +180,8 @@ final class LpaAuthAdapterTest extends TestCase
 
     public function testSetSessionExpiryReturnsApiResponse(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->mockProperty('client', Client::class);
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/session-set-expiry', ['expireInSeconds' => 600], ['CheckedToken' => 'token-abc'])
             ->willReturn(['valid' => true, 'remainingSeconds' => 600]);

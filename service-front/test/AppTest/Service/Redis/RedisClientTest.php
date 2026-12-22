@@ -6,6 +6,7 @@ namespace AppTest\Service\Redis;
 
 use App\Service\Redis\RedisClient;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Redis;
@@ -13,34 +14,53 @@ use RedisException;
 
 final class RedisClientTest extends TestCase
 {
-    private const HOST = 'tls://cache.example.com';
-    private const PORT = 6379;
+    private const HOST  = 'tls://cache.example.com';
+    private const PORT  = 6379;
     private const TOKEN = 'secret-token';
-    private const TTL = 10800;
+    private const TTL   = 10800;
 
-    private Redis&MockObject $redis;
-    private LoggerInterface&MockObject $logger;
+    private Redis&Stub $redis;
+    private LoggerInterface&Stub $logger;
     private RedisClient $client;
 
     protected function setUp(): void
     {
-        $this->redis = $this->createMock(Redis::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->client = new RedisClient(self::TTL, $this->redis, self::HOST, self::PORT, self::TOKEN, $this->logger);
+        $this->redis  = $this->createStub(Redis::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
+        $this->client = $this->buildClient();
+    }
+
+    private function buildClient(): RedisClient
+    {
+        return new RedisClient(self::TTL, $this->redis, self::HOST, self::PORT, self::TOKEN, $this->logger);
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->client      = $this->buildClient();
+
+        return $mock;
     }
 
     public function testOpenConnectsThenAuthenticates(): void
     {
-        $this->redis->expects($this->once())->method('connect')->with(self::HOST, self::PORT)->willReturn(true);
-        $this->redis->expects($this->once())->method('auth')->with(self::TOKEN)->willReturn(true);
+        $redis = $this->mockProperty('redis', Redis::class);
+        $redis->expects($this->once())->method('connect')->with(self::HOST, self::PORT)->willReturn(true);
+        $redis->expects($this->once())->method('auth')->with(self::TOKEN)->willReturn(true);
 
         $this->assertTrue($this->client->open());
     }
 
     public function testOpenReturnsFalseAndSkipsAuthWhenConnectFails(): void
     {
-        $this->redis->method('connect')->willReturn(false);
-        $this->redis->expects($this->never())->method('auth');
+        $redis = $this->mockProperty('redis', Redis::class);
+        $redis->method('connect')->willReturn(false);
+        $redis->expects($this->never())->method('auth');
 
         $this->assertFalse($this->client->open());
     }
@@ -55,9 +75,10 @@ final class RedisClientTest extends TestCase
 
     public function testOpenLogsAndReturnsFalseWhenConnectThrows(): void
     {
+        $logger    = $this->mockProperty('logger', LoggerInterface::class);
         $exception = new RedisException('an error');
         $this->redis->method('connect')->willThrowException($exception);
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('error')
             ->with('Unable to connect to Redis Server', [
                 'exception' => $exception,
@@ -70,23 +91,26 @@ final class RedisClientTest extends TestCase
 
     public function testOpenLogsAndReturnsFalseWhenAuthThrows(): void
     {
+        $logger = $this->mockProperty('logger', LoggerInterface::class);
         $this->redis->method('connect')->willReturn(true);
         $this->redis->method('auth')->willThrowException(new RedisException('some auth error'));
-        $this->logger->expects($this->once())->method('error');
+        $logger->expects($this->once())->method('error');
 
         $this->assertFalse($this->client->open());
     }
 
     public function testCloseDelegates(): void
     {
-        $this->redis->expects($this->once())->method('close')->willReturn(true);
+        $redis = $this->mockProperty('redis', Redis::class);
+        $redis->expects($this->once())->method('close')->willReturn(true);
 
         $this->assertTrue($this->client->close());
     }
 
     public function testReadReturnsStoredData(): void
     {
-        $this->redis->expects($this->once())->method('get')->with('session-id')->willReturn('payload');
+        $redis = $this->mockProperty('redis', Redis::class);
+        $redis->expects($this->once())->method('get')->with('session-id')->willReturn('payload');
 
         $this->assertSame('payload', $this->client->read('session-id'));
     }
@@ -100,7 +124,8 @@ final class RedisClientTest extends TestCase
 
     public function testWriteStoresWithTtl(): void
     {
-        $this->redis->expects($this->once())
+        $redis = $this->mockProperty('redis', Redis::class);
+        $redis->expects($this->once())
             ->method('setEx')
             ->with('session-id', self::TTL, 'payload')
             ->willReturn(true);
@@ -117,7 +142,8 @@ final class RedisClientTest extends TestCase
 
     public function testDestroyDeletesKey(): void
     {
-        $this->redis->expects($this->once())->method('del')->with('session-id');
+        $redis = $this->mockProperty('redis', Redis::class);
+        $redis->expects($this->once())->method('del')->with('session-id');
 
         $this->assertTrue($this->client->destroy('session-id'));
     }

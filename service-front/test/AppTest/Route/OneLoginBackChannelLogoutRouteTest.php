@@ -18,6 +18,7 @@ use Mezzio\Router\RouteCollector;
 use Mezzio\Router\RouteResult;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use ReflectionProperty;
 
 final class OneLoginBackChannelLogoutRouteTest extends TestCase
 {
@@ -26,7 +27,7 @@ final class OneLoginBackChannelLogoutRouteTest extends TestCase
     private function router(): FastRouteRouter
     {
         $router    = new FastRouteRouter();
-        $container = $this->createMock(ContainerInterface::class);
+        $container = $this->createStub(ContainerInterface::class);
         $factory   = new MiddlewareFactory(new MiddlewareContainer($container));
 
         $app = new Application(
@@ -59,7 +60,7 @@ final class OneLoginBackChannelLogoutRouteTest extends TestCase
         $this->assertInstanceOf(Route::class, $route);
 
         $middleware = $route->getMiddleware();
-        $name = (new \ReflectionProperty($middleware, 'middlewareName'))->getValue($middleware);
+        $name       = (new ReflectionProperty($middleware, 'middlewareName'))->getValue($middleware);
 
         $this->assertSame(OneLoginBackChannelLogoutHandler::class, $name);
     }

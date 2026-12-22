@@ -16,32 +16,33 @@ use MakeShared\DataModel\Lpa\Document\Donor;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class DonorIndexHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private UrlHelper&MockObject $urlHelper;
-    private DonorIndexHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private UrlHelper&Stub $urlHelper;
 
     protected function setUp(): void
     {
-        $this->renderer  = $this->createMock(TemplateRendererInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->renderer  = $this->createStub(TemplateRendererInterface::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+    }
 
-        $this->handler = new DonorIndexHandler(
-            $this->renderer,
-            $this->urlHelper,
-        );
+    private function createHandler(
+        TemplateRendererInterface $renderer,
+        UrlHelper $urlHelper,
+    ): DonorIndexHandler {
+        return new DonorIndexHandler($renderer, $urlHelper);
     }
 
     private function createLpa(?Donor $donor = null): Lpa
     {
-        $lpa                   = new Lpa();
-        $lpa->id               = 91333263035;
-        $lpa->document         = new Document();
-        $lpa->document->donor  = $donor;
+        $lpa                  = new Lpa();
+        $lpa->id              = 91333263035;
+        $lpa->document        = new Document();
+        $lpa->document->donor = $donor;
 
         return $lpa;
     }
@@ -57,7 +58,7 @@ final class DonorIndexHandlerTest extends TestCase
 
     private function createRequest(Lpa $lpa): ServerRequest
     {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-lpa-starts');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -72,13 +73,15 @@ final class DonorIndexHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $this->urlHelper
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper
             ->expects($this->once())
             ->method('generate')
             ->with('lpa/donor/add', ['lpa-id' => $lpa->id])
             ->willReturn('/lpa/91333263035/donor/add');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -92,7 +95,7 @@ final class DonorIndexHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest($lpa));
+        $response = $this->createHandler($renderer, $urlHelper)->handle($this->createRequest($lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame('rendered-html', $response->getBody()->__toString());
@@ -102,7 +105,8 @@ final class DonorIndexHandlerTest extends TestCase
     {
         $lpa = $this->createLpa($this->createDonor());
 
-        $this->urlHelper
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper
             ->expects($this->exactly(3))
             ->method('generate')
             ->willReturnMap([
@@ -111,7 +115,8 @@ final class DonorIndexHandlerTest extends TestCase
                 ['lpa/when-lpa-starts', ['lpa-id' => $lpa->id], [], '/lpa/91333263035/when-lpa-starts'],
             ]);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -125,7 +130,7 @@ final class DonorIndexHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest($lpa));
+        $response = $this->createHandler($renderer, $urlHelper)->handle($this->createRequest($lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

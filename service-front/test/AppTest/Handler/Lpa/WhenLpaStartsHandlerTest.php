@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\WhenLpaStartsForm;
 use App\Handler\Lpa\WhenLpaStartsHandler;
 use App\Middleware\CsrfValidationMiddleware;
 use App\Middleware\RequestAttribute;
@@ -19,31 +20,37 @@ use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class WhenLpaStartsHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    /** @var \App\Form\Lpa\WhenLpaStartsForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    /** @var WhenLpaStartsForm&Stub */
+    private Stub $form;
     private WhenLpaStartsHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\WhenLpaStartsForm::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
+        $this->form                  = $this->createStub(WhenLpaStartsForm::class);
 
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): WhenLpaStartsHandler
+    {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
-        $this->handler = new WhenLpaStartsHandler(
+        return new WhenLpaStartsHandler(
             $this->renderer,
             $formElementManager,
             $this->lpaApplicationService,
@@ -53,14 +60,14 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
     private function createLpa(?string $when = null, bool $withDecisions = true): Lpa
     {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
-        $lpa->version = 9;
+        $lpa           = new Lpa();
+        $lpa->id       = 91333263035;
+        $lpa->version  = 9;
         $lpa->document = new Document();
 
         if ($withDecisions) {
-            $decisions = new PrimaryAttorneyDecisions();
-            $decisions->when = $when;
+            $decisions                               = new PrimaryAttorneyDecisions();
+            $decisions->when                         = $when;
             $lpa->document->primaryAttorneyDecisions = $decisions;
         } else {
             $lpa->document->primaryAttorneyDecisions = null;
@@ -76,7 +83,7 @@ final class WhenLpaStartsHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/primary-attorney');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -94,11 +101,24 @@ final class WhenLpaStartsHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetWithExistingDecisionsBindsAndRendersForm(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
+        $form = $this->mockProperty('form', WhenLpaStartsForm::class);
+        $lpa  = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind');
 
@@ -111,9 +131,10 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
     public function testGetWithNoExistingDecisionsRendersFormWithoutBind(): void
     {
-        $lpa = $this->createLpa(null, false);
+        $form = $this->mockProperty('form', WhenLpaStartsForm::class);
+        $lpa  = $this->createLpa(null, false);
 
-        $this->form
+        $form
             ->expects($this->never())
             ->method('bind');
 
@@ -126,9 +147,10 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
     public function testPostInvalidRendersForm(): void
     {
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
@@ -142,14 +164,15 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
     public function testPostValidValueUnchangedSkipsSaveAndRedirects(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPrimaryAttorneyDecisions');
 
@@ -157,7 +180,7 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW,
+                'when'    => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW,
                 'version' => '5',
             ], $lpa)
         );
@@ -168,14 +191,15 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
     public function testPostValidValueChangedSavesAndRedirects(): void
     {
-        $lpa = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NO_CAPACITY,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->willReturn(true);
@@ -184,7 +208,7 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NO_CAPACITY,
+                'when'    => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NO_CAPACITY,
                 'version' => '6',
             ], $lpa)
         );
@@ -194,14 +218,15 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
     public function testPostValidCreatesNewDecisionsWhenNoneExist(): void
     {
-        $lpa = $this->createLpa(null, false);
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(null, false);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->willReturn(true);
@@ -210,7 +235,7 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW,
+                'when'    => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NOW,
                 'version' => '7',
             ], $lpa)
         );
@@ -236,7 +261,7 @@ final class WhenLpaStartsHandlerTest extends TestCase
 
         $this->handler->handle(
             $this->createRequest('POST', [
-                'when' => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NO_CAPACITY,
+                'when'    => PrimaryAttorneyDecisions::LPA_DECISION_WHEN_NO_CAPACITY,
                 'version' => '8',
             ], $lpa)
         );

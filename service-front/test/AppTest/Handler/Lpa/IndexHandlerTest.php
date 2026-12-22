@@ -15,27 +15,31 @@ use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class IndexHandlerTest extends TestCase
 {
-    private Metadata&MockObject $metadata;
+    private Metadata&Stub $metadata;
+    private UrlHelper&Stub $urlHelper;
     private IndexHandler $handler;
 
     protected function setUp(): void
     {
-        $this->metadata = $this->createMock(Metadata::class);
-        $urlHelper = $this->createMock(UrlHelper::class);
+        $this->metadata = $this->createStub(Metadata::class);
+        $urlHelper = $this->createStub(UrlHelper::class);
 
         $urlHelper->method('generate')->willReturnCallback(
             fn(string $route, array $params = [], array $options = []): string => '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
-        $this->handler = new IndexHandler(
-            $this->metadata,
-            $urlHelper,
-        );
+        $this->urlHelper = $urlHelper;
+        $this->handler = $this->createHandler($this->metadata);
+    }
+
+    private function createHandler(Metadata $metadata): IndexHandler
+    {
+        return new IndexHandler($metadata, $this->urlHelper);
     }
 
     private function createRequest(
@@ -45,7 +49,7 @@ final class IndexHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? FixturesData::getPfLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('backToForm')->willReturn($destinationRoute);
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -63,14 +67,16 @@ final class IndexHandlerTest extends TestCase
 
     public function testHandleIncrementsAnalyticsReturnCountAndRedirects(): void
     {
+        $metadata = $this->createMock(Metadata::class);
+        $handler = $this->createHandler($metadata);
         $lpa = FixturesData::getPfLpa();
         $lpa->setMetadata([]);
 
-        $this->metadata->expects($this->once())
+        $metadata->expects($this->once())
             ->method('setAnalyticsReturnCount')
             ->with($lpa, 1);
 
-        $response = $this->handler->handle($this->createRequest($lpa));
+        $response = $handler->handle($this->createRequest($lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertStringContainsString('lpa/donor', $response->getHeaderLine('Location'));
@@ -78,14 +84,16 @@ final class IndexHandlerTest extends TestCase
 
     public function testHandleIncrementsExistingAnalyticsReturnCount(): void
     {
+        $metadata = $this->createMock(Metadata::class);
+        $handler = $this->createHandler($metadata);
         $lpa = FixturesData::getPfLpa();
         $lpa->setMetadata(['analyticsReturnCount' => 5]);
 
-        $this->metadata->expects($this->once())
+        $metadata->expects($this->once())
             ->method('setAnalyticsReturnCount')
             ->with($lpa, 6);
 
-        $response = $this->handler->handle($this->createRequest($lpa));
+        $response = $handler->handle($this->createRequest($lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -97,7 +105,7 @@ final class IndexHandlerTest extends TestCase
         $lpa->setMetadata([]);
 
         $session = $this->createMock(SessionInterface::class);
-        $session->method('get')
+        $session->expects($this->atLeastOnce())->method('get')
             ->with('clone_data')
             ->willReturn(['12345' => ['some' => 'data'], '99999' => ['other' => 'data']]);
 

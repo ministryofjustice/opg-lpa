@@ -27,7 +27,7 @@ use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Session\SessionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Twig\Environment;
@@ -35,21 +35,21 @@ use Twig\Environment;
 final class LegacyCompatExtensionTest extends TestCase
 {
     private LegacyCompatExtension $extension;
-    private UrlHelper&MockObject $urlHelper;
-    private MezzioSessionStorage&MockObject $sessionStorage;
-    private FormLinkedErrors&\PHPUnit\Framework\MockObject\Stub $formLinkedErrors;
-    private AccordionService&\PHPUnit\Framework\MockObject\Stub $accordionService;
-    private UserDetailsHolder&\PHPUnit\Framework\MockObject\Stub $userDetailsHolder;
-    private FlashMessagesHolder&\PHPUnit\Framework\MockObject\Stub $flashMessagesHolder;
-    private SystemMessage&\PHPUnit\Framework\MockObject\Stub $systemMessage;
+    private UrlHelper&Stub $urlHelper;
+    private MezzioSessionStorage&Stub $sessionStorage;
+    private FormLinkedErrors&Stub $formLinkedErrors;
+    private AccordionService&Stub $accordionService;
+    private UserDetailsHolder&Stub $userDetailsHolder;
+    private FlashMessagesHolder&Stub $flashMessagesHolder;
+    private SystemMessage&Stub $systemMessage;
     private string|false $sharedSpacesEnabled;
 
     protected function setUp(): void
     {
         $this->sharedSpacesEnabled = getenv('SHARED_SPACES_ENABLED');
 
-        $this->urlHelper           = $this->createMock(UrlHelper::class);
-        $this->sessionStorage      = $this->createMock(MezzioSessionStorage::class);
+        $this->urlHelper           = $this->createStub(UrlHelper::class);
+        $this->sessionStorage      = $this->createStub(MezzioSessionStorage::class);
         $this->formLinkedErrors    = $this->createStub(FormLinkedErrors::class);
         $this->accordionService    = $this->createStub(AccordionService::class);
         $this->userDetailsHolder   = $this->createStub(UserDetailsHolder::class);
@@ -194,7 +194,7 @@ final class LegacyCompatExtensionTest extends TestCase
 
     private function session(bool $hasIdToken = false, bool $pendingLink = false): SessionInterface
     {
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
         $session->method('get')->willReturnCallback(fn (string $key) => match (true) {
             $hasIdToken && $key === 'onelogin_id_token'      => 'h.p.s',
             $pendingLink && $key === 'onelogin_pending_link' => [
@@ -301,12 +301,26 @@ final class LegacyCompatExtensionTest extends TestCase
 
     public function testUrlDelegatesToUrlHelper(): void
     {
-        $this->urlHelper->expects($this->once())
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with('user/dashboard', [])
             ->willReturn('/user/dashboard');
 
-        $this->assertSame('/user/dashboard', $this->extension->url('user/dashboard'));
+        $extension = new LegacyCompatExtension(
+            ['version' => ['cache' => '', 'tag' => 'dev']],
+            $this->formLinkedErrors,
+            new PersistentSessionDetails(),
+            $this->accordionService,
+            $this->sessionStorage,
+            $this->userDetailsHolder,
+            $urlHelper,
+            $this->flashMessagesHolder,
+            $this->systemMessage,
+            new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
+        );
+
+        $this->assertSame('/user/dashboard', $extension->url('user/dashboard'));
     }
 
     public function testUrlFallsBackToSlashPrefixedRouteNameOnException(): void
@@ -356,7 +370,7 @@ final class LegacyCompatExtensionTest extends TestCase
 
     public function testFormElementErrorsV2AcceptsFormElement(): void
     {
-        $element = $this->createMock(Element::class);
+        $element = $this->createStub(Element::class);
         $element->method('getMessages')->willReturn(['isEmpty' => 'Required']);
 
         $result = $this->extension->formElementErrorsV2($element);

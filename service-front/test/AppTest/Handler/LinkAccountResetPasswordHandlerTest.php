@@ -19,37 +19,50 @@ use Laminas\Form\FormInterface;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 final class LinkAccountResetPasswordHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private UserService&MockObject $userService;
-    private LoggerInterface&MockObject $logger;
-    private SessionInterface&MockObject $session;
-    private FormInterface&MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private UserService&Stub $userService;
+    private LoggerInterface&Stub $logger;
+    private SessionInterface&Stub $session;
+    private FormInterface&Stub $form;
+    private FormElementManager&Stub $formElementManager;
     private LinkAccountResetPasswordHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer    = $this->createMock(TemplateRendererInterface::class);
-        $this->userService = $this->createMock(UserService::class);
-        $this->logger      = $this->createMock(LoggerInterface::class);
-        $this->session     = $this->createMock(SessionInterface::class);
-        $this->form        = $this->createMock(FormInterface::class);
+        $this->renderer    = $this->createStub(TemplateRendererInterface::class);
+        $this->userService = $this->createStub(UserService::class);
+        $this->logger      = $this->createStub(LoggerInterface::class);
+        $this->session     = $this->createStub(SessionInterface::class);
+        $this->form        = $this->createStub(FormInterface::class);
 
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $formElementManager->method('get')->with(ConfirmEmail::class)->willReturn($this->form);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturnCallback(function (string $name) {
+            $this->assertSame(ConfirmEmail::class, $name);
+            return $this->form;
+        });
 
-        $this->handler = new LinkAccountResetPasswordHandler(
-            $this->renderer,
-            $formElementManager,
-            $this->userService,
+        $this->formElementManager = $formElementManager;
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?UserService $userService = null,
+        ?LoggerInterface $logger = null
+    ): LinkAccountResetPasswordHandler {
+        return new LinkAccountResetPasswordHandler(
+            $renderer ?? $this->renderer,
+            $this->formElementManager,
+            $userService ?? $this->userService,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->logger,
+            $logger ?? $this->logger,
         );
     }
 
@@ -74,12 +87,14 @@ final class LinkAccountResetPasswordHandlerTest extends TestCase
 
     public function testUserNotOnboardingIsAskedToSignInAgain(): void
     {
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $logger->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.onboarding_missing_pending_link');
-        $this->renderer->expects($this->never())->method('render');
+        $renderer->expects($this->never())->method('render');
 
-        $response = $this->handler->handle($this->createRequest(onboarding: false));
+        $response = $this->buildHandler($renderer, null, $logger)->handle($this->createRequest(onboarding: false));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/home', $response->getHeaderLine('Location'));
@@ -87,7 +102,8 @@ final class LinkAccountResetPasswordHandlerTest extends TestCase
 
     public function testGetRendersForm(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/reset-password.twig',
@@ -99,22 +115,27 @@ final class LinkAccountResetPasswordHandlerTest extends TestCase
             )
             ->willReturn('<html>form</html>');
 
-        $this->assertInstanceOf(HtmlResponse::class, $this->handler->handle($this->createRequest()));
+        $this->assertInstanceOf(
+            HtmlResponse::class,
+            $this->buildHandler($renderer)->handle($this->createRequest()),
+        );
     }
 
     public function testInvalidPostRendersFormAgain(): void
     {
         $this->form->method('isValid')->willReturn(false);
-        $this->userService->expects($this->never())->method('requestPasswordResetEmail');
+        $userService = $this->createMock(UserService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $userService->expects($this->never())->method('requestPasswordResetEmail');
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with('application/authenticated/onboarding/reset-password.twig', $this->anything())
             ->willReturn('<html>form</html>');
 
         $this->assertInstanceOf(
             HtmlResponse::class,
-            $this->handler->handle($this->createRequest('POST', ['email' => ''])),
+            $this->buildHandler($renderer, $userService)->handle($this->createRequest('POST', ['email' => ''])),
         );
     }
 
@@ -123,12 +144,15 @@ final class LinkAccountResetPasswordHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['email' => 'test@example.com']);
 
-        $this->userService->expects($this->once())
+        $userService = $this->createMock(UserService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+
+        $userService->expects($this->once())
             ->method('requestPasswordResetEmail')
             ->with('test@example.com')
             ->willReturn(true);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/general/forgot-password/email-sent.twig',
@@ -136,7 +160,7 @@ final class LinkAccountResetPasswordHandlerTest extends TestCase
             )
             ->willReturn('<html>email sent</html>');
 
-        $response = $this->handler->handle($this->createRequest(
+        $response = $this->buildHandler($renderer, $userService)->handle($this->createRequest(
             'POST',
             ['email' => 'test@example.com', 'email_confirm' => 'test@example.com'],
         ));

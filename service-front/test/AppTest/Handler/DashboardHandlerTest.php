@@ -16,26 +16,33 @@ use Laminas\Diactoros\ServerRequest;
 use MakeShared\DataModel\User\User as UserModel;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class DashboardHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private FormFlowChecker&\PHPUnit\Framework\MockObject\Stub $flowChecker;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private FormFlowChecker&Stub $flowChecker;
     private DashboardHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
         $this->flowChecker = $this->createStub(FormFlowChecker::class);
 
-        $this->handler = new DashboardHandler(
-            $this->renderer,
-            $this->lpaApplicationService,
+        $this->handler = $this->createHandler($this->renderer, $this->lpaApplicationService);
+    }
+
+    private function createHandler(
+        TemplateRendererInterface $renderer,
+        LpaApplicationService $lpaApplicationService,
+    ): DashboardHandler {
+        return new DashboardHandler(
+            $renderer,
+            $lpaApplicationService,
             $this->createStub(LoggerInterface::class),
             $this->flowChecker,
         );
@@ -47,11 +54,11 @@ final class DashboardHandlerTest extends TestCase
         ?User $identity = null,
         ?UserModel $user = null,
     ): ServerRequest {
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['page' => $page]);
 
-        $identity ??= $this->createMock(User::class);
-        $user ??= $this->createMock(UserModel::class);
+        $identity ??= $this->createStub(User::class);
+        $user ??= $this->createStub(UserModel::class);
 
         $request = (new ServerRequest())
             ->withMethod('GET')
@@ -68,7 +75,7 @@ final class DashboardHandlerTest extends TestCase
 
     public function testRedirectsToSharedSpaceDashboardIfInSpace(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('getSharedSpaceId')->willReturn('some-id');
 
         $response = $this->handler->handle($this->createRequest(identity: $identity));
@@ -88,11 +95,14 @@ final class DashboardHandlerTest extends TestCase
      */
     public function testRendersDashboardWhenNoLpas(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $handler = $this->createHandler($renderer, $lpaApplicationService);
         $lastLogin = new DateTime('2026-06-01 10:00:00');
         $identity = $this->createMock(User::class);
         $identity->expects($this->once())->method('lastLogin')->willReturn($lastLogin);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('getPersonalLpaSummaries')
             ->with(null, 1, 50)
@@ -102,7 +112,7 @@ final class DashboardHandlerTest extends TestCase
                 'trackingEnabled' => false,
             ]);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -118,7 +128,7 @@ final class DashboardHandlerTest extends TestCase
             )
             ->willReturn('<html>dashboard</html>');
 
-        $response = $this->handler->handle($this->createRequest(identity: $identity));
+        $response = $handler->handle($this->createRequest(identity: $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(200, $response->getStatusCode());
@@ -126,6 +136,9 @@ final class DashboardHandlerTest extends TestCase
 
     public function testRendersDashboardWhenLpasExist(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $handler = $this->createHandler($renderer, $lpaApplicationService);
         $lastLogin = new DateTime('2026-06-01 10:00:00');
         $identity = $this->createMock(User::class);
         $identity->expects($this->once())->method('lastLogin')->willReturn($lastLogin);
@@ -138,7 +151,7 @@ final class DashboardHandlerTest extends TestCase
             ['id' => 1002, 'donor' => 'Bob Example'],
         ];
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('getPersonalLpaSummaries')
             ->with(null, 1, 50)
@@ -148,7 +161,7 @@ final class DashboardHandlerTest extends TestCase
                 'trackingEnabled' => true,
             ]);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -170,7 +183,7 @@ final class DashboardHandlerTest extends TestCase
             )
             ->willReturn('<html>dashboard</html>');
 
-        $response = $this->handler->handle($this->createRequest(identity: $identity, user: $user));
+        $response = $handler->handle($this->createRequest(identity: $identity, user: $user));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(200, $response->getStatusCode());
@@ -178,10 +191,13 @@ final class DashboardHandlerTest extends TestCase
 
     public function testRendersDashboardWhenSearchHasNoResults(): void
     {
-        $identity = $this->createMock(User::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $handler = $this->createHandler($renderer, $lpaApplicationService);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('getPersonalLpaSummaries')
             ->with('smith', 1, 50)
@@ -191,7 +207,7 @@ final class DashboardHandlerTest extends TestCase
                 'trackingEnabled' => false,
             ]);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -205,17 +221,20 @@ final class DashboardHandlerTest extends TestCase
             )
             ->willReturn('<html>search results</html>');
 
-        $response = $this->handler->handle($this->createRequest(search: 'smith', identity: $identity));
+        $response = $handler->handle($this->createRequest(search: 'smith', identity: $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testCalculatesPaginationCorrectly(): void
     {
-        $identity = $this->createMock(User::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $handler = $this->createHandler($renderer, $lpaApplicationService);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('getPersonalLpaSummaries')
             ->with(null, 2, 50)
@@ -227,7 +246,7 @@ final class DashboardHandlerTest extends TestCase
                 'trackingEnabled' => false,
             ]);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -245,7 +264,7 @@ final class DashboardHandlerTest extends TestCase
             )
             ->willReturn('<html>page 2</html>');
 
-        $response = $this->handler->handle($this->createRequest(page: 2, identity: $identity));
+        $response = $handler->handle($this->createRequest(page: 2, identity: $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

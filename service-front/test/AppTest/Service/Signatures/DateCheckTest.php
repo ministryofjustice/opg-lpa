@@ -7,7 +7,7 @@ namespace AppTest\Service\Signatures;
 use App\Service\Date\DateService;
 use App\Service\Signatures\DateCheck;
 use DateTime;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class DateCheckTest extends TestCase
@@ -129,17 +129,17 @@ final class DateCheckTest extends TestCase
         );
     }
 
-    private function createDateServiceForTimestamp(int $timestamp): DateService&MockObject
+    private function createDateServiceForTimestamp(int $timestamp): DateService&Stub
     {
-        $dateService = $this->createMock(DateService::class);
+        $dateService = $this->createStub(DateService::class);
         $dateService->method('getToday')->willReturn((new DateTime())->setTimestamp($timestamp));
 
         return $dateService;
     }
 
-    private function createDateServiceForDate(string $date): DateService&MockObject
+    private function createDateServiceForDate(string $date): DateService&Stub
     {
-        $dateService = $this->createMock(DateService::class);
+        $dateService = $this->createStub(DateService::class);
         $dateService->method('getToday')->willReturn(new DateTime($date));
 
         return $dateService;

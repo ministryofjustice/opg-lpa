@@ -22,7 +22,7 @@ use Mezzio\Router\RouteResult;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -33,9 +33,9 @@ use Psr\Log\NullLogger;
 
 final class AuthenticationMiddlewareTest extends TestCase
 {
-    private AuthenticationService&MockObject $authenticationService;
-    private LoggerInterface&MockObject $logger;
-    private OneLoginSignOut&MockObject $oneLoginSignOut;
+    private AuthenticationService&Stub $authenticationService;
+    private LoggerInterface&Stub $logger;
+    private OneLoginSignOut&Stub $oneLoginSignOut;
     private AuthenticationMiddleware $middleware;
 
     private const string ID_TOKEN = 'header.payload.sig';
@@ -43,15 +43,23 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
+        $this->oneLoginSignOut = $this->createStub(OneLoginSignOut::class);
 
-        $this->middleware = new AuthenticationMiddleware(
-            $this->authenticationService,
-            $this->logger,
+        $this->middleware = $this->buildMiddleware();
+    }
+
+    private function buildMiddleware(
+        ?AuthenticationService $authenticationService = null,
+        ?LoggerInterface $logger = null,
+        ?OneLoginSignOut $oneLoginSignOut = null
+    ): AuthenticationMiddleware {
+        return new AuthenticationMiddleware(
+            $authenticationService ?? $this->authenticationService,
+            $logger ?? $this->logger,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->oneLoginSignOut,
+            $oneLoginSignOut ?? $this->oneLoginSignOut,
             new RedirectUriBuilder('https://front.example.com'),
         );
     }
@@ -104,9 +112,11 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     public function testProcessWhenUserIsAuthenticated(): void
     {
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $middleware = $this->buildMiddleware(authenticationService: $authenticationService);
         $identity = new User('user-1', 'token', 10000, new DateTime('2001-01-01'));
 
-        $this->authenticationService->expects($this->once())->method('getIdentity')->willReturn($identity);
+        $authenticationService->expects($this->once())->method('getIdentity')->willReturn($identity);
 
         $routeResult = $this->makeRouteResult('user/dashboard', ['requires_auth' => true]);
         $request = new ServerRequest()->withAttribute(RouteResult::class, $routeResult);
@@ -121,7 +131,7 @@ final class AuthenticationMiddlewareTest extends TestCase
                 return $expectedResponse;
             });
 
-        $result = $this->middleware->process($request, $handler);
+        $result = $middleware->process($request, $handler);
 
         $this->assertEquals($expectedResponse, $result);
     }
@@ -168,7 +178,9 @@ final class AuthenticationMiddlewareTest extends TestCase
         string $expectedState,
         bool $shouldSetPreAuthUrl
     ): void {
-        $this->authenticationService->expects($this->once())->method('getIdentity')->willReturn(null);
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $middleware = $this->buildMiddleware(authenticationService: $authenticationService);
+        $authenticationService->expects($this->once())->method('getIdentity')->willReturn(null);
 
         $session = $this->createMock(SessionInterface::class);
 
@@ -194,7 +206,7 @@ final class AuthenticationMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
 
-        $result = $this->middleware->process($request, $handler);
+        $result = $middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
         $this->assertSame($expectedUrl, $result->getHeaderLine('Location'));
@@ -203,12 +215,14 @@ final class AuthenticationMiddlewareTest extends TestCase
     #[DataProvider('hostilePathDataProvider')]
     public function testStoredPreAuthUrlIsAlwaysSameSite(string $requestPath, ?string $expected): void
     {
-        $this->authenticationService->expects($this->once())->method('getIdentity')->willReturn(null);
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $middleware = $this->buildMiddleware(authenticationService: $authenticationService);
+        $authenticationService->expects($this->once())->method('getIdentity')->willReturn(null);
 
         $stored  = [];
         $cleared = [];
 
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
         $session->method('set')->willReturnCallback(
             function (string $key, mixed $value) use (&$stored): void {
                 $stored[$key] = $value;
@@ -229,7 +243,7 @@ final class AuthenticationMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
 
-        $this->middleware->process($request, $handler);
+        $middleware->process($request, $handler);
 
         $key = AuthenticationMiddleware::SESSION_KEY_PRE_AUTH_URL;
 
@@ -256,7 +270,10 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     public function testLegitimateDeepLinkIsStored(): void
     {
-        $this->authenticationService->expects($this->once())->method('getIdentity')->willReturn(null);
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $middleware = $this->buildMiddleware(authenticationService: $authenticationService, logger: $logger);
+        $authenticationService->expects($this->once())->method('getIdentity')->willReturn(null);
 
         $session = $this->createMock(SessionInterface::class);
         $session->expects($this->once())
@@ -264,7 +281,7 @@ final class AuthenticationMiddlewareTest extends TestCase
             ->with(AuthenticationMiddleware::SESSION_KEY_PRE_AUTH_URL, '/lpa/12345678/checkout');
         $session->method('get')->willReturn(null);
 
-        $this->logger->expects($this->never())->method('warning');
+        $logger->expects($this->never())->method('warning');
 
         $request = new ServerRequest(uri: '/lpa/12345678/checkout')
             ->withAttribute(RouteResult::class, $this->makeRouteResult('lpa/checkout'))
@@ -274,7 +291,7 @@ final class AuthenticationMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
 
-        $this->middleware->process($request, $handler);
+        $middleware->process($request, $handler);
     }
 
     /**
@@ -285,7 +302,7 @@ final class AuthenticationMiddlewareTest extends TestCase
     {
         $this->authenticationService->method('getIdentity')->willReturn(null);
 
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
         $session->method('get')->willReturnCallback(fn(string $key) => $stored[$key] ?? null);
         $session->method('unset')->willReturnCallback(function (string $key) use (&$unset): void {
             $unset[] = $key;
@@ -301,10 +318,12 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     public function testTimedOutOneLoginUserIsSentToOneLoginLogoutAndBackToTheTimeoutPage(): void
     {
+        $oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
+        $middleware = $this->buildMiddleware(oneLoginSignOut: $oneLoginSignOut);
         $unset   = [];
         $request = $this->unauthenticatedRequest(['onelogin_id_token' => self::ID_TOKEN], $unset);
 
-        $this->oneLoginSignOut
+        $oneLoginSignOut
             ->expects($this->once())
             ->method('url')
             ->with(
@@ -314,7 +333,7 @@ final class AuthenticationMiddlewareTest extends TestCase
             )
             ->willReturn(self::ONE_LOGIN_LOGOUT_URL);
 
-        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
+        $result = $middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
         $this->assertSame(self::ONE_LOGIN_LOGOUT_URL, $result->getHeaderLine('Location'));
@@ -336,12 +355,14 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     public function testTimedOutBackgroundRequestLeavesTheIdTokenForTheNextPageLoad(): void
     {
+        $oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
+        $middleware = $this->buildMiddleware(oneLoginSignOut: $oneLoginSignOut);
         $unset   = [];
         $request = $this->unauthenticatedRequest(['onelogin_id_token' => self::ID_TOKEN], $unset, isXhr: true);
 
-        $this->oneLoginSignOut->expects($this->never())->method('url');
+        $oneLoginSignOut->expects($this->never())->method('url');
 
-        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
+        $result = $middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
         $this->assertSame('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
@@ -349,12 +370,14 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     public function testTimedOutPasswordUserGoesStraightToTheTimeoutPage(): void
     {
+        $oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
+        $middleware = $this->buildMiddleware(oneLoginSignOut: $oneLoginSignOut);
         $unset   = [];
         $request = $this->unauthenticatedRequest([], $unset);
 
-        $this->oneLoginSignOut->expects($this->never())->method('url');
+        $oneLoginSignOut->expects($this->never())->method('url');
 
-        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
+        $result = $middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
         $this->assertSame('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
@@ -362,15 +385,17 @@ final class AuthenticationMiddlewareTest extends TestCase
 
     public function testInternalSystemErrorDoesNotGoThroughOneLogin(): void
     {
+        $oneLoginSignOut = $this->createMock(OneLoginSignOut::class);
+        $middleware = $this->buildMiddleware(oneLoginSignOut: $oneLoginSignOut);
         $unset   = [];
         $request = $this->unauthenticatedRequest([
             'onelogin_id_token'                                           => self::ID_TOKEN,
             IdentityTokenRefreshMiddleware::SESSION_KEY_AUTH_FAILURE_CODE => 503,
         ], $unset);
 
-        $this->oneLoginSignOut->expects($this->never())->method('url');
+        $oneLoginSignOut->expects($this->never())->method('url');
 
-        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
+        $result = $middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
         $this->assertSame('/home/internal-system-error', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
@@ -396,7 +421,7 @@ final class AuthenticationMiddlewareTest extends TestCase
     ): void {
         $this->authenticationService->method('getIdentity')->willReturn(null);
 
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
         $session->method('get')->willReturnCallback(
             fn (string $key) => $hasPendingLink && $key === 'onelogin_pending_link'
                 ? ['sub' => 'urn:fdc:gov.uk:2022:newuser', 'email' => 'new@example.com', 'idToken' => self::ID_TOKEN, 'signedInAt' => time()]

@@ -10,24 +10,24 @@ use App\Service\ApiClient\Client as ApiClient;
 use App\Authentication\AuthenticationService;
 use App\Service\UserDetails as UserService;
 use Mezzio\Helper\UrlHelper;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
 final class UserDetailsFactoryTest extends TestCase
 {
-    private ContainerInterface&MockObject $container;
-    private UrlHelper&MockObject $urlHelper;
+    private ContainerInterface&Stub $container;
+    private UrlHelper&Stub $urlHelper;
 
     protected function setUp(): void
     {
-        $this->container      = $this->createMock(ContainerInterface::class);
-        $authService    = $this->createMock(AuthenticationService::class);
-        $apiClient      = $this->createMock(ApiClient::class);
-        $this->urlHelper      = $this->createMock(UrlHelper::class);
-        $logger         = $this->createMock(LoggerInterface::class);
-        $mailTransport  = $this->createMock(MailTransportInterface::class);
+        $this->container      = $this->createStub(ContainerInterface::class);
+        $authService    = $this->createStub(AuthenticationService::class);
+        $apiClient      = $this->createStub(ApiClient::class);
+        $this->urlHelper      = $this->createStub(UrlHelper::class);
+        $logger         = $this->createStub(LoggerInterface::class);
+        $mailTransport  = $this->createStub(MailTransportInterface::class);
 
         $this->container->method('get')->willReturnMap([
             [AuthenticationService::class,  $authService],
@@ -49,12 +49,13 @@ final class UserDetailsFactoryTest extends TestCase
 
     public function testUrlHelperGeneratesPathForNonCanonicalUrl(): void
     {
-        $this->urlHelper->expects($this->once())
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with('register/confirm', ['token' => 'abc'])
             ->willReturn('/signup/confirm/abc');
 
-        $urlCallable = $this->buildUrlCallable($this->urlHelper);
+        $urlCallable = $this->buildUrlCallable($urlHelper);
 
         $result = $urlCallable('register/confirm', ['token' => 'abc'], []);
         $this->assertSame('/signup/confirm/abc', $result);

@@ -18,7 +18,7 @@ use Laminas\Form\FormElementManager;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -26,11 +26,12 @@ final class WhoAreYouHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    /** @var WhoAreYouForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private FormElementManager&Stub $formElementManager;
+    /** @var WhoAreYouForm&Stub */
+    private Stub $form;
     private WhoAreYouHandler $handler;
 
     private array $whoValueOptions = [
@@ -48,26 +49,37 @@ final class WhoAreYouHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $this->formElementManager = $formElementManager;
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
 
-        $whoElement = $this->createMock(Element::class);
+        $whoElement = $this->createStub(Element::class);
         $whoElement->method('getOptions')->willReturn(['value_options' => $this->whoValueOptions]);
         $whoElement->method('getValue')->willReturn('');
 
-        $this->form = $this->createMock(WhoAreYouForm::class);
-        $this->form->method('get')->with('who')->willReturn($whoElement);
+        $this->form = $this->createStub(WhoAreYouForm::class);
+        $this->form->method('get')->willReturnCallback(function (string $name) use ($whoElement) {
+            $this->assertSame('who', $name);
+            return $whoElement;
+        });
 
         $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
-        $this->handler = new WhoAreYouHandler(
-            $this->renderer,
-            $formElementManager,
-            $this->lpaApplicationService,
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LpaApplicationService $lpaApplicationService = null
+    ): WhoAreYouHandler {
+        return new WhoAreYouHandler(
+            $renderer ?? $this->renderer,
+            $this->formElementManager,
+            $lpaApplicationService ?? $this->lpaApplicationService,
             $this->urlHelper,
         );
     }
@@ -89,7 +101,7 @@ final class WhoAreYouHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn($nextRoute);
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -132,12 +144,13 @@ final class WhoAreYouHandlerTest extends TestCase
     {
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler($renderer)->handle(
             $this->createRequest('POST', ['who' => '', 'version' => self::IF_MATCH_VALUE])
         );
 
@@ -149,7 +162,8 @@ final class WhoAreYouHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn(['who' => 'donor']);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setWhoAreYou')
             ->willReturn(true);
@@ -158,7 +172,7 @@ final class WhoAreYouHandlerTest extends TestCase
             ->method('generate')
             ->willReturn('/lpa/91333263035/repeat-application');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler(null, $lpaApplicationService)->handle(
             $this->createRequest('POST', ['who' => 'donor', 'version' => self::IF_MATCH_VALUE])
         );
 
@@ -171,7 +185,8 @@ final class WhoAreYouHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn(['who' => 'donor']);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setWhoAreYou')
             ->willReturn(false);
@@ -179,7 +194,7 @@ final class WhoAreYouHandlerTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('API client failed to set Who Are You for id: 91333263035');
 
-        $this->handler->handle(
+        $this->buildHandler(null, $lpaApplicationService)->handle(
             $this->createRequest('POST', ['who' => 'donor', 'version' => self::IF_MATCH_VALUE])
         );
     }

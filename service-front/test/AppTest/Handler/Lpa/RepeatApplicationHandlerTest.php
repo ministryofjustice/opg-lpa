@@ -21,7 +21,7 @@ use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\Lpa\Payment\Payment;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -29,32 +29,42 @@ final class RepeatApplicationHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private Metadata&MockObject $metadata;
-    private RepeatApplicationForm&MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private Metadata&Stub $metadata;
+    private RepeatApplicationForm&Stub $form;
     private RepeatApplicationHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->metadata = $this->createMock(Metadata::class);
-        $this->form = $this->createMock(RepeatApplicationForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->metadata = $this->createStub(Metadata::class);
+        $this->form = $this->createStub(RepeatApplicationForm::class);
 
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?RepeatApplicationForm $form = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?UrlHelper $urlHelper = null,
+        ?Metadata $metadata = null,
+    ): RepeatApplicationHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturn($form ?? $this->form);
 
-        $this->handler = new RepeatApplicationHandler(
-            $this->renderer,
+        return new RepeatApplicationHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->lpaApplicationService,
-            $this->urlHelper,
-            $this->metadata,
+            $lpaApplicationService ?? $this->lpaApplicationService,
+            $urlHelper ?? $this->urlHelper,
+            $metadata ?? $this->metadata,
         );
     }
 
@@ -82,7 +92,7 @@ final class RepeatApplicationHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/fee-reduction');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -106,15 +116,16 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testWithNoMetadataRendersFormWithoutBind(): void
     {
+        $form = $this->createMock(RepeatApplicationForm::class);
         $lpa = $this->createLpa(null, false);
 
-        $this->form
+        $form
             ->expects($this->never())
             ->method('bind');
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(200, $response->getStatusCode());
@@ -122,9 +133,10 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testWithMetadataAndNoRepeatCaseBindsIsNew(): void
     {
+        $form = $this->createMock(RepeatApplicationForm::class);
         $lpa = $this->createLpa(null, true);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind')
             ->with([
@@ -134,16 +146,17 @@ final class RepeatApplicationHandlerTest extends TestCase
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testWithMetadataAndRepeatCaseBindsIsRepeat(): void
     {
+        $form = $this->createMock(RepeatApplicationForm::class);
         $lpa = $this->createLpa(12345, true);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('bind')
             ->with([
@@ -153,16 +166,17 @@ final class RepeatApplicationHandlerTest extends TestCase
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->createHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testRendersCorrectTemplate(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createLpa();
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -177,21 +191,22 @@ final class RepeatApplicationHandlerTest extends TestCase
             )
             ->willReturn('rendered-html');
 
-        $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $this->createHandler(renderer: $renderer)->handle($this->createRequest('GET', [], $lpa));
     }
 
     public function testInvalidRendersForm(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createLpa();
 
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer)->handle(
             $this->createRequest('POST', ['isRepeatApplication' => 'is-new', 'version' => self::IF_MATCH_VALUE], $lpa)
         );
 
@@ -200,22 +215,24 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testNoRepeatSetsValidationGroupToIsRepeatApplicationOnly(): void
     {
+        $form = $this->createMock(RepeatApplicationForm::class);
         $lpa = $this->createLpa();
         $postData = ['isRepeatApplication' => 'is-new', 'version' => self::IF_MATCH_VALUE];
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('setValidationGroup')
             ->with(['isRepeatApplication']);
 
-        $this->form->method('isValid')->willReturn(false);
+        $form->method('isValid')->willReturn(false);
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $this->createHandler(form: $form)->handle($this->createRequest('POST', $postData, $lpa));
     }
 
     public function testRepeatDoesNotSetValidationGroup(): void
     {
+        $form = $this->createMock(RepeatApplicationForm::class);
         $lpa = $this->createLpa();
         $postData = [
             'isRepeatApplication' => 'is-repeat',
@@ -223,18 +240,20 @@ final class RepeatApplicationHandlerTest extends TestCase
             'version' => self::IF_MATCH_VALUE,
         ];
 
-        $this->form
+        $form
             ->expects($this->never())
             ->method('setValidationGroup');
 
-        $this->form->method('isValid')->willReturn(false);
+        $form->method('isValid')->willReturn(false);
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $this->createHandler(form: $form)->handle($this->createRequest('POST', $postData, $lpa));
     }
 
     public function testRepeatSetsRepeatCaseNumberAndRedirects(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $metadata = $this->createMock(Metadata::class);
         $lpa = $this->createLpa();
         $postData = [
             'isRepeatApplication' => 'is-repeat',
@@ -245,24 +264,24 @@ final class RepeatApplicationHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setRepeatCaseNumber')
             ->with($this->anything(), '12345')
             ->willReturn(true);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPayment')
             ->willReturn(true);
 
-        $this->metadata
+        $metadata
             ->expects($this->once())
             ->method('setRepeatApplicationConfirmed');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, metadata: $metadata)->handle($this->createRequest('POST', $postData, $lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertStringContainsString('/lpa/91333263035/fee-reduction', $response->getHeaderLine('Location'));
@@ -270,6 +289,8 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testRepeatWithSameCaseNumberSkipsApiCall(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $metadata = $this->createMock(Metadata::class);
         $lpa = $this->createLpa(12345);
         $postData = [
             'isRepeatApplication' => 'is-repeat',
@@ -280,21 +301,21 @@ final class RepeatApplicationHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setRepeatCaseNumber');
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPayment');
 
-        $this->metadata
+        $metadata
             ->expects($this->once())
             ->method('setRepeatApplicationConfirmed');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, metadata: $metadata)->handle($this->createRequest('POST', $postData, $lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -323,56 +344,60 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testNoRepeatDeletesCaseNumberAndRedirects(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $metadata = $this->createMock(Metadata::class);
         $lpa = $this->createLpa(12345);
         $postData = ['isRepeatApplication' => 'is-new', 'version' => self::IF_MATCH_VALUE];
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('deleteRepeatCaseNumber')
             ->willReturn(true);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPayment')
             ->willReturn(true);
 
-        $this->metadata
+        $metadata
             ->expects($this->once())
             ->method('setRepeatApplicationConfirmed');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, metadata: $metadata)->handle($this->createRequest('POST', $postData, $lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
 
     public function testNoRepeatWithNoCaseNumberSkipsDeleteApi(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $metadata = $this->createMock(Metadata::class);
         $lpa = $this->createLpa(null);
         $postData = ['isRepeatApplication' => 'is-new', 'version' => self::IF_MATCH_VALUE];
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('deleteRepeatCaseNumber');
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPayment');
 
-        $this->metadata
+        $metadata
             ->expects($this->once())
             ->method('setRepeatApplicationConfirmed');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService, metadata: $metadata)->handle($this->createRequest('POST', $postData, $lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }
@@ -397,6 +422,7 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testRepeatRecalculatesPaymentWhenCaseNumberChanges(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $lpa = $this->createLpa(null);
         $postData = [
             'isRepeatApplication' => 'is-repeat',
@@ -407,11 +433,11 @@ final class RepeatApplicationHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->method('setRepeatCaseNumber')
             ->willReturn(true);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPayment')
             ->with(
@@ -426,7 +452,7 @@ final class RepeatApplicationHandlerTest extends TestCase
         $this->metadata->method('setRepeatApplicationConfirmed');
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle($this->createRequest('POST', $postData, $lpa));
     }
 
     public function testSetPaymentApiFailureThrowsException(): void
@@ -459,17 +485,18 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testNoRepeatRecalculatesPaymentToFullFee(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $lpa = $this->createLpa(12345);
         $postData = ['isRepeatApplication' => 'is-new', 'version' => self::IF_MATCH_VALUE];
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->method('deleteRepeatCaseNumber')
             ->willReturn(true);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPayment')
             ->with(
@@ -484,7 +511,7 @@ final class RepeatApplicationHandlerTest extends TestCase
         $this->metadata->method('setRepeatApplicationConfirmed');
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle($this->createRequest('POST', $postData, $lpa));
     }
 
     public function testValidXmlHttpRequestReturnsJsonResponse(): void
@@ -527,26 +554,28 @@ final class RepeatApplicationHandlerTest extends TestCase
 
     public function testDoesNotBindOnPost(): void
     {
+        $form = $this->createMock(RepeatApplicationForm::class);
         $lpa = $this->createLpa(12345, true);
         $postData = ['isRepeatApplication' => 'is-new', 'version' => self::IF_MATCH_VALUE];
 
-        $this->form
+        $form
             ->expects($this->never())
             ->method('bind');
 
-        $this->form->method('isValid')->willReturn(true);
-        $this->form->method('getData')->willReturn($postData);
+        $form->method('isValid')->willReturn(true);
+        $form->method('getData')->willReturn($postData);
 
         $this->lpaApplicationService->method('deleteRepeatCaseNumber')->willReturn(true);
         $this->lpaApplicationService->method('setPayment')->willReturn(true);
         $this->metadata->method('setRepeatApplicationConfirmed');
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $this->createHandler(form: $form)->handle($this->createRequest('POST', $postData, $lpa));
     }
 
     public function testNoPaymentSkipsPaymentRecalculation(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $lpa = $this->createLpa(12345);
         $lpa->payment = null;
 
@@ -555,18 +584,18 @@ final class RepeatApplicationHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->method('deleteRepeatCaseNumber')
             ->willReturn(true);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPayment');
 
         $this->metadata->method('setRepeatApplicationConfirmed');
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/fee-reduction');
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData, $lpa));
+        $response = $this->createHandler(lpaApplicationService: $lpaApplicationService)->handle($this->createRequest('POST', $postData, $lpa));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
     }

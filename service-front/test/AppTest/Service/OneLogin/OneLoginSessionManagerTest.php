@@ -11,7 +11,7 @@ use App\Service\OneLogin\SignedOutSubjects;
 use MakeShared\OneLogin\UserType;
 use Mezzio\Session\SessionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -21,21 +21,34 @@ final class OneLoginSessionManagerTest extends TestCase
     private const string ID_TOKEN_KEY = 'onelogin_id_token';
     private const string ID_TOKEN = 'header.payload.sig';
 
-    private SessionInterface&MockObject $session;
-    private SignedOutSubjects&MockObject $signedOutSubjects;
-    private LoggerInterface&MockObject $logger;
+    private SessionInterface&Stub $session;
+    private SignedOutSubjects&Stub $signedOutSubjects;
+    private LoggerInterface&Stub $logger;
     private OneLoginSessionManager $manager;
 
     protected function setUp(): void
     {
-        $this->session           = $this->createMock(SessionInterface::class);
-        $this->signedOutSubjects = $this->createMock(SignedOutSubjects::class);
-        $this->logger            = $this->createMock(LoggerInterface::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->session = in_array('session', $mocks, true)
+            ? $this->createMock(SessionInterface::class)
+            : $this->createStub(SessionInterface::class);
+        $this->signedOutSubjects = in_array('signedOutSubjects', $mocks, true)
+            ? $this->createMock(SignedOutSubjects::class)
+            : $this->createStub(SignedOutSubjects::class);
+        $this->logger = in_array('logger', $mocks, true)
+            ? $this->createMock(LoggerInterface::class)
+            : $this->createStub(LoggerInterface::class);
         $this->manager           = new OneLoginSessionManager($this->signedOutSubjects, $this->logger);
     }
 
     public function testSetPendingLinkStoresSubEmailIdTokenAndSignInTimeUnderTheOwnedKey(): void
     {
+        $this->buildFixtures(['session']);
         $this->session
             ->expects($this->once())
             ->method('set')
@@ -57,7 +70,9 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testGetPendingLinkReturnsDtoFromStoredData(): void
     {
+        $this->buildFixtures(['session']);
         $this->session
+            ->expects($this->atLeastOnce())
             ->method('get')
             ->with(self::SESSION_KEY)
             ->willReturn([
@@ -96,6 +111,7 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testPendingLinkIsClearedOnceTheUserHasSignedOutOfOneLogin(): void
     {
+        $this->buildFixtures(['session', 'signedOutSubjects', 'logger']);
         $signedInAt = time() - 60;
         $this->session->method('get')->willReturn($this->storedPendingLink($signedInAt));
 
@@ -111,6 +127,7 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testPendingLinkIsUsableIfTheUserHasNotSignedOutSinceSigningIn(): void
     {
+        $this->buildFixtures(['session']);
         $this->session->method('get')->willReturn($this->storedPendingLink(time() - 60));
         $this->signedOutSubjects->method('signedOutSince')->willReturn(false);
         $this->session->expects($this->never())->method('unset');
@@ -174,6 +191,7 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testClearPendingLinkUnsetsTheOwnedKey(): void
     {
+        $this->buildFixtures(['session']);
         $this->session
             ->expects($this->once())
             ->method('unset')
@@ -228,6 +246,7 @@ final class OneLoginSessionManagerTest extends TestCase
     #[DataProvider('finishOnboardingProvider')]
     public function testFinishOnboardingSignsTheUserInAndSaysWhereToGo(?string $preAuthUrl, string $linkedOrCreated, string $expected): void
     {
+        $this->buildFixtures(['session']);
         $this->session->method('get')->willReturnCallback(
             fn (string $key) => $key === 'pre_auth_request_url' ? $preAuthUrl : null,
         );
@@ -247,6 +266,7 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testForgetIdTokenRemovesIt(): void
     {
+        $this->buildFixtures(['session']);
         $this->session->expects($this->once())->method('unset')->with(self::ID_TOKEN_KEY);
 
         $this->manager->forgetIdToken($this->session);
@@ -254,7 +274,11 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testGetIdTokenReturnsStoredToken(): void
     {
-        $this->session->method('get')->with(self::ID_TOKEN_KEY)->willReturn(self::ID_TOKEN);
+        $this->buildFixtures(['session']);
+        $this->session->expects($this->atLeastOnce())
+            ->method('get')
+            ->with(self::ID_TOKEN_KEY)
+            ->willReturn(self::ID_TOKEN);
 
         $this->assertSame(self::ID_TOKEN, $this->manager->getIdToken($this->session));
     }
@@ -284,7 +308,11 @@ final class OneLoginSessionManagerTest extends TestCase
 
     public function testGetOnboardingIsEmptyWhenNothingIsStored(): void
     {
-        $this->session->method('get')->with('onelogin_onboarding')->willReturn(null);
+        $this->buildFixtures(['session']);
+        $this->session->expects($this->atLeastOnce())
+            ->method('get')
+            ->with('onelogin_onboarding')
+            ->willReturn(null);
 
         $this->assertNull($this->manager->getOnboarding($this->session)->userType);
     }

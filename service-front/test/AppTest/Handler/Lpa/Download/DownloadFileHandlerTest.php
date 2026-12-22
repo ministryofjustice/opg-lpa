@@ -17,21 +17,29 @@ use Mezzio\Helper\UrlHelper;
 use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
+use function strlen;
+
 final class DownloadFileHandlerTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
     private DownloadFileHandler $handler;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
 
-        $this->handler = new DownloadFileHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): DownloadFileHandler
+    {
+        return new DownloadFileHandler(
             $this->lpaApplicationService,
             $this->urlHelper,
             $this->createStub(LoggerInterface::class),
@@ -43,15 +51,15 @@ final class DownloadFileHandlerTest extends TestCase
         string $pdfType,
         string $userAgent = ''
     ): ServerRequest {
-        $route = new Route(
+        $route       = new Route(
             '/lpa/:lpa-id/download/:pdf-type/:pdf-filename',
             new StubMiddleware(),
             null,
             'lpa/download/file'
         );
         $routeResult = RouteResult::fromRoute($route, [
-            'lpa-id' => $lpa->id,
-            'pdf-type' => $pdfType,
+            'lpa-id'       => $lpa->id,
+            'pdf-type'     => $pdfType,
             'pdf-filename' => 'Lasting-Power-of-Attorney-LP1F.pdf',
         ]);
 
@@ -69,18 +77,32 @@ final class DownloadFileHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testRedirectsToIndexWhenPdfNotReady(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $urlHelper             = $this->mockProperty('urlHelper', UrlHelper::class);
+        $lpa                   = FixturesData::getPfLpa();
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'in-queue']);
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->with('lpa/download', [
-                'lpa-id' => $lpa->id,
+                'lpa-id'   => $lpa->id,
                 'pdf-type' => 'lp1',
             ])
             ->willReturn('/lpa/' . $lpa->id . '/download/lp1');
@@ -92,17 +114,19 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testRedirectsWhenPdfContentsEmpty(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $urlHelper             = $this->mockProperty('urlHelper', UrlHelper::class);
+        $lpa                   = FixturesData::getPfLpa();
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn('');
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->willReturn('/some-url');
 
@@ -113,17 +137,19 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testRedirectsWhenPdfContentsFalse(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $urlHelper             = $this->mockProperty('urlHelper', UrlHelper::class);
+        $lpa                   = FixturesData::getPfLpa();
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn(false);
 
-        $this->urlHelper->expects($this->once())
+        $urlHelper->expects($this->once())
             ->method('generate')
             ->willReturn('/some-url');
 
@@ -134,14 +160,15 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testReturnsPdfResponseWhenReady(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $pdfContent = 'PDF binary content here';
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
+        $pdfContent            = 'PDF binary content here';
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn($pdfContent);
 
@@ -164,14 +191,15 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testReturnsAttachmentDispositionForEdgeBrowser(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $pdfContent = 'PDF binary content';
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
+        $pdfContent            = 'PDF binary content';
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn($pdfContent);
 
@@ -184,14 +212,15 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testReturnsInlineDispositionForNonEdgeBrowser(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $pdfContent = 'PDF binary content';
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
+        $pdfContent            = 'PDF binary content';
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn($pdfContent);
 
@@ -204,14 +233,15 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testReturnsCorrectFilenameForHwLpa(): void
     {
-        $lpa = FixturesData::getHwLpa();
-        $pdfContent = 'PDF binary content';
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getHwLpa();
+        $pdfContent            = 'PDF binary content';
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn($pdfContent);
 
@@ -222,26 +252,27 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testReturnsCorrectFilenameForLp3(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $pdfContent = 'PDF binary content';
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
+        $pdfContent            = 'PDF binary content';
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp3')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp3')
             ->willReturn($pdfContent);
 
-        $route = new Route(
+        $route       = new Route(
             '/lpa/:lpa-id/download/:pdf-type/:pdf-filename',
             new StubMiddleware(),
             null,
             'lpa/download/file'
         );
         $routeResult = RouteResult::fromRoute($route, [
-            'lpa-id' => $lpa->id,
-            'pdf-type' => 'lp3',
+            'lpa-id'       => $lpa->id,
+            'pdf-type'     => 'lp3',
             'pdf-filename' => 'Lasting-Power-of-Attorney-LP3.pdf',
         ]);
 
@@ -259,15 +290,16 @@ final class DownloadFileHandlerTest extends TestCase
 
     public function testReturnsCorrectFilenameForDraftLpa(): void
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
         $lpa->setPayment(null);
         $pdfContent = 'PDF binary content';
 
-        $this->lpaApplicationService->method('getPdf')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdf')
             ->with($lpa->id, 'lp1')
             ->willReturn(['status' => 'ready']);
 
-        $this->lpaApplicationService->method('getPdfContents')
+        $lpaApplicationService->expects($this->atLeastOnce())->method('getPdfContents')
             ->with($lpa->id, 'lp1')
             ->willReturn($pdfContent);
 

@@ -21,35 +21,45 @@ use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class CheckoutIndexHandlerTest extends TestCase
 {
-    private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&FormElementManager $formElementManager;
-    private MockObject&UrlHelper $urlHelper;
-    private MockObject&CardPayments $cardPayments;
-    private MockObject&CheckoutHelper $checkoutHelper;
-    private MockObject&FormFlowChecker $flowChecker;
+    private Stub&TemplateRendererInterface $renderer;
+    private Stub&FormElementManager $formElementManager;
+    private Stub&UrlHelper $urlHelper;
+    private Stub&CardPayments $cardPayments;
+    private Stub&CheckoutHelper $checkoutHelper;
+    private Stub&FormFlowChecker $flowChecker;
     private CheckoutIndexHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->cardPayments = $this->createMock(CardPayments::class);
-        $this->checkoutHelper = $this->createMock(CheckoutHelper::class);
-        $this->flowChecker = $this->createMock(FormFlowChecker::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->cardPayments = $this->createStub(CardPayments::class);
+        $this->checkoutHelper = $this->createStub(CheckoutHelper::class);
+        $this->flowChecker = $this->createStub(FormFlowChecker::class);
 
-        $this->handler = new CheckoutIndexHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->urlHelper,
-            $this->cardPayments,
-            $this->checkoutHelper,
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?UrlHelper $urlHelper = null,
+        ?CardPayments $cardPayments = null,
+        ?CheckoutHelper $checkoutHelper = null,
+        ?FormElementManager $formElementManager = null,
+    ): CheckoutIndexHandler {
+        return new CheckoutIndexHandler(
+            $renderer ?? $this->renderer,
+            $formElementManager ?? $this->formElementManager,
+            $urlHelper ?? $this->urlHelper,
+            $cardPayments ?? $this->cardPayments,
+            $checkoutHelper ?? $this->checkoutHelper,
             $this->createStub(LoggerInterface::class),
         );
     }
@@ -83,91 +93,104 @@ final class CheckoutIndexHandlerTest extends TestCase
         return $request;
     }
 
-    private function mockForm(): MockObject
+    private function stubFormElementManager(Stub $form): void
     {
-        $submitElement = $this->createMock(Submit::class);
+        $this->formElementManager->method('get')->willReturnCallback(
+            fn(string $name): mixed => $name === 'App\Form\Lpa\BlankMainFlowForm' ? $form : null
+        );
+    }
+
+    private function mockForm(): Stub
+    {
+        $submitElement = $this->createStub(Submit::class);
         $submitElement->method('setAttribute')->willReturnSelf();
 
-        $form = $this->createMock(\App\Form\Lpa\BlankMainFlowForm::class);
+        $form = $this->createStub(\App\Form\Lpa\BlankMainFlowForm::class);
         $form->method('setAttribute')->willReturnSelf();
-        $form->method('get')->with('submit')->willReturn($submitElement);
+        $form->method('get')->willReturnMap([['submit', $submitElement]]);
 
-        $this->formElementManager->method('get')
-            ->with('App\Form\Lpa\BlankMainFlowForm', $this->anything())
-            ->willReturn($form);
+        $this->stubFormElementManager($form);
 
         return $form;
     }
 
     public function testRecoveredPaymentRedirectsToFinishCheckout(): void
     {
+        $cardPayments = $this->createMock(CardPayments::class);
+        $checkoutHelper = $this->createMock(CheckoutHelper::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createCompleteLpa();
         $finishResponse = new RedirectResponse('/lpa/123/complete');
 
-        $this->cardPayments->expects($this->once())
+        $cardPayments->expects($this->once())
             ->method('recoverCompletedPayment')
             ->with($lpa)
             ->willReturn([6, true]);
 
-        $this->checkoutHelper->expects($this->once())
+        $checkoutHelper->expects($this->once())
             ->method('finishCheckout')
             ->with($lpa, $this->isInstanceOf(ServerRequest::class), 6)
             ->willReturn($finishResponse);
 
-        $this->renderer->expects($this->never())->method('render');
+        $renderer->expects($this->never())->method('render');
 
-        $response = $this->handler->handle($this->createRequest('GET', $lpa));
+        $response = $this->createHandler($renderer, null, $cardPayments, $checkoutHelper)->handle($this->createRequest('GET', $lpa));
         $this->assertSame($finishResponse, $response);
     }
 
     public function testPostWithIncompleteLpaRedirectsToMoreInfoRequired(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createCompleteLpa();
 
-        $this->urlHelper->method('generate')
+        $urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper->expects($this->atLeastOnce())
+            ->method('generate')
             ->with('lpa/more-info-required', ['lpa-id' => $lpa->getId()])
             ->willReturn('blah');
         $this->cardPayments->method('recoverCompletedPayment')->willReturn([5, false]);
         $this->flowChecker->method('backToForm')->willReturn('lpa/something');
 
-        $this->renderer->expects($this->never())->method('render');
+        $renderer->expects($this->never())->method('render');
 
-        $response = $this->handler->handle($this->createRequest('POST', $lpa, ['version' => '6']));
+        $response = $this->createHandler($renderer, $urlHelper)->handle($this->createRequest('POST', $lpa, ['version' => '6']));
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertStringContainsString('blah', $response->getHeaderLine('location'));
     }
 
     public function testGetRendersCheckoutForm(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createCompleteLpa();
         $this->mockForm();
 
         $this->cardPayments->method('recoverCompletedPayment')->willReturn([5, false]);
         $this->flowChecker->method('backToForm')->willReturn('lpa/checkout');
         $this->urlHelper->method('generate')->willReturn('/lpa/123/checkout/pay');
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with('application/authenticated/lpa/checkout/index.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest('GET', $lpa));
+        $response = $this->createHandler($renderer)->handle($this->createRequest('GET', $lpa));
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostWithCompleteLpaRendersCheckoutForm(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createCompleteLpa();
         $this->mockForm();
 
         $this->cardPayments->method('recoverCompletedPayment')->willReturn([5, false]);
         $this->flowChecker->method('backToForm')->willReturn('lpa/checkout');
         $this->urlHelper->method('generate')->willReturn('/lpa/123/checkout/pay');
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with('application/authenticated/lpa/checkout/index.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest('POST', $lpa, ['version' => '6']));
+        $response = $this->createHandler($renderer)->handle($this->createRequest('POST', $lpa, ['version' => '6']));
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
@@ -192,9 +215,10 @@ final class CheckoutIndexHandlerTest extends TestCase
 
         $this->cardPayments->method('recoverCompletedPayment')->willReturn([5, false]);
         $this->flowChecker->method('backToForm')->willReturn('lpa/checkout');
-        $this->checkoutHelper->method($method)->with($lpa, $request, 5)->willReturn($redirect);
+        $checkoutHelper = $this->createMock(CheckoutHelper::class);
+        $checkoutHelper->expects($this->once())->method($method)->with($lpa, $request, 5)->willReturn($redirect);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(null, null, null, $checkoutHelper)->handle($request);
         $this->assertEquals($redirect, $response);
     }
 
@@ -208,7 +232,7 @@ final class CheckoutIndexHandlerTest extends TestCase
         $this->renderer->method('render')->willReturn('html');
 
         $formSetAttributes = [];
-        $form = $this->createMock(\App\Form\Lpa\BlankMainFlowForm::class);
+        $form = $this->createStub(\App\Form\Lpa\BlankMainFlowForm::class);
         $form->method('setAttribute')->willReturnCallback(
             function (string $key, $value) use (&$formSetAttributes, $form) {
                 $formSetAttributes[] = [$key, $value];
@@ -217,7 +241,7 @@ final class CheckoutIndexHandlerTest extends TestCase
         );
 
         $submitSetAttributes = [];
-        $submitElement = $this->createMock(Submit::class);
+        $submitElement = $this->createStub(Submit::class);
         $submitElement->method('setAttribute')->willReturnCallback(
             function (string $key, $value) use (&$submitSetAttributes, $submitElement) {
                 $submitSetAttributes[] = [$key, $value];
@@ -225,17 +249,21 @@ final class CheckoutIndexHandlerTest extends TestCase
             }
         );
 
-        $form->method('get')->with('submit')->willReturn($submitElement);
+        $form->method('get')->willReturnMap([['submit', $submitElement]]);
 
-        $this->formElementManager->method('get')
+        $formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager->expects($this->once())
+            ->method('get')
             ->with('App\Form\Lpa\BlankMainFlowForm', $this->anything())
             ->willReturn($form);
 
-        $this->handler->handle($this->createRequest('GET', $lpa));
+        $this->createHandler(null, null, null, null, $formElementManager)
+            ->handle($this->createRequest('GET', $lpa));
     }
 
     public function testNonRepeatApplicationFeesArePassed(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createCompleteLpa();
         $this->mockForm();
 
@@ -243,7 +271,7 @@ final class CheckoutIndexHandlerTest extends TestCase
         $this->flowChecker->method('backToForm')->willReturn('lpa/checkout');
         $this->urlHelper->method('generate')->willReturn('/lpa/123/checkout/pay');
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/checkout/index.twig',
@@ -255,11 +283,12 @@ final class CheckoutIndexHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest('GET', $lpa));
+        $this->createHandler($renderer)->handle($this->createRequest('GET', $lpa));
     }
 
     public function testRepeatApplicationFeesArePassed(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createRepeatApplicationLpa();
         $this->mockForm();
 
@@ -267,7 +296,7 @@ final class CheckoutIndexHandlerTest extends TestCase
         $this->flowChecker->method('backToForm')->willReturn('lpa/checkout');
         $this->urlHelper->method('generate')->willReturn('/lpa/123/checkout/pay');
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/checkout/index.twig',
@@ -279,11 +308,12 @@ final class CheckoutIndexHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest('GET', $lpa));
+        $this->createHandler($renderer)->handle($this->createRequest('GET', $lpa));
     }
 
     public function testTemplateVariablesIncludeLpaCompletionStatus(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $lpa = $this->createCompleteLpa();
         $this->mockForm();
 
@@ -291,7 +321,7 @@ final class CheckoutIndexHandlerTest extends TestCase
         $this->flowChecker->method('backToForm')->willReturn('lpa/checkout');
         $this->urlHelper->method('generate')->willReturn('/lpa/123/checkout/pay');
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/checkout/index.twig',
@@ -303,6 +333,6 @@ final class CheckoutIndexHandlerTest extends TestCase
             )
             ->willReturn('html');
 
-        $this->handler->handle($this->createRequest('GET', $lpa));
+        $this->createHandler($renderer)->handle($this->createRequest('GET', $lpa));
     }
 }

@@ -8,28 +8,31 @@ use App\Authentication\AuthenticationService;
 use App\Middleware\UserIdMiddleware;
 use App\Model\Service\Authentication\Identity\User as Identity;
 use DateTime;
+use DateTimeImmutable;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\ServerRequest;
 use Monolog\Level;
 use Monolog\Logger;
 use Monolog\LogRecord;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\NullLogger;
 
+use function is_callable;
+
 final class UserIdMiddlewareTest extends TestCase
 {
-    private AuthenticationService&MockObject $authService;
+    private AuthenticationService&Stub $authService;
 
     protected function setUp(): void
     {
-        $this->authService = $this->createMock(AuthenticationService::class);
+        $this->authService = $this->createStub(AuthenticationService::class);
     }
 
     private function makeHandler(): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn(new Response());
         return $handler;
     }
@@ -50,10 +53,10 @@ final class UserIdMiddlewareTest extends TestCase
         $this->authService->method('getIdentity')->willReturn($identity);
 
         $pushedProcessor = null;
-        $logger = $this->createMock(Logger::class);
+        $logger          = $this->createMock(Logger::class);
         $logger->expects($this->once())
             ->method('pushProcessor')
-            ->with($this->isType('callable'))
+            ->with($this->callback(is_callable(...)))
             ->willReturnCallback(function (callable $processor) use (&$pushedProcessor, $logger) {
                 $pushedProcessor = $processor;
                 return $logger;
@@ -65,7 +68,7 @@ final class UserIdMiddlewareTest extends TestCase
         $this->assertNotNull($pushedProcessor);
 
         $record = new LogRecord(
-            datetime: new \DateTimeImmutable(),
+            datetime: new DateTimeImmutable(),
             channel: 'test',
             level: Level::Info,
             message: 'test message',
@@ -85,7 +88,7 @@ final class UserIdMiddlewareTest extends TestCase
         $logger->expects($this->never())->method('pushProcessor');
 
         $middleware = new UserIdMiddleware($logger, $this->authService);
-        $response = $middleware->process(new ServerRequest(), $this->makeHandler());
+        $response   = $middleware->process(new ServerRequest(), $this->makeHandler());
 
         $this->assertNotNull($response);
     }
@@ -95,7 +98,7 @@ final class UserIdMiddlewareTest extends TestCase
         $identity = $this->makeIdentity();
         $this->authService->method('getIdentity')->willReturn($identity);
 
-        $logger = new NullLogger();
+        $logger     = new NullLogger();
         $middleware = new UserIdMiddleware($logger, $this->authService);
 
         // Should not throw; NullLogger has no pushProcessor method
@@ -109,7 +112,7 @@ final class UserIdMiddlewareTest extends TestCase
         $this->authService->method('getIdentity')->willReturn($identity);
 
         $pushedProcessor = null;
-        $logger = $this->createMock(Logger::class);
+        $logger          = $this->createStub(Logger::class);
         $logger->method('pushProcessor')
             ->willReturnCallback(function (callable $processor) use (&$pushedProcessor, $logger) {
                 $pushedProcessor = $processor;
@@ -120,7 +123,7 @@ final class UserIdMiddlewareTest extends TestCase
         $middleware->process(new ServerRequest(), $this->makeHandler());
 
         $record = new LogRecord(
-            datetime: new \DateTimeImmutable(),
+            datetime: new DateTimeImmutable(),
             channel: 'test',
             level: Level::Info,
             message: 'test message',

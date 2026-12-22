@@ -21,34 +21,41 @@ use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class AboutYouHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private UserService&MockObject $userService;
-    private FormInterface&MockObject $form;
-    private FlashMessagesInterface&MockObject $flash;
+    private TemplateRendererInterface&Stub $renderer;
+    private UserService&Stub $userService;
+    private FormInterface&Stub $form;
+    private FlashMessagesInterface&Stub $flash;
     private AboutYouHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->userService = $this->createMock(UserService::class);
-        $this->form = $this->createMock(FormInterface::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->userService = $this->createStub(UserService::class);
+        $this->form = $this->createStub(FormInterface::class);
+        $this->flash = $this->createStub(FlashMessagesInterface::class);
 
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?FormInterface $form = null,
+        ?TemplateRendererInterface $renderer = null,
+        ?UserService $userService = null,
+    ): AboutYouHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager
             ->method('get')
-            ->with('App\Form\User\AboutYou')
-            ->willReturn($this->form);
+            ->willReturnMap([['App\Form\User\AboutYou', null, $form ?? $this->form]]);
 
-        $this->handler = new AboutYouHandler(
-            $this->renderer,
+        return new AboutYouHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->userService,
+            $userService ?? $this->userService,
         );
     }
 
@@ -63,10 +70,10 @@ final class AboutYouHandlerTest extends TestCase
         return $user;
     }
 
-    private function createAuthenticatedSession(): SessionInterface&MockObject
+    private function createAuthenticatedSession(): SessionInterface&Stub
     {
-        $session = $this->createMock(SessionInterface::class);
-        $session->method('has')->with('identity')->willReturn(true);
+        $session = $this->createStub(SessionInterface::class);
+        $session->method('has')->willReturnMap([['identity', true]]);
         return $session;
     }
 
@@ -76,6 +83,7 @@ final class AboutYouHandlerTest extends TestCase
         ?SessionInterface $session = null,
         ?UserModel $userDetails = null,
         bool $isNew = false,
+        ?FlashMessagesInterface $flash = null,
     ): ServerRequest {
         $session = $session ?? $this->createAuthenticatedSession();
         $userDetails = $userDetails ?? $this->createUserWithName();
@@ -83,7 +91,7 @@ final class AboutYouHandlerTest extends TestCase
         $request = (new ServerRequest())
             ->withMethod($method)
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session)
-            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->flash)
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flash ?? $this->flash)
             ->withAttribute(RequestAttribute::USER_DETAILS, $userDetails)
             ->withAttribute('secondsUntilSessionExpires', 3600)
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
@@ -101,7 +109,7 @@ final class AboutYouHandlerTest extends TestCase
 
     public function testUnauthenticatedUserIsRedirectedToTheSignInPage(): void
     {
-        $unauthSession = $this->createMock(SessionInterface::class);
+        $unauthSession = $this->createStub(SessionInterface::class);
         $unauthSession->method('has')->willReturn(false);
 
         $request = (new ServerRequest())
@@ -123,19 +131,21 @@ final class AboutYouHandlerTest extends TestCase
 
     public function testGetRequestRendersForm(): void
     {
+        $form = $this->createMock(FormInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         putenv('SHARED_SPACES_ENABLED=true');
 
-        $this->form->expects($this->once())
+        $form->expects($this->once())
             ->method('setAttribute')
             ->with('action', '/user/about-you');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/about-you/index.twig',
-                $this->callback(function ($params): bool {
-                    $this->assertSame($this->form, $params['form']);
+                $this->callback(function ($params) use ($form): bool {
+                    $this->assertSame($form, $params['form']);
                     $this->assertFalse($params['isNew']);
                     $this->assertSame('/user/dashboard', $params['cancelUrl']);
                     $this->assertTrue($params['sharedSpacesEnabled']);
@@ -144,7 +154,7 @@ final class AboutYouHandlerTest extends TestCase
             )
             ->willReturn('<html>about you form</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler($form, $renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -184,40 +194,44 @@ final class AboutYouHandlerTest extends TestCase
 
     public function testGetNewRouteRendersIsNewTrue(): void
     {
-        $this->form->expects($this->once())
+        $form = $this->createMock(FormInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $form->expects($this->once())
             ->method('setAttribute')
             ->with('action', '/user/about-you/new');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/about-you/index.twig',
-                $this->callback(function ($params): bool {
-                    $this->assertSame($this->form, $params['form']);
+                $this->callback(function ($params) use ($form): bool {
+                    $this->assertSame($form, $params['form']);
                     $this->assertTrue($params['isNew']);
                     return true;
                 })
             )
             ->willReturn('<html>new user form</html>');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], null, null, true));
+        $response = $this->createHandler($form, $renderer)->handle($this->createRequest('GET', [], null, null, true));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostInvalidRendersForm(): void
     {
+        $userService = $this->createMock(UserService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
         $this->form->method('isValid')->willReturn(false);
 
-        $this->userService->expects($this->never())->method('updateAllDetails');
+        $userService->expects($this->never())->method('updateAllDetails');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('<html>form with errors</html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', ['name' => '']));
+        $response = $this->createHandler(null, $renderer, $userService)->handle($this->createRequest('POST', ['name' => '']));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -229,16 +243,19 @@ final class AboutYouHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->userService
+        $userService = $this->createMock(UserService::class);
+        $userService
             ->expects($this->once())
             ->method('updateAllDetails')
             ->with($postData);
 
-        $this->flash->expects($this->once())
+        $flash = $this->createMock(FlashMessagesInterface::class);
+        $flash->expects($this->once())
             ->method('flash')
             ->with(FlashMessenger::SUCCESS, ['Your details have been updated.']);
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData));
+        $response = $this->createHandler(null, null, $userService)
+            ->handle($this->createRequest('POST', $postData, null, null, false, $flash));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
@@ -253,9 +270,10 @@ final class AboutYouHandlerTest extends TestCase
 
         $this->userService->method('updateAllDetails');
 
-        $this->flash->expects($this->never())->method('flash');
+        $flash = $this->createMock(FlashMessagesInterface::class);
+        $flash->expects($this->never())->method('flash');
 
-        $response = $this->handler->handle($this->createRequest('POST', $postData, null, null, true));
+        $response = $this->handler->handle($this->createRequest('POST', $postData, null, null, true, $flash));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));

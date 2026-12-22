@@ -13,35 +13,45 @@ use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Form\FormElementManager;
+use LogicException;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+
+use function str_repeat;
 
 final class MakeSharedSpaceHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private SharedSpaceService&MockObject $sharedSpaceService;
-    private AuthenticationService&MockObject $authenticationService;
-    private MakeSharedSpaceHandler $handler;
+    private TemplateRendererInterface&Stub $renderer;
+    private SharedSpaceService&Stub $sharedSpaceService;
+    private AuthenticationService&Stub $authenticationService;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->sharedSpaceService    = $this->createStub(SharedSpaceService::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
+    }
 
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?SharedSpaceService $sharedSpaceService = null,
+        ?AuthenticationService $authenticationService = null,
+    ): MakeSharedSpaceHandler {
         $form = new MakeSharedSpaceForm();
         $form->init();
 
-        $formElementManager->method('get')->with(MakeSharedSpaceForm::class)->willReturn($form);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturnCallback(
+            fn(string $name) => $name === MakeSharedSpaceForm::class ? $form : throw new LogicException($name)
+        );
 
-        $this->handler = new MakeSharedSpaceHandler(
-            $this->renderer,
+        return new MakeSharedSpaceHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->sharedSpaceService,
-            $this->authenticationService,
+            $sharedSpaceService ?? $this->sharedSpaceService,
+            $authenticationService ?? $this->authenticationService,
         );
     }
 
@@ -55,7 +65,7 @@ final class MakeSharedSpaceHandlerTest extends TestCase
     {
         $this->renderer->method('render')->willReturn('<html>make shared space form</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler()->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -71,13 +81,15 @@ final class MakeSharedSpaceHandlerTest extends TestCase
     #[DataProvider('validDataProvider')]
     public function testPostValidDataCreatesSharedSpaceRefreshesIdentityAndRedirects(string $name): void
     {
-        $this->sharedSpaceService
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $sharedSpaceService
             ->expects($this->once())
             ->method('create')
             ->with($name)
             ->willReturn('shared-space-1');
 
-        $this->authenticationService
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $authenticationService
             ->expects($this->once())
             ->method('refreshSharedSpaceId')
             ->with('shared-space-1');
@@ -86,7 +98,7 @@ final class MakeSharedSpaceHandlerTest extends TestCase
             ->withMethod('POST')
             ->withParsedBody(['space-name' => $name]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(null, $sharedSpaceService, $authenticationService)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/shared-space/dashboard?created=success', $response->getHeaderLine('Location'));
@@ -96,11 +108,13 @@ final class MakeSharedSpaceHandlerTest extends TestCase
     {
         $this->sharedSpaceService->method('create')->willReturn(null);
 
-        $this->authenticationService
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $authenticationService
             ->expects($this->never())
             ->method('refreshSharedSpaceId');
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -116,7 +130,7 @@ final class MakeSharedSpaceHandlerTest extends TestCase
             ->withMethod('POST')
             ->withParsedBody(['space-name' => 'My family']);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($renderer, null, $authenticationService)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -132,8 +146,10 @@ final class MakeSharedSpaceHandlerTest extends TestCase
     #[DataProvider('invalidDataProvider')]
     public function testPostInvalidDataRedisplaysFormWithoutCreatingSharedSpace(string $name): void
     {
-        $this->sharedSpaceService->expects($this->never())->method('create');
-        $this->authenticationService->expects($this->never())->method('refreshSharedSpaceId');
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $sharedSpaceService->expects($this->never())->method('create');
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $authenticationService->expects($this->never())->method('refreshSharedSpaceId');
 
         $this->renderer->method('render')->willReturn('<html>invalid</html>');
 
@@ -141,7 +157,7 @@ final class MakeSharedSpaceHandlerTest extends TestCase
             ->withMethod('POST')
             ->withParsedBody(['space-name' => $name]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(null, $sharedSpaceService, $authenticationService)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

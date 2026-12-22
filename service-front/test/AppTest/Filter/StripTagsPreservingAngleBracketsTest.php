@@ -120,7 +120,7 @@ final class StripTagsPreservingAngleBracketsTest extends TestCase
         // Ampersand should survive (it won't be decoded to &amp; since it's plain text)
         $result = $this->filter->filter('Tom & Jerry');
         $this->assertStringContainsString('Tom', (string) $result);
-        $this->assertStringContainsString('Jerry', $result);
+        $this->assertStringContainsString('Jerry', (string) $result);
     }
 
     public function testMixedHtmlAndTextContent(): void
@@ -134,6 +134,6 @@ final class StripTagsPreservingAngleBracketsTest extends TestCase
         $result = $this->filter->filter('text<!-- comment -->more');
         $this->assertStringNotContainsString('<!--', (string) $result);
         $this->assertStringContainsString('text', (string) $result);
-        $this->assertStringContainsString('more', $result);
+        $this->assertStringContainsString('more', (string) $result);
     }
 }

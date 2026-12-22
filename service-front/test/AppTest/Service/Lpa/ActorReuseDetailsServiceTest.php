@@ -25,16 +25,23 @@ use function count;
 
 final class ActorReuseDetailsServiceTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
+    private LpaApplicationService $lpaApplicationService;
     private ActorReuseDetailsService $service;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
 
-        $this->service = new ActorReuseDetailsService(
-            $this->lpaApplicationService,
-        );
+        $this->service = new ActorReuseDetailsService($this->lpaApplicationService);
+    }
+
+    private function mockLpaApplicationService(): MockObject&LpaApplicationService
+    {
+        $mock = $this->createMock(LpaApplicationService::class);
+        $this->lpaApplicationService = $mock;
+        $this->service = new ActorReuseDetailsService($mock);
+
+        return $mock;
     }
 
     private function createLpaWithReplacementAttorneys(int $count): Lpa
@@ -247,7 +254,7 @@ final class ActorReuseDetailsServiceTest extends TestCase
             ->with('clone_123')
             ->willReturn($seedDetails);
 
-        $this->lpaApplicationService->expects($this->never())
+        $this->mockLpaApplicationService()->expects($this->never())
             ->method('getSeedDetails');
 
         $this->service->setSession($session);
@@ -278,7 +285,7 @@ final class ActorReuseDetailsServiceTest extends TestCase
         $lpa->setSeed(456);
 
         $session = $this->createMock(SessionInterface::class);
-        $session->method('get')->with('clone_456')->willReturn([
+        $session->expects($this->atLeastOnce())->method('get')->with('clone_456')->willReturn([
             'correspondent'    => [
                 'who'  => 'donor',
                 'name' => ['first' => 'Seed', 'last' => 'Correspondent'],
@@ -307,7 +314,7 @@ final class ActorReuseDetailsServiceTest extends TestCase
         $lpa->setSeed(789);
 
         $session = $this->createMock(SessionInterface::class);
-        $session->method('get')->with('clone_789')->willReturn([
+        $session->expects($this->atLeastOnce())->method('get')->with('clone_789')->willReturn([
             'correspondent' => [
                 'who'  => 'donor',
                 'name' => ['first' => 'Seed', 'last' => 'Correspondent'],
@@ -384,7 +391,7 @@ final class ActorReuseDetailsServiceTest extends TestCase
             ->method('set')
             ->with('clone_999', $seedDetails);
 
-        $this->lpaApplicationService->expects($this->once())
+        $this->mockLpaApplicationService()->expects($this->once())
             ->method('getSeedDetails')
             ->with(8001)
             ->willReturn($seedDetails);

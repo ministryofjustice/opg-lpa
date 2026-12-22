@@ -8,7 +8,7 @@ use App\Service\ApiClient\Client;
 use App\Service\ApiClient\Exception\ApiException;
 use Http\Client\HttpClient as HttpClientInterface;
 use MakeShared\Telemetry\Tracer;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -17,13 +17,13 @@ use Psr\Log\LoggerInterface;
 
 final class ClientTest extends TestCase
 {
-    private HttpClientInterface&MockObject $httpClient;
-    private LoggerInterface&MockObject $logger;
+    private HttpClientInterface&Stub $httpClient;
+    private LoggerInterface&Stub $logger;
 
     protected function setUp(): void
     {
-        $this->httpClient = $this->createMock(HttpClientInterface::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->httpClient = $this->createStub(HttpClientInterface::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
     }
 
     public function testConstructStoresDependenciesAndDefaults(): void
@@ -50,15 +50,16 @@ final class ClientTest extends TestCase
 
     public function testHttpGetSendsRequestAndReturnsDecodedJson(): void
     {
-        $client = $this->createClient(['Token' => 'secret-token']);
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $client = $this->createClient(['Token' => 'secret-token'], null, $httpClient);
 
-        $this->httpClient->expects($this->once())
+        $httpClient->expects($this->once())
             ->method('sendRequest')
-            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
-                self::assertSame('GET', $request->getMethod());
-                self::assertSame('https://api.example/users?active=1', (string) $request->getUri());
-                self::assertSame('secret-token', $request->getHeaderLine('Token'));
-                self::assertSame('yes', $request->getHeaderLine('X-Test'));
+            ->willReturnCallback(function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                $this->assertSame('GET', $request->getMethod());
+                $this->assertSame('https://api.example/users?active=1', (string) $request->getUri());
+                $this->assertSame('secret-token', $request->getHeaderLine('Token'));
+                $this->assertSame('yes', $request->getHeaderLine('X-Test'));
                 return $this->makeResponse(200, '{"id":1}');
             });
 
@@ -70,9 +71,10 @@ final class ClientTest extends TestCase
 
     public function testHttpGetReturnsNullForNoContentResponse(): void
     {
-        $client = $this->createClient();
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $client = $this->createClient([], null, $httpClient);
 
-        $this->httpClient->expects($this->once())
+        $httpClient->expects($this->once())
             ->method('sendRequest')
             ->willReturn($this->makeResponse(204, ''));
 
@@ -81,16 +83,17 @@ final class ClientTest extends TestCase
 
     public function testHttpPostSendsJsonPayloadAndReturnsDecodedJson(): void
     {
-        $client = $this->createClient(['Token' => 'secret-token']);
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $client = $this->createClient(['Token' => 'secret-token'], null, $httpClient);
 
-        $this->httpClient->expects($this->once())
+        $httpClient->expects($this->once())
             ->method('sendRequest')
-            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
-                self::assertSame('POST', $request->getMethod());
-                self::assertSame('https://api.example/users', (string) $request->getUri());
-                self::assertSame('secret-token', $request->getHeaderLine('Token'));
-                self::assertSame('yes', $request->getHeaderLine('X-Test'));
-                self::assertSame('{"name":"Alice"}', (string) $request->getBody());
+            ->willReturnCallback(function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('https://api.example/users', (string) $request->getUri());
+                $this->assertSame('secret-token', $request->getHeaderLine('Token'));
+                $this->assertSame('yes', $request->getHeaderLine('X-Test'));
+                $this->assertSame('{"name":"Alice"}', (string) $request->getBody());
                 return $this->makeResponse(201, '{"created":true}');
             });
 
@@ -102,14 +105,15 @@ final class ClientTest extends TestCase
 
     public function testHttpPutReturnsNullForNoContentResponse(): void
     {
-        $client = $this->createClient();
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $client = $this->createClient([], null, $httpClient);
 
-        $this->httpClient->expects($this->once())
+        $httpClient->expects($this->once())
             ->method('sendRequest')
-            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
-                self::assertSame('PUT', $request->getMethod());
-                self::assertSame('https://api.example/users/1', (string) $request->getUri());
-                self::assertSame('{"name":"Bob"}', (string) $request->getBody());
+            ->willReturnCallback(function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                $this->assertSame('PUT', $request->getMethod());
+                $this->assertSame('https://api.example/users/1', (string) $request->getUri());
+                $this->assertSame('{"name":"Bob"}', (string) $request->getBody());
                 return $this->makeResponse(204, '');
             });
 
@@ -118,14 +122,15 @@ final class ClientTest extends TestCase
 
     public function testHttpPatchSendsPatchRequestAndReturnsDecodedJson(): void
     {
-        $client = $this->createClient();
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $client = $this->createClient([], null, $httpClient);
 
-        $this->httpClient->expects($this->once())
+        $httpClient->expects($this->once())
             ->method('sendRequest')
-            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
-                self::assertSame('PATCH', $request->getMethod());
-                self::assertSame('https://api.example/users/1', (string) $request->getUri());
-                self::assertSame('{"enabled":true}', (string) $request->getBody());
+            ->willReturnCallback(function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                $this->assertSame('PATCH', $request->getMethod());
+                $this->assertSame('https://api.example/users/1', (string) $request->getUri());
+                $this->assertSame('{"enabled":true}', (string) $request->getBody());
                 return $this->makeResponse(200, '{"updated":true}');
             });
 
@@ -134,13 +139,14 @@ final class ClientTest extends TestCase
 
     public function testHttpDeleteSendsDeleteRequestAndReturnsNull(): void
     {
-        $client = $this->createClient();
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $client = $this->createClient([], null, $httpClient);
 
-        $this->httpClient->expects($this->once())
+        $httpClient->expects($this->once())
             ->method('sendRequest')
-            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
-                self::assertSame('DELETE', $request->getMethod());
-                self::assertSame('https://api.example/users/1', (string) $request->getUri());
+            ->willReturnCallback(function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                $this->assertSame('DELETE', $request->getMethod());
+                $this->assertSame('https://api.example/users/1', (string) $request->getUri());
                 return $this->makeResponse(204, '');
             });
 
@@ -202,9 +208,10 @@ final class ClientTest extends TestCase
 
     public function testHandleResponseLogsDiagnosticsAtWarningForMalformedJson(): void
     {
-        $client = $this->createClient();
+        $logger = $this->createMock(LoggerInterface::class);
+        $client = $this->createClient([], null, null, $logger);
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with(
                 'Malformed JSON response from server',
@@ -224,10 +231,11 @@ final class ClientTest extends TestCase
 
     public function testHandleResponseBoundsTheLoggedBody(): void
     {
-        $client = $this->createClient();
+        $logger = $this->createMock(LoggerInterface::class);
+        $client = $this->createClient([], null, null, $logger);
         $body   = '{"donor":{"name":"' . str_repeat('a', 500) . '"';
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with(
                 'Malformed JSON response from server',
@@ -245,10 +253,11 @@ final class ClientTest extends TestCase
 
     public function testHandleErrorResponseLogsWarningAndThrowsApiException(): void
     {
-        $client = $this->createClient();
+        $logger = $this->createMock(LoggerInterface::class);
+        $client = $this->createClient([], null, null, $logger);
         $response = $this->makeResponse(400, '{"detail":"bad request"}');
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with(
                 'API client error response',
@@ -270,10 +279,11 @@ final class ClientTest extends TestCase
 
     public function testHandleErrorResponseLogsErrorAndThrowsApiExceptionForServerError(): void
     {
-        $client = $this->createClient();
+        $logger = $this->createMock(LoggerInterface::class);
+        $client = $this->createClient([], null, null, $logger);
         $response = $this->makeResponse(503, '{"detail":"server error"}');
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('error')
             ->with(
                 'API client error response',
@@ -291,17 +301,27 @@ final class ClientTest extends TestCase
         $this->invokePrivateMethod($client, 'handleErrorResponse', [$response]);
     }
 
-    private function createClient(array $defaultHeaders = [], ?Tracer $tracer = null): Client
-    {
-        return new Client($this->httpClient, 'https://api.example', $defaultHeaders, $tracer, $this->logger);
+    private function createClient(
+        array $defaultHeaders = [],
+        ?Tracer $tracer = null,
+        ?HttpClientInterface $httpClient = null,
+        ?LoggerInterface $logger = null,
+    ): Client {
+        return new Client(
+            $httpClient ?? $this->httpClient,
+            'https://api.example',
+            $defaultHeaders,
+            $tracer,
+            $logger ?? $this->logger,
+        );
     }
 
     private function makeResponse(int $statusCode, string $body): ResponseInterface
     {
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn($body);
 
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn($statusCode);
         $response->method('getBody')->willReturn($stream);
 

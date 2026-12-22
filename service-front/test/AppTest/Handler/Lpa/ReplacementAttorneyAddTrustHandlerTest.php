@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\TrustCorporationForm;
 use App\Handler\Lpa\ReplacementAttorneyAddTrustHandler;
 use App\Middleware\CsrfValidationMiddleware;
 use App\Middleware\RequestAttribute;
@@ -22,62 +23,72 @@ use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private Metadata&MockObject $metadata;
-    private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
-    /** @var \App\Form\Lpa\TrustCorporationForm&MockObject */
-    private \PHPUnit\Framework\MockObject\MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private Metadata&Stub $metadata;
+    private ReplacementAttorneyCleanup&Stub $replacementAttorneyCleanup;
+    /** @var TrustCorporationForm&Stub */
+    private Stub $form;
     private ReplacementAttorneyAddTrustHandler $handler;
 
     private array $postDataTrust = [
-        'name' => 'Unit Test Company',
-        'number' => '0123456789',
+        'name'    => 'Unit Test Company',
+        'number'  => '0123456789',
         'address' => [
             'address1' => 'Address line 1',
             'address2' => 'Address line 2',
             'address3' => 'Address line 3',
             'postcode' => 'PO5 3DE',
         ],
-        'email' => ['address' => 'unit@test.com'],
+        'email'   => ['address' => 'unit@test.com'],
         'version' => '5',
     ];
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
-        $this->metadata = $this->createMock(Metadata::class);
-        $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
-
-        $actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
-        $actorReuseDetailsService->method('getActorsList')->willReturn([]);
-        $actorReuseDetailsService->method('allowTrust')->willReturn(true);
-
-        $this->form = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
-        $this->formElementManager->method('get')->willReturn($this->form);
+        $this->renderer                   = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService      = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper                  = $this->createStub(UrlHelper::class);
+        $this->metadata                   = $this->createStub(Metadata::class);
+        $this->replacementAttorneyCleanup = $this->createStub(ReplacementAttorneyCleanup::class);
+        $this->form                       = $this->createStub(TrustCorporationForm::class);
 
         $this->urlHelper->method('generate')->willReturnCallback(
             fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
-        $this->handler = new ReplacementAttorneyAddTrustHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): ReplacementAttorneyAddTrustHandler
+    {
+        $actorReuseDetailsService = $this->createStub(ActorReuseDetailsService::class);
+        $actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
+        $actorReuseDetailsService->method('getActorsList')->willReturn([]);
+        $actorReuseDetailsService->method('allowTrust')->willReturn(true);
+
+        return $this->makeHandler($actorReuseDetailsService);
+    }
+
+    private function makeHandler(ActorReuseDetailsService $reuseService): ReplacementAttorneyAddTrustHandler
+    {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturn($this->form);
+
+        return new ReplacementAttorneyAddTrustHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
-            $actorReuseDetailsService,
+            $reuseService,
             $this->metadata,
             $this->replacementAttorneyCleanup,
         );
@@ -85,7 +96,7 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     private function createLpa(): Lpa
     {
-        $lpa = FixturesData::getPfLpa();
+        $lpa                                 = FixturesData::getPfLpa();
         $lpa->document->replacementAttorneys = [];
         return $lpa;
     }
@@ -95,8 +106,8 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
         array $postData = [],
         ?Lpa $lpa = null,
     ): ServerRequest {
-        $lpa = $lpa ?? $this->createLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $lpa         = $lpa ?? $this->createLpa();
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-replacement-attorney-step-in');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -117,20 +128,24 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     private function createHandlerWithTrustDisallowed(): ReplacementAttorneyAddTrustHandler
     {
-        $reuseService = $this->createMock(ActorReuseDetailsService::class);
+        $reuseService = $this->createStub(ActorReuseDetailsService::class);
         $reuseService->method('getActorReuseDetails')->willReturn([]);
         $reuseService->method('getActorsList')->willReturn([]);
         $reuseService->method('allowTrust')->willReturn(false);
 
-        return new ReplacementAttorneyAddTrustHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->lpaApplicationService,
-            $this->urlHelper,
-            $reuseService,
-            $this->metadata,
-            $this->replacementAttorneyCleanup,
-        );
+        return $this->makeHandler($reuseService);
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
     }
 
     public function testGetRedirectsToAddHumanWhenTrustNotAllowed(): void
@@ -145,7 +160,8 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     public function testGetRendersForm(): void
     {
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/trust-form.twig',
                 $this->callback(
@@ -168,8 +184,9 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     public function testPostInvalidRendersForm(): void
     {
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
         $this->form->method('isValid')->willReturn(false);
-        $this->renderer->expects($this->once())->method('render')->willReturn('html');
+        $renderer->expects($this->once())->method('render')->willReturn('html');
 
         $response = $this->handler->handle($this->createRequest('POST', $this->postDataTrust));
 
@@ -190,10 +207,11 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     public function testPostValidRedirectsOnSuccess(): void
     {
+        $replacementAttorneyCleanup = $this->mockProperty('replacementAttorneyCleanup', ReplacementAttorneyCleanup::class);
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postDataTrust);
         $this->lpaApplicationService->method('addReplacementAttorney')->willReturn(true);
-        $this->replacementAttorneyCleanup->expects($this->once())->method('cleanUp');
+        $replacementAttorneyCleanup->expects($this->once())->method('cleanUp');
 
         $response = $this->handler->handle($this->createRequest('POST', $this->postDataTrust));
 
@@ -203,14 +221,15 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     public function testPostValidSetsMetadataWhenNotAlreadyConfirmed(): void
     {
-        $lpa = $this->createLpa();
+        $metadata = $this->mockProperty('metadata', Metadata::class);
+        $lpa      = $this->createLpa();
         unset($lpa->metadata[Lpa::REPLACEMENT_ATTORNEYS_CONFIRMED]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postDataTrust);
         $this->lpaApplicationService->method('addReplacementAttorney')->willReturn(true);
         $this->replacementAttorneyCleanup->method('cleanUp');
-        $this->metadata->expects($this->once())->method('setReplacementAttorneysConfirmed');
+        $metadata->expects($this->once())->method('setReplacementAttorneysConfirmed');
 
         $response = $this->handler->handle($this->createRequest('POST', $this->postDataTrust, $lpa));
 
@@ -219,14 +238,15 @@ final class ReplacementAttorneyAddTrustHandlerTest extends TestCase
 
     public function testPostValidDoesNotSetMetadataWhenAlreadyConfirmed(): void
     {
-        $lpa = $this->createLpa();
+        $metadata                                            = $this->mockProperty('metadata', Metadata::class);
+        $lpa                                                 = $this->createLpa();
         $lpa->metadata[Lpa::REPLACEMENT_ATTORNEYS_CONFIRMED] = true;
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postDataTrust);
         $this->lpaApplicationService->method('addReplacementAttorney')->willReturn(true);
         $this->replacementAttorneyCleanup->method('cleanUp');
-        $this->metadata->expects($this->never())->method('setReplacementAttorneysConfirmed');
+        $metadata->expects($this->never())->method('setReplacementAttorneysConfirmed');
 
         $this->handler->handle($this->createRequest('POST', $this->postDataTrust, $lpa));
     }

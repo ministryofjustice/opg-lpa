@@ -19,39 +19,45 @@ use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
 use Laminas\Form\FormElementManager;
-use MakeShared\DataModel\User\User;
 use MakeShared\DataModel\Common\EmailAddress;
+use MakeShared\DataModel\User\User;
 use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class InviteMemberHandlerTest extends TestCase
 {
-    private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&SharedSpaceService $sharedSpaceService;
+    private TemplateRendererInterface&Stub $renderer;
+    private SharedSpaceService&Stub $sharedSpaceService;
     private User $user;
     private InviteMemberHandler $handler;
-    private MockObject&FlashMessagesInterface $flash;
+    private FlashMessagesInterface&Stub $flash;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
-        $this->user = new User([
+        $this->renderer           = $this->createStub(TemplateRendererInterface::class);
+        $this->sharedSpaceService = $this->createStub(SharedSpaceService::class);
+        $this->flash              = $this->createStub(FlashMessagesInterface::class);
+        $this->user               = new User([
             'email' => new EmailAddress(['address' => 'me@example.com']),
         ]);
 
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): InviteMemberHandler
+    {
         $form = new InviteMemberForm();
         $form->init();
 
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager->method('get')->willReturn($form);
 
-        $this->handler = new InviteMemberHandler(
+        return new InviteMemberHandler(
             $this->renderer,
             $formElementManager,
             $this->sharedSpaceService,
@@ -76,9 +82,22 @@ final class InviteMemberHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetRendersForm(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite.twig',
@@ -109,20 +128,22 @@ final class InviteMemberHandlerTest extends TestCase
 
     public function testPostWithValidFormRedirectsToCorrectUrl(): void
     {
-        $this->sharedSpaceService->expects($this->once())
+        $sharedSpaceService = $this->mockProperty('sharedSpaceService', SharedSpaceService::class);
+        $flash              = $this->mockProperty('flash', FlashMessagesInterface::class);
+        $sharedSpaceService->expects($this->once())
             ->method('invite')
             ->with($this->user, 'a', 'b', 'me@example.com', true)
             ->willReturn(true);
 
-        $this->flash->expects($this->once())
+        $flash->expects($this->once())
             ->method('flash')
             ->with(FlashMessenger::SUCCESS, ['An invite has been sent to a b.']);
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'firstName' => 'a',
-                'lastName' => 'b',
-                'email' => 'me@example.com',
+                'firstName'   => 'a',
+                'lastName'    => 'b',
+                'email'       => 'me@example.com',
                 'permissions' => '1',
             ])
         );
@@ -134,18 +155,19 @@ final class InviteMemberHandlerTest extends TestCase
 
     public function testPostWithUppercaseEmailIsLowercasedBeforeInvite(): void
     {
+        $sharedSpaceService = $this->mockProperty('sharedSpaceService', SharedSpaceService::class);
         // Regression test: the handler must use the form's filtered data (which lowercases
         // the email), not the raw element value, so invites are not case-sensitive.
-        $this->sharedSpaceService->expects($this->once())
+        $sharedSpaceService->expects($this->once())
             ->method('invite')
             ->with($this->user, 'a', 'b', 'me@example.com', true)
             ->willReturn(true);
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'firstName' => 'a',
-                'lastName' => 'b',
-                'email' => 'ME@EXAMPLE.COM',
+                'firstName'   => 'a',
+                'lastName'    => 'b',
+                'email'       => 'ME@EXAMPLE.COM',
                 'permissions' => '1',
             ])
         );
@@ -164,7 +186,8 @@ final class InviteMemberHandlerTest extends TestCase
     #[DataProvider('sharedServiceErrorProvider')]
     public function testPostWithExistingInviteResourceUpdatesFormErrorMessage(string $errorCode, string $expectedMessage): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite.twig',
@@ -181,9 +204,9 @@ final class InviteMemberHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'firstName' => 'a',
-                'lastName' => 'b',
-                'email' => 'me@example.com',
+                'firstName'   => 'a',
+                'lastName'    => 'b',
+                'email'       => 'me@example.com',
                 'permissions' => '1',
             ])
         );
@@ -193,7 +216,8 @@ final class InviteMemberHandlerTest extends TestCase
 
     public function testPostWithUnexpectedErrorSetsErrorInRender(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite.twig',
@@ -210,9 +234,9 @@ final class InviteMemberHandlerTest extends TestCase
 
         $response = $this->handler->handle(
             $this->createRequest('POST', [
-                'firstName' => 'a',
-                'lastName' => 'b',
-                'email' => 'me@example.com',
+                'firstName'   => 'a',
+                'lastName'    => 'b',
+                'email'       => 'me@example.com',
                 'permissions' => '1',
             ])
         );

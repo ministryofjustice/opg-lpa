@@ -28,7 +28,7 @@ final class StatusesHandlerTest extends TestCase
 
     private function createRequest(string $lpaIds): ServerRequest
     {
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['lpa-ids' => $lpaIds]);
 
         return (new ServerRequest())

@@ -20,35 +20,42 @@ use MakeShared\DataModel\Common\EmailAddress;
 use MakeShared\DataModel\User\User;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 
+use function json_encode;
+
 final class JoinSharedSpaceHandlerTest extends TestCase
 {
-    private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&SharedSpaceService $sharedSpaceService;
-    private MockObject&AuthenticationService $authenticationService;
-    private JoinSharedSpaceHandler $handler;
+    private Stub&TemplateRendererInterface $renderer;
+    private Stub&SharedSpaceService $sharedSpaceService;
+    private Stub&AuthenticationService $authenticationService;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->sharedSpaceService    = $this->createStub(SharedSpaceService::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
+    }
 
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?SharedSpaceService $sharedSpaceService = null,
+        ?AuthenticationService $authenticationService = null,
+    ): JoinSharedSpaceHandler {
         $form = new JoinSharedSpaceForm();
         $form->init();
 
+        $formElementManager = $this->createStub(FormElementManager::class);
         $formElementManager->method('get')->willReturn($form);
 
-        $this->handler = new JoinSharedSpaceHandler(
-            $this->renderer,
+        return new JoinSharedSpaceHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
-            $this->sharedSpaceService,
-            $this->authenticationService,
+            $sharedSpaceService ?? $this->sharedSpaceService,
+            $authenticationService ?? $this->authenticationService,
         );
     }
 
@@ -70,7 +77,8 @@ final class JoinSharedSpaceHandlerTest extends TestCase
 
     public function testGetRendersForm(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/join.twig',
@@ -90,7 +98,7 @@ final class JoinSharedSpaceHandlerTest extends TestCase
                 new User(['isProfessional' => true])
             );
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(renderer: $renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -98,10 +106,10 @@ final class JoinSharedSpaceHandlerTest extends TestCase
     public static function invalidFormProvider(): array
     {
         return [
-            'empty' => ['', ''],
+            'empty'          => ['', ''],
             'non-digit code' => ['My Space', '1234567X'],
             'too short code' => ['My Space', '1234567'],
-            'too long code' => ['My Space', '123456789'],
+            'too long code'  => ['My Space', '123456789'],
         ];
     }
 
@@ -109,7 +117,7 @@ final class JoinSharedSpaceHandlerTest extends TestCase
     public function testPostWithInvalidFormRendersForm(string $sharedSpaceName, string $accessCode): void
     {
         $request = $this->createRequest('POST', [
-            'sharedSpaceName' => $sharedSpaceName,
+            'sharedSpaceName'       => $sharedSpaceName,
             'sharedSpaceAccessCode' => $accessCode,
         ])
             ->withAttribute(
@@ -117,14 +125,15 @@ final class JoinSharedSpaceHandlerTest extends TestCase
                 new User(['isProfessional' => true])
             );
 
-        $this->renderer->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/shared-space/join.twig',
-                $this->callback(fn(array $data) => isset($data['form']) && !$data['form']->isValid()),
+                $this->callback(fn(array $data) => isset($data['form']) && ! $data['form']->isValid()),
             )
             ->willReturn('<html>form with errors</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(renderer: $renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -132,8 +141,8 @@ final class JoinSharedSpaceHandlerTest extends TestCase
     public static function validFormProvider(): array
     {
         return [
-            'valid' => ['My Space', '12345678', '12345678', 'My Space'],
-            'valid leading whitespace' => [' My Space', ' 12345678', '12345678', 'My Space'],
+            'valid'                     => ['My Space', '12345678', '12345678', 'My Space'],
+            'valid leading whitespace'  => [' My Space', ' 12345678', '12345678', 'My Space'],
             'valid trailing whitespace' => ['My Space ', '12345678 ', '12345678', 'My Space'],
         ];
     }
@@ -142,17 +151,19 @@ final class JoinSharedSpaceHandlerTest extends TestCase
     public function testPostWithValidFormRedirectsToCorrectUrl(string $sharedSpaceName, string $formAccessCode, string $expectedAccessCode, string $expectedSpaceName): void
     {
         $sharedSpaceId = 'my-space';
-        $email = 'user@example.com';
+        $email         = 'user@example.com';
 
-        $this->sharedSpaceService->method('join')
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $sharedSpaceService->expects($this->once())->method('join')
             ->with($expectedSpaceName, $expectedAccessCode, $email)
             ->willReturn($sharedSpaceId);
 
-        $this->authenticationService->method('refreshSharedSpaceId')
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $authenticationService->expects($this->once())->method('refreshSharedSpaceId')
             ->with($sharedSpaceId);
 
         $request = $this->createRequest('POST', [
-            'sharedSpaceName' => $sharedSpaceName,
+            'sharedSpaceName'       => $sharedSpaceName,
             'sharedSpaceAccessCode' => $formAccessCode,
         ])
             ->withAttribute(
@@ -160,7 +171,7 @@ final class JoinSharedSpaceHandlerTest extends TestCase
                 new User(['email' => new EmailAddress(['address' => $email])])
             );
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(sharedSpaceService: $sharedSpaceService, authenticationService: $authenticationService)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $location = $response->getHeaderLine('Location');
@@ -169,30 +180,32 @@ final class JoinSharedSpaceHandlerTest extends TestCase
 
     public function testPostWhenAlreadyInSharedSpace(): void
     {
-        $sharedSpaceId = 'my-space';
+        $sharedSpaceId   = 'my-space';
         $sharedSpaceName = 'My Space';
-        $accessCode = '12345678';
-        $email = 'a@example.com';
+        $accessCode      = '12345678';
+        $email           = 'a@example.com';
 
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn(json_encode([
-            'detail' => 'user-already-in-shared-space',
+            'detail'        => 'user-already-in-shared-space',
             'sharedSpaceId' => $sharedSpaceId,
         ]));
 
-        $errorResponse = $this->createMock(ResponseInterface::class);
+        $errorResponse = $this->createStub(ResponseInterface::class);
         $errorResponse->method('getBody')->willReturn($stream);
 
-        $this->sharedSpaceService->method('join')
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $sharedSpaceService->expects($this->once())->method('join')
             ->with($sharedSpaceName, $accessCode)
             ->willThrowException(new ApiException($errorResponse));
 
-        $this->authenticationService->method('refreshSharedSpaceId')
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $authenticationService->expects($this->once())->method('refreshSharedSpaceId')
             ->with($sharedSpaceId);
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(sharedSpaceService: $sharedSpaceService, authenticationService: $authenticationService)->handle(
             $this->createRequest('POST', [
-                'sharedSpaceName' => $sharedSpaceName,
+                'sharedSpaceName'       => $sharedSpaceName,
                 'sharedSpaceAccessCode' => $accessCode,
             ])
                 ->withAttribute(
@@ -209,22 +222,24 @@ final class JoinSharedSpaceHandlerTest extends TestCase
     public function testPostWhenInviteNotFound(): void
     {
         $sharedSpaceName = 'My Space';
-        $accessCode = '12345678';
-        $email = 'a@example.com';
+        $accessCode      = '12345678';
+        $email           = 'a@example.com';
 
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn(json_encode([
-            'detail' => 'invite-not-found'
+            'detail' => 'invite-not-found',
         ]));
 
-        $errorResponse = $this->createMock(ResponseInterface::class);
+        $errorResponse = $this->createStub(ResponseInterface::class);
         $errorResponse->method('getBody')->willReturn($stream);
 
-        $this->sharedSpaceService->method('join')
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $sharedSpaceService->expects($this->once())->method('join')
             ->with($sharedSpaceName, $accessCode, $email)
             ->willThrowException(new ApiException($errorResponse));
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite-not-found.twig',
@@ -235,9 +250,9 @@ final class JoinSharedSpaceHandlerTest extends TestCase
             )
             ->willReturn('<html>form</html>');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer, sharedSpaceService: $sharedSpaceService)->handle(
             $this->createRequest('POST', [
-                'sharedSpaceName' => $sharedSpaceName,
+                'sharedSpaceName'       => $sharedSpaceName,
                 'sharedSpaceAccessCode' => $accessCode,
             ])
                 ->withAttribute(
@@ -252,23 +267,25 @@ final class JoinSharedSpaceHandlerTest extends TestCase
     public function testPostWhenInviteExpired(): void
     {
         $sharedSpaceName = 'My Space';
-        $accessCode = '12345678';
-        $email = 'a@example.com';
+        $accessCode      = '12345678';
+        $email           = 'a@example.com';
 
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn(json_encode([
-            'detail' => 'invite-expired',
+            'detail'  => 'invite-expired',
             'expires' => '2024-01-02T12:13:14.000',
         ]));
 
-        $errorResponse = $this->createMock(ResponseInterface::class);
+        $errorResponse = $this->createStub(ResponseInterface::class);
         $errorResponse->method('getBody')->willReturn($stream);
 
-        $this->sharedSpaceService->method('join')
+        $sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $sharedSpaceService->expects($this->once())->method('join')
             ->with($sharedSpaceName, $accessCode, $email)
             ->willThrowException(new ApiException($errorResponse));
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite-expired.twig',
@@ -280,9 +297,9 @@ final class JoinSharedSpaceHandlerTest extends TestCase
             )
             ->willReturn('<html>form</html>');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(renderer: $renderer, sharedSpaceService: $sharedSpaceService)->handle(
             $this->createRequest('POST', [
-                'sharedSpaceName' => $sharedSpaceName,
+                'sharedSpaceName'       => $sharedSpaceName,
                 'sharedSpaceAccessCode' => $accessCode,
             ])
                 ->withAttribute(

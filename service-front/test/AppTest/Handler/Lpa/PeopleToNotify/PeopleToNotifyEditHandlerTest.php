@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa\PeopleToNotify;
 
+use App\Form\Lpa\AbstractActorForm;
 use App\Handler\Lpa\PeopleToNotify\PeopleToNotifyEditHandler;
 use App\Middleware\CsrfValidationMiddleware;
 use App\Middleware\RequestAttribute;
@@ -24,26 +25,33 @@ use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class PeopleToNotifyEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
+    private TemplateRendererInterface&Stub $renderer;
+    private FormElementManager&Stub $formElementManager;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
     private PeopleToNotifyEditHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager    = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
 
-        $this->handler = new PeopleToNotifyEditHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): PeopleToNotifyEditHandler
+    {
+        return new PeopleToNotifyEditHandler(
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
@@ -53,16 +61,16 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
 
     private function createLpa(): Lpa
     {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
-        $lpa->document = new Document();
-        $lpa->document->primaryAttorneys = [];
+        $lpa                                 = new Lpa();
+        $lpa->id                             = 91333263035;
+        $lpa->document                       = new Document();
+        $lpa->document->primaryAttorneys     = [];
         $lpa->document->replacementAttorneys = [];
 
-        $np = new NotifiedPerson();
-        $np->id = 1;
-        $np->name = new Name(['title' => 'Mr', 'first' => 'John', 'last' => 'Notify']);
-        $np->address = new Address(['address1' => '1 Road', 'postcode' => 'AB1 2CD']);
+        $np                            = new NotifiedPerson();
+        $np->id                        = 1;
+        $np->name                      = new Name(['title' => 'Mr', 'first' => 'John', 'last' => 'Notify']);
+        $np->address                   = new Address(['address1' => '1 Road', 'postcode' => 'AB1 2CD']);
         $lpa->document->peopleToNotify = [$np];
 
         return $lpa;
@@ -75,7 +83,7 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
         array $postData = [],
         array $headers = []
     ): ServerRequest {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/people-to-notify');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -104,11 +112,23 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetRendersEditForm(): void
     {
         $lpa = $this->createLpa();
 
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $this->createMock(AbstractActorForm::class);
         $form->expects($this->once())->method('bind');
         $this->formElementManager->method('get')->willReturn($form);
         $this->urlHelper->method('generate')->willReturn('/some-url');
@@ -141,17 +161,18 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
 
     public function testPostValidUpdatesAndRedirects(): void
     {
-        $lpa = $this->createLpa();
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa();
 
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $this->createStub(AbstractActorForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn([
-            'name' => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Person'],
+            'name'    => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Person'],
             'address' => ['address1' => '2 Road', 'postcode' => 'CD3 4EF'],
         ]);
         $this->formElementManager->method('get')->willReturn($form);
 
-        $this->lpaApplicationService->expects($this->once())
+        $lpaApplicationService->expects($this->once())
             ->method('setNotifiedPerson')
             ->willReturn(true);
 
@@ -166,10 +187,10 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $this->createStub(AbstractActorForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn([
-            'name' => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Person'],
+            'name'    => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Person'],
             'address' => ['address1' => '2 Road', 'postcode' => 'CD3 4EF'],
         ]);
         $this->formElementManager->method('get')->willReturn($form);
@@ -188,17 +209,17 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $this->createStub(AbstractActorForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn([
-            'name' => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Person'],
+            'name'    => ['title' => 'Mr', 'first' => 'Updated', 'last' => 'Person'],
             'address' => ['address1' => '2 Road', 'postcode' => 'CD3 4EF'],
         ]);
         $this->formElementManager->method('get')->willReturn($form);
 
         $this->lpaApplicationService->method('setNotifiedPerson')->willReturn(false);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         $this->handler->handle($this->createRequest('POST', $lpa, '0', ['name-first' => 'Updated', 'version' => self::IF_MATCH_VALUE]));
     }
@@ -207,7 +228,7 @@ final class PeopleToNotifyEditHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $this->createStub(AbstractActorForm::class);
         $form->method('isValid')->willReturn(false);
         $this->formElementManager->method('get')->willReturn($form);
         $this->urlHelper->method('generate')->willReturn('/some-url');

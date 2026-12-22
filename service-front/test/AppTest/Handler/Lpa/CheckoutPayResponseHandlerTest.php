@@ -34,26 +34,31 @@ use RuntimeException;
 
 final class CheckoutPayResponseHandlerTest extends TestCase
 {
-    private FormElementManager&MockObject $formElementManager;
-    private GovPayClient&MockObject $paymentClient;
-    private UrlHelper&MockObject $urlHelper;
-    private TemplateRendererInterface&MockObject $renderer;
-    private CheckoutHelper&MockObject $checkoutHelper;
-    private CardPayments&MockObject $cardPayments;
-    private MetricsLogger&MockObject $metricsLogger;
+    private FormElementManager $formElementManager;
+    private GovPayClient $paymentClient;
+    private UrlHelper $urlHelper;
+    private TemplateRendererInterface $renderer;
+    private CheckoutHelper $checkoutHelper;
+    private CardPayments $cardPayments;
+    private MetricsLogger $metricsLogger;
     private CheckoutPayResponseHandler $handler;
 
     protected function setUp(): void
     {
-        $this->formElementManager    = $this->createMock(FormElementManager::class);
-        $this->paymentClient         = $this->createMock(GovPayClient::class);
-        $this->urlHelper             = $this->createMock(UrlHelper::class);
-        $this->renderer              = $this->createMock(TemplateRendererInterface::class);
-        $this->checkoutHelper        = $this->createMock(CheckoutHelper::class);
-        $this->cardPayments          = $this->createMock(CardPayments::class);
-        $this->metricsLogger         = $this->createMock(MetricsLogger::class);
+        $this->formElementManager    = $this->createStub(FormElementManager::class);
+        $this->paymentClient         = $this->createStub(GovPayClient::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->checkoutHelper        = $this->createStub(CheckoutHelper::class);
+        $this->cardPayments          = $this->createStub(CardPayments::class);
+        $this->metricsLogger         = $this->createStub(MetricsLogger::class);
 
-        $this->handler = new CheckoutPayResponseHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): CheckoutPayResponseHandler
+    {
+        return new CheckoutPayResponseHandler(
             $this->formElementManager,
             $this->createStub(LpaApplicationService::class),
             $this->createStub(PaymentCommunication::class),
@@ -65,6 +70,33 @@ final class CheckoutPayResponseHandlerTest extends TestCase
             $this->checkoutHelper,
             $this->metricsLogger,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockCardPayments(): MockObject&CardPayments
+    {
+        $mock = $this->createMock(CardPayments::class);
+        $this->cardPayments = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockMetricsLogger(): MockObject&MetricsLogger
+    {
+        $mock = $this->createMock(MetricsLogger::class);
+        $this->metricsLogger = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
     }
 
     private function makeGovPayPayment(array $data): GovPayPayment
@@ -83,7 +115,7 @@ final class CheckoutPayResponseHandlerTest extends TestCase
 
     private function createRequest(Lpa $lpa): ServerRequest
     {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('backToForm')->willReturn('lpa/checkout');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -95,12 +127,16 @@ final class CheckoutPayResponseHandlerTest extends TestCase
 
     private function mockFailureForm(): void
     {
-        $submitElement = $this->createMock(Submit::class);
+        $submitElement = $this->createStub(Submit::class);
         $submitElement->method('setAttribute')->willReturnSelf();
 
-        $form = $this->createMock(\App\Form\Lpa\BlankMainFlowForm::class);
+        $form = $this->createStub(\App\Form\Lpa\BlankMainFlowForm::class);
         $form->method('setAttribute')->willReturnSelf();
-        $form->method('get')->with('submit')->willReturn($submitElement);
+        $form->method('get')->willReturnCallback(function (string $name) use ($submitElement) {
+            $this->assertSame('submit', $name);
+
+            return $submitElement;
+        });
 
         $this->formElementManager->method('get')->willReturn($form);
     }
@@ -123,8 +159,12 @@ final class CheckoutPayResponseHandlerTest extends TestCase
 
         $this->paymentClient->method('getPayment')->willReturn(null);
         $this->urlHelper->method('generate')
-            ->with('lpa/checkout', ['lpa-id' => $lpa->getId()])
-            ->willReturn('/lpa/91333263035/checkout');
+            ->willReturnCallback(function (string $route, array $params) use ($lpa): string {
+                $this->assertSame('lpa/checkout', $route);
+                $this->assertSame(['lpa-id' => $lpa->getId()], $params);
+
+                return '/lpa/91333263035/checkout';
+            });
 
         $response = $this->handler->handle($this->createRequest($lpa));
 
@@ -157,12 +197,16 @@ final class CheckoutPayResponseHandlerTest extends TestCase
 
         $this->paymentClient->method('getPayment')->willReturn($govPayPayment);
         $this->urlHelper->method('generate')
-            ->with('lpa/checkout', ['lpa-id' => $lpa->getId()])
-            ->willReturn('/lpa/91333263035/checkout');
-        $this->metricsLogger->expects($this->once())
+            ->willReturnCallback(function (string $route, array $params) use ($lpa): string {
+                $this->assertSame('lpa/checkout', $route);
+                $this->assertSame(['lpa-id' => $lpa->getId()], $params);
+
+                return '/lpa/91333263035/checkout';
+            });
+        $this->mockMetricsLogger()->expects($this->once())
             ->method('paymentUnsuccessful')
             ->with((string) $lpa->getId(), 'ref-123', $govPayPayment);
-        $this->renderer->expects($this->once())
+        $this->mockRenderer()->expects($this->once())
             ->method('render')
             ->with($template)
             ->willReturn('html');
@@ -186,11 +230,11 @@ final class CheckoutPayResponseHandlerTest extends TestCase
         ]);
 
         $this->paymentClient->method('getPayment')->willReturn($govPayPayment);
-        $this->cardPayments->expects($this->once())
+        $this->mockCardPayments()->expects($this->once())
             ->method('recordSuccessfulPayment')
             ->with($lpa, $govPayPayment)
             ->willReturn(true);
-        $this->metricsLogger->expects($this->once())
+        $this->mockMetricsLogger()->expects($this->once())
             ->method('paymentSucceeded')
             ->with((string) $lpa->getId(), 'ref-123', $govPayPayment);
         $this->checkoutHelper->method('finishCheckout')
@@ -227,7 +271,7 @@ final class CheckoutPayResponseHandlerTest extends TestCase
         ]);
 
         $this->paymentClient->method('getPayment')->willReturn($govPayPayment);
-        $this->cardPayments->expects($this->once())
+        $this->mockCardPayments()->expects($this->once())
             ->method('recordSuccessfulPayment')
             ->with($lpa, $govPayPayment)
             ->willReturnCallback(function ($lpa, $payment) {
@@ -263,7 +307,7 @@ final class CheckoutPayResponseHandlerTest extends TestCase
         ]);
 
         $this->paymentClient->method('getPayment')->willReturn($govPayPayment);
-        $this->cardPayments->expects($this->once())
+        $this->mockCardPayments()->expects($this->once())
             ->method('recordSuccessfulPayment')
             ->with($lpa, $govPayPayment)
             ->willReturnCallback(function ($lpa, $payment) {

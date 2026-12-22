@@ -19,32 +19,33 @@ use MakeShared\DataModel\Lpa\Document\Donor;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\User\User;
 use Mezzio\Helper\UrlHelper;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class CorrespondenceSetServiceTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private \PHPUnit\Framework\MockObject\MockObject $flowChecker;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private FormFlowChecker&Stub $flowChecker;
+    private UrlHelper&Stub $urlHelper;
     private CorrespondenceSetService $service;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $urlHelper = $this->createMock(UrlHelper::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
 
-        $this->flowChecker = $this->createMock(FormFlowChecker::class);
+        $this->flowChecker = $this->createStub(FormFlowChecker::class);
         $this->flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
 
-        $urlHelper
+        $this->urlHelper
             ->method('generate')
             ->willReturn('/lpa/123/correspondent/edit');
 
         $this->service = new CorrespondenceSetService(
             $this->lpaApplicationService,
-            $urlHelper,
+            $this->urlHelper,
         );
     }
 
@@ -118,12 +119,15 @@ final class CorrespondenceSetServiceTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setCorrespondent')
             ->willReturn(true);
 
-        $response = $this->service->setCorrespondent($lpa, [
+        $service = new CorrespondenceSetService($lpaApplicationService, $this->urlHelper);
+
+        $response = $service->setCorrespondent($lpa, [
             'who' => 'donor',
             'name' => ['title' => 'Mr', 'first' => 'John', 'last' => 'Doe'],
         ], $this->flowChecker, false, 5);

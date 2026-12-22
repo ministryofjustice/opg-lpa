@@ -20,33 +20,52 @@ use MakeShared\DataModel\Lpa\Lpa;
 use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class TypeHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private TypeForm&MockObject $form;
-    private FormFlowChecker&MockObject $flowChecker;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private TypeForm&Stub $form;
+    private FormFlowChecker&Stub $flowChecker;
     private Lpa $lpa;
     private TypeHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(TypeForm::class);
-        $this->flowChecker = $this->createMock(FormFlowChecker::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
+        $this->form = in_array('form', $mocks, true)
+            ? $this->createMock(TypeForm::class)
+            : $this->createStub(TypeForm::class);
+        $this->flowChecker = in_array('flowChecker', $mocks, true)
+            ? $this->createMock(FormFlowChecker::class)
+            : $this->createStub(FormFlowChecker::class);
 
         $formElementManager
             ->method('get')
-            ->with('App\Form\Lpa\TypeForm')
-            ->willReturn($this->form);
+            ->willReturnCallback(function (string $name): TypeForm&Stub {
+                $this->assertSame('App\Form\Lpa\TypeForm', $name);
+
+                return $this->form;
+            });
 
         $this->handler = new TypeHandler(
             $this->renderer,
@@ -77,7 +96,11 @@ final class TypeHandlerTest extends TestCase
 
     public function testGetRequestRendersFormWithDocumentDataBound(): void
     {
-        $this->flowChecker->method('nextRoute')->with('lpa/form-type')->willReturn('lpa/donor');
+        $this->buildFixtures(['flowChecker', 'form', 'renderer']);
+        $this->flowChecker->expects($this->atLeastOnce())
+            ->method('nextRoute')
+            ->with('lpa/form-type')
+            ->willReturn('lpa/donor');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
         $this->form->expects($this->once())->method('bind')->with($this->anything());
 
@@ -116,13 +139,14 @@ final class TypeHandlerTest extends TestCase
 
     public function testGetRequestWithDonorDisallowsChange(): void
     {
+        $this->buildFixtures(['form', 'renderer']);
         $lpaWithDonor = FixturesData::getHwLpa();
         $this->assertInstanceOf(Donor::class, $lpaWithDonor->document->donor);
 
         $this->flowChecker->method('nextRoute')->willReturn('lpa/donor');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
         $this->urlHelper->method('generate')->willReturn('/lpa/' . $lpaWithDonor->id . '/donor');
-        $this->form->method('bind')->with($this->anything());
+        $this->form->expects($this->atLeastOnce())->method('bind')->with($this->anything());
 
         $this->renderer
             ->expects($this->once())
@@ -151,12 +175,13 @@ final class TypeHandlerTest extends TestCase
 
     public function testGetRequestWithNoDocumentAllowsChange(): void
     {
+        $this->buildFixtures(['form', 'renderer']);
         $this->lpa->document = new Document();
 
         $this->flowChecker->method('nextRoute')->willReturn('lpa/donor');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
         $this->urlHelper->method('generate')->willReturn('/lpa/123/donor');
-        $this->form->method('bind')->with($this->anything());
+        $this->form->expects($this->atLeastOnce())->method('bind')->with($this->anything());
 
         $this->renderer
             ->expects($this->once())
@@ -177,6 +202,7 @@ final class TypeHandlerTest extends TestCase
 
     public function testPostInvalidFormRendersForm(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->form->method('isValid')->willReturn(false);
         $this->flowChecker->method('nextRoute')->willReturn('lpa/donor');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
@@ -195,12 +221,16 @@ final class TypeHandlerTest extends TestCase
 
     public function testPostValidFormWithSameTypeRedirectsWithoutCallingSetType(): void
     {
+        $this->buildFixtures(['flowChecker', 'lpaApplicationService', 'urlHelper']);
         $existingType = $this->lpa->document->type;
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['type' => $existingType]);
         $this->lpaApplicationService->expects($this->never())->method('setType');
-        $this->flowChecker->method('nextRoute')->with('lpa/form-type')->willReturn('lpa/donor');
+        $this->flowChecker->expects($this->atLeastOnce())
+            ->method('nextRoute')
+            ->with('lpa/form-type')
+            ->willReturn('lpa/donor');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
 
         $this->urlHelper
@@ -221,6 +251,7 @@ final class TypeHandlerTest extends TestCase
 
     public function testPostValidFormWithDifferentTypeCallsSetTypeAndRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService', 'urlHelper']);
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['type' => Document::LPA_TYPE_PF]);
         $this->lpa->document->type = Document::LPA_TYPE_HW;

@@ -7,19 +7,19 @@ namespace AppTest\Service\Stats;
 use App\Service\ApiClient\Client as ApiClient;
 use App\Service\ApiClient\Exception\ApiException;
 use App\Service\Stats\StatsService;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 
 final class StatsServiceTest extends TestCase
 {
-    private ApiClient&MockObject $apiClient;
+    private ApiClient&Stub $apiClient;
     private StatsService $service;
 
     protected function setUp(): void
     {
-        $this->apiClient = $this->createMock(ApiClient::class);
+        $this->apiClient = $this->createStub(ApiClient::class);
         $this->service = new StatsService($this->apiClient);
     }
 
@@ -27,12 +27,13 @@ final class StatsServiceTest extends TestCase
     {
         $stats = ['users' => 10, 'applications' => 5];
 
-        $this->apiClient->expects($this->once())
+        $apiClient = $this->createMock(ApiClient::class);
+        $apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/stats/all')
             ->willReturn($stats);
 
-        $this->assertSame($stats, $this->service->getApiStats());
+        $this->assertSame($stats, (new StatsService($apiClient))->getApiStats());
     }
 
     public function testGetApiStatsReturnsFalseWhenApiExceptionIsThrown(): void
@@ -45,10 +46,10 @@ final class StatsServiceTest extends TestCase
 
     private function makeApiException(int $statusCode, string $message): ApiException
     {
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn('{"detail":"' . $message . '"}');
 
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn($statusCode);
         $response->method('getBody')->willReturn($stream);
 
