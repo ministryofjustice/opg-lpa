@@ -1,5 +1,6 @@
 from common.helper import get_csrf_token
 import hashlib
+import re
 import time
 from faker import Faker
 from bs4 import BeautifulSoup
@@ -150,10 +151,9 @@ class User:
         response = self.client.get("/user/dashboard")
 
         soup = BeautifulSoup(response.text, "html.parser")
-        lists = soup.findAll("li")
-        for list in lists:
-            if list.has_attr("data-refresh-id"):
-                return list["data-refresh-id"]
+        card = soup.find("div", attrs={"data-refresh-id": True})
+        if card:
+            return card["data-refresh-id"]
 
     def get_all_lpa_ids(self, page=1):
         response = self.client.get(
@@ -161,11 +161,8 @@ class User:
         )
 
         soup = BeautifulSoup(response.text, "html.parser")
-        lists = soup.findAll("li")
-        lpa_ids = []
-        for list in lists:
-            if list.has_attr("data-refresh-id"):
-                lpa_ids.append(list["data-refresh-id"])
+        cards = soup.find_all("div", attrs={"data-refresh-id": True})
+        lpa_ids = [card["data-refresh-id"] for card in cards]
 
         is_next_page = soup.find("a", {"class": "pager-next"})
 
@@ -179,8 +176,11 @@ class User:
         response = self.client.get("/user/dashboard")
 
         soup = BeautifulSoup(response.text, "html.parser")
-        lists = soup.find(
-            "li", attrs={"class": "list-item list-item--v3 status-container--started"}
+        status = soup.find("strong", attrs={"data-cy": "app-status-started"})
+        lists = (
+            status.find_parent("div", attrs={"data-cy": re.compile(r"^lpa-")})
+            if status
+            else None
         )
         if lists:
             return lists["data-cy"][4:]

@@ -420,7 +420,7 @@ Given(
 Then('each LPA card shows the check signing dates link unless its status is Started', () => {
   cy.get('@fixtureUser').then(({ lpaIds, statuses }) => {
     lpaIds.forEach((lpaId, index) => {
-      const card = () => cy.get(`li[data-cy=lpa-${lpaId}]`);
+      const card = () => cy.get(`div[data-cy=lpa-${lpaId}]`);
 
       if (statuses[index] === 'Started') {
         card().find('[data-cy=check-signing-dates]').should('not.exist');
@@ -440,7 +440,5 @@ When('I edit the donor', () => {
 });
 
 Then('the LPA was saved by {string}', (name) => {
-  cy.contains('.govuk-summary-list__row', 'Saved by').within(() => {
-    cy.contains(name);
-  });
+  cy.get('.app-card__last-saved').should('contain', `by ${name}`);
 });
