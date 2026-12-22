@@ -27,7 +27,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class PeopleToNotifyAddHandlerTest extends TestCase
+final class PeopleToNotifyAddHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
@@ -152,7 +152,7 @@ class PeopleToNotifyAddHandlerTest extends TestCase
             ['label' => 'Person 1', 'data' => []],
         ]);
 
-        $form = $this->createMock(\App\Form\Lpa\AbstractActorForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AbstractActorForm::class);
         $this->formElementManager->method('get')->willReturn($form);
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->expects($this->once())->method('render')->willReturn('<html>form</html>');

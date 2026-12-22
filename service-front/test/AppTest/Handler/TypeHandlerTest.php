@@ -24,10 +24,9 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class TypeHandlerTest extends TestCase
+final class TypeHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private TypeForm&MockObject $form;
@@ -38,20 +37,20 @@ class TypeHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(TypeForm::class);
         $this->flowChecker = $this->createMock(FormFlowChecker::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with('App\Form\Lpa\TypeForm')
             ->willReturn($this->form);
 
         $this->handler = new TypeHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
         );
@@ -97,7 +96,14 @@ class TypeHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/type/index.twig',
                 $this->callback(
-                    fn($p) => $p['form'] === $this->form && isset($p['nextUrl']) && isset($p['cloneUrl'])
+                    function ($p): bool {
+                        $this->assertSame($this->form, $p['form']);
+                        $this->assertArrayHasKey('nextUrl', $p);
+                        $this->assertNotNull($p['nextUrl']);
+                        $this->assertArrayHasKey('cloneUrl', $p);
+                        $this->assertNotNull($p['cloneUrl']);
+                        return true;
+                    }
                 )
             )
             ->willReturn('<html lang="en">type form</html>');
@@ -105,7 +111,7 @@ class TypeHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testGetRequestWithDonorDisallowsChange(): void
@@ -123,7 +129,10 @@ class TypeHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/type/index.twig',
-                $this->callback(fn($p) => $p['isChangeAllowed'] === false)
+                $this->callback(function ($p): bool {
+                    $this->assertFalse($p['isChangeAllowed']);
+                    return true;
+                })
             )
             ->willReturn('<html lang="en">form</html>');
 
@@ -154,7 +163,10 @@ class TypeHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/type/index.twig',
-                $this->callback(fn($p) => $p['isChangeAllowed'] === true)
+                $this->callback(function ($p): bool {
+                    $this->assertTrue($p['isChangeAllowed']);
+                    return true;
+                })
             )
             ->willReturn('<html lang="en">form</html>');
 
@@ -203,7 +215,7 @@ class TypeHandlerTest extends TestCase
         ]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
+        $this->assertSame(302, $response->getStatusCode());
         $this->assertStringContainsString('/donor', $response->getHeaderLine('Location'));
     }
 
@@ -233,7 +245,7 @@ class TypeHandlerTest extends TestCase
         ]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
+        $this->assertSame(302, $response->getStatusCode());
     }
 
     public function testPostValidFormSetTypeFailureThrowsException(): void

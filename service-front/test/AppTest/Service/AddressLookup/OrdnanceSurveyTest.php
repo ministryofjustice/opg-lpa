@@ -36,35 +36,34 @@ final class OrdnanceSurveyTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(static function (RequestInterface $request): bool {
+            ->willReturnCallback(static function (RequestInterface $request): \GuzzleHttp\Psr7\Response {
                 parse_str($request->getUri()->getQuery(), $query);
-
-                return $request->getMethod() === 'GET'
-                    && (string) $request->getUri()->withQuery('') === 'https://example.com/addresses'
-                    && $query === [
-                        'key' => 'api-key',
-                        'postcode' => 'SW1A 2AA',
-                        'lr' => 'EN',
-                    ]
-                    && $request->getHeaderLine('Accept') === 'application/json'
-                    && $request->getHeaderLine('Accept-Language') === 'en';
-            }))
-            ->willReturn(new Response(200, [], json_encode([
-                'results' => [
-                    [
-                        'DPA' => [
-                            'ADDRESS' => '10 Downing Street, Westminster, London, SW1A 2AA',
-                            'POSTCODE' => 'SW1A 2AA',
+                self::assertSame('GET', $request->getMethod());
+                self::assertSame('https://example.com/addresses', (string) $request->getUri()->withQuery(''));
+                self::assertSame([
+                    'key' => 'api-key',
+                    'postcode' => 'SW1A 2AA',
+                    'lr' => 'EN',
+                ], $query);
+                self::assertSame('application/json', $request->getHeaderLine('Accept'));
+                self::assertSame('en', $request->getHeaderLine('Accept-Language'));
+                return new Response(200, [], json_encode([
+                    'results' => [
+                        [
+                            'DPA' => [
+                                'ADDRESS' => '10 Downing Street, Westminster, London, SW1A 2AA',
+                                'POSTCODE' => 'SW1A 2AA',
+                            ],
+                        ],
+                        [
+                            'DPA' => [
+                                'ADDRESS' => 'Flat 2, 10 Acacia Avenue, Springfield, London, Greater London, SW1A 2AA',
+                                'POSTCODE' => 'SW1A 2AA',
+                            ],
                         ],
                     ],
-                    [
-                        'DPA' => [
-                            'ADDRESS' => 'Flat 2, 10 Acacia Avenue, Springfield, London, Greater London, SW1A 2AA',
-                            'POSTCODE' => 'SW1A 2AA',
-                        ],
-                    ],
-                ],
-            ], JSON_THROW_ON_ERROR)));
+                ], JSON_THROW_ON_ERROR));
+            });
 
         $this->assertSame([
             [

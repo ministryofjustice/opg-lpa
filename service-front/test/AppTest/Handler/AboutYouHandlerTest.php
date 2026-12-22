@@ -24,10 +24,9 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class AboutYouHandlerTest extends TestCase
+final class AboutYouHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private UserService&MockObject $userService;
     private FormInterface&MockObject $form;
     private FlashMessagesInterface&MockObject $flash;
@@ -36,19 +35,19 @@ class AboutYouHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->userService = $this->createMock(UserService::class);
         $this->form = $this->createMock(FormInterface::class);
         $this->flash = $this->createMock(FlashMessagesInterface::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with('App\Form\User\AboutYou')
             ->willReturn($this->form);
 
         $this->handler = new AboutYouHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->userService,
         );
     }
@@ -111,7 +110,7 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testMissingSessionAttributeRedirectsToTheSignInPage(): void
@@ -119,7 +118,7 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle(new ServerRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testGetRequestRendersForm(): void
@@ -135,11 +134,13 @@ class AboutYouHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/about-you/index.twig',
-                $this->callback(fn($params) =>
-                    $params['form'] === $this->form
-                    && $params['isNew'] === false
-                    && $params['cancelUrl'] === '/user/dashboard'
-                    && $params['sharedSpacesEnabled'] === true)
+                $this->callback(function ($params): bool {
+                    $this->assertSame($this->form, $params['form']);
+                    $this->assertFalse($params['isNew']);
+                    $this->assertSame('/user/dashboard', $params['cancelUrl']);
+                    $this->assertTrue($params['sharedSpacesEnabled']);
+                    return true;
+                })
             )
             ->willReturn('<html>about you form</html>');
 
@@ -159,7 +160,7 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', [], null, $userWithoutName));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/about-you/new', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/about-you/new', $response->getHeaderLine('Location'));
     }
 
     public function testNullUserDetailsIsRedirectedToNewRoute(): void
@@ -178,7 +179,7 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/about-you/new', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/about-you/new', $response->getHeaderLine('Location'));
     }
 
     public function testGetNewRouteRendersIsNewTrue(): void
@@ -192,9 +193,11 @@ class AboutYouHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/about-you/index.twig',
-                $this->callback(fn($params) =>
-                    $params['form'] === $this->form
-                    && $params['isNew'] === true)
+                $this->callback(function ($params): bool {
+                    $this->assertSame($this->form, $params['form']);
+                    $this->assertTrue($params['isNew']);
+                    return true;
+                })
             )
             ->willReturn('<html>new user form</html>');
 
@@ -238,7 +241,7 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('POST', $postData));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testPostValidNewUserDoesNotSetFlash(): void
@@ -255,6 +258,6 @@ class AboutYouHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('POST', $postData, null, null, true));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 }

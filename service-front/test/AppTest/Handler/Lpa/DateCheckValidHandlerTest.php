@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DateCheckValidHandlerTest extends TestCase
+final class DateCheckValidHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private DateCheckValidHandler $handler;
@@ -57,8 +57,9 @@ class DateCheckValidHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/date-check/valid.twig',
-                $this->callback(function (array $vars) use ($expectedReturnRoute) {
-                    return $vars['returnRoute'] === $expectedReturnRoute;
+                $this->callback(function (array $vars) use ($expectedReturnRoute): bool {
+                    $this->assertSame($expectedReturnRoute, $vars['returnRoute']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');

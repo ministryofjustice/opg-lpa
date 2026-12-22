@@ -20,10 +20,9 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ManageSharedSpaceMemberHandlerTest extends TestCase
+final class ManageSharedSpaceMemberHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private SharedSpaceService&MockObject $sharedSpaceService;
     private SharedSpaceMemberForm&MockObject $form;
     private ManageSharedSpaceMemberHandler $handler;
@@ -32,7 +31,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
         $this->form = $this->createMock(SharedSpaceMemberForm::class);
         $this->member = new SharedSpaceMember([
@@ -46,14 +45,14 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             'sharedSpaceName' => 'Test Shared Space',
         ]);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with(SharedSpaceMemberForm::class)
             ->willReturn($this->form);
 
         $this->handler = new ManageSharedSpaceMemberHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->sharedSpaceService,
         );
     }
@@ -78,7 +77,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             'inactive' => 'Inactive',
         ]);
 
-        $this->form
+        $this->form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -90,7 +89,10 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/manage-member.twig',
-                $this->callback(fn ($params) => $params['memberActive'] === true)
+                $this->callback(function ($params): bool {
+                    $this->assertTrue($params['memberActive']);
+                    return true;
+                })
             )
             ->willReturn('<html>member</html>');
 
@@ -98,7 +100,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertTrue($permissionsElement->isChecked());
-        $this->assertTrue($statusElement->getValue() === 'active');
+        $this->assertSame('active', $statusElement->getValue());
     }
 
     public function testGetRequestRedirectsWhenMemberNotFound(): void
@@ -139,7 +141,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
         $statusElement->setValue('active');
 
         $this->form->method('isValid')->willReturn(true);
-        $this->form
+        $this->form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -178,7 +180,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
         $statusElement->setValue('inactive');
 
         $this->form->method('isValid')->willReturn(true);
-        $this->form
+        $this->form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -218,7 +220,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
         $statusElement->setValue('inactive');
 
         $this->form->method('isValid')->willReturn(true);
-        $this->form
+        $this->form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -232,8 +234,9 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/manage-member.twig',
-                $this->callback(function ($params) {
-                    return $params['error'] === 'Failed to update member. Please try again.';
+                $this->callback(function ($params): bool {
+                    $this->assertSame('Failed to update member. Please try again.', $params['error']);
+                    return true;
                 })
             )
             ->willReturn('<html>error</html>');

@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class KeepYourLpasHandlerTest extends TestCase
+final class KeepYourLpasHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -131,7 +131,11 @@ class KeepYourLpasHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/keep-your-lpas.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>question</html>');
 

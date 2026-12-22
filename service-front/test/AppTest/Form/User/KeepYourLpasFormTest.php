@@ -32,7 +32,10 @@ final class KeepYourLpasFormTest extends TestCase
      */
     public static function answerProvider(): array
     {
-        return ['no' => ['no'], 'yes' => ['yes']];
+        return [
+            'no' => ['no'],
+            'yes' => ['yes'],
+        ];
     }
 
     #[DataProvider('answerProvider')]

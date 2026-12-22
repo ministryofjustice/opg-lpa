@@ -15,7 +15,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class OneLoginSessionManagerTest extends TestCase
+final class OneLoginSessionManagerTest extends TestCase
 {
     private const string SESSION_KEY = 'onelogin_pending_link';
     private const string ID_TOKEN_KEY = 'onelogin_id_token';

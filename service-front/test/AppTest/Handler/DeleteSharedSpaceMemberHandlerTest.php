@@ -19,7 +19,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DeleteSharedSpaceMemberHandlerTest extends TestCase
+final class DeleteSharedSpaceMemberHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private SharedSpaceService&MockObject $sharedSpaceService;

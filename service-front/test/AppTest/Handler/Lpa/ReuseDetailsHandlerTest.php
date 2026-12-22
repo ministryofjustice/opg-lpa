@@ -28,11 +28,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class ReuseDetailsHandlerTest extends TestCase
+final class ReuseDetailsHandlerTest extends TestCase
 {
     private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&FormElementManager $formElementManager;
-    private MockObject&UrlHelper $urlHelper;
     private MockObject&ActorReuseDetailsService $actorReuseDetailsService;
     private MockObject&ReuseDetailsForm $form;
     private MockObject&CorrespondentForm $correspondentForm;
@@ -48,22 +46,22 @@ class ReuseDetailsHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
         $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
         $this->form = $this->createMock(ReuseDetailsForm::class);
         $this->correspondentForm = $this->createMock(CorrespondentForm::class);
         $this->correspondenceSetService = $this->createMock(CorrespondenceSetService::class);
         $this->logger = $this->createMock(LoggerInterface::class);
 
-        $this->formElementManager->method('get')
+        $formElementManager->method('get')
             ->willReturnOnConsecutiveCalls($this->form, $this->correspondentForm);
-        $this->urlHelper->method('generate')->willReturn('/lpa/123/reuse-details');
+        $urlHelper->method('generate')->willReturn('/lpa/123/reuse-details');
 
         $this->handler = new ReuseDetailsHandler(
             $this->renderer,
-            $this->formElementManager,
-            $this->urlHelper,
+            $formElementManager,
+            $urlHelper,
             $this->actorReuseDetailsService,
             $this->correspondenceSetService,
             $this->logger,
@@ -85,7 +83,6 @@ class ReuseDetailsHandlerTest extends TestCase
         array $postData = [],
     ): ServerRequest {
         $lpa = $this->createLpa();
-        $user = $this->createMock(User::class);
 
         $flowChecker = $this->createMock(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/date-check');
@@ -96,7 +93,7 @@ class ReuseDetailsHandlerTest extends TestCase
             ->withUri(new Uri('/lpa/123/reuse-details'))
             ->withQueryParams($queryParams)
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::USER_DETAILS, $user)
+            ->withAttribute(RequestAttribute::USER_DETAILS, $this->createStub(User::class))
             ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
 
@@ -139,8 +136,13 @@ class ReuseDetailsHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/reuse-details/index.twig',
-                $this->callback(fn(array $vars) =>
-                    isset($vars['form']) && $vars['actorName'] === 'Donor' && $vars['cancelUrl'] === '/lpa/123/donor')
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertSame('Donor', $vars['actorName']);
+                    $this->assertSame('/lpa/123/donor', $vars['cancelUrl']);
+                    return true;
+                })
             )
             ->willReturn('<html>form</html>');
 
@@ -181,12 +183,17 @@ class ReuseDetailsHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/reuse-details/index.twig',
-                $this->callback(fn(array $vars) => isset($vars['isPopup']) && $vars['isPopup'] === true)
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('isPopup', $vars);
+                    $this->assertNotNull($vars['isPopup']);
+                    $this->assertTrue($vars['isPopup']);
+                    return true;
+                })
             )
             ->willReturn('<html>popup</html>');
 
         $lpa = $this->createLpa();
-        $user = $this->createMock(User::class);
+        $user = $this->createStub(User::class);
 
         $request = (new ServerRequest())
             ->withMethod('GET')

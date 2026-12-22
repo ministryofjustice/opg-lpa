@@ -17,7 +17,7 @@ use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SessionExpiryHandlerTest extends TestCase
+final class SessionExpiryHandlerTest extends TestCase
 {
     private LpaAuthAdapter&MockObject $authAdapter;
     private MezzioSessionStorage&MockObject $sessionStorage;
@@ -56,7 +56,7 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(JsonResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
 
         $body = json_decode((string)$response->getBody(), true);
         $this->assertEquals(['remainingSeconds' => 300], $body);
@@ -79,7 +79,7 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(EmptyResponse::class, $response);
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
     }
 
     public function testReturns204WhenSessionExpiryReturnsNull(): void
@@ -95,7 +95,7 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(EmptyResponse::class, $response);
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
     }
 
     public function testReturns204WhenNoIdentityInSession(): void
@@ -106,6 +106,6 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(EmptyResponse::class, $response);
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
     }
 }

@@ -38,7 +38,7 @@ final class ApplicantTest extends TestCase
             ->with($lpa, [0 => 111, 2 => 333], 8);
 
         $newVersion = $this->service->removeAttorney($lpa, 222, 8);
-        $this->assertEquals(9, $newVersion);
+        $this->assertSame(9, $newVersion);
     }
 
     public function testRemoveAttorneyNotInList(): void
@@ -48,7 +48,7 @@ final class ApplicantTest extends TestCase
         $this->applicationService->expects($this->never())->method('setWhoIsRegistering');
 
         $newVersion = $this->service->removeAttorney($lpa, 444, 7);
-        $this->assertEquals(7, $newVersion);
+        $this->assertSame(7, $newVersion);
     }
 
     public function testCleanUpAttorneyInList(): void
@@ -64,7 +64,7 @@ final class ApplicantTest extends TestCase
         $this->applicationService->expects($this->once())->method('setWhoIsRegistering')->with($lpa, [333], 6);
 
         $newVersion = $this->service->cleanUp($lpa, 6);
-        $this->assertEquals(7, $newVersion);
+        $this->assertSame(7, $newVersion);
     }
 
     public function testCleanUpAttorneyJointDecisions(): void
@@ -80,7 +80,7 @@ final class ApplicantTest extends TestCase
         $this->applicationService->expects($this->once())->method('setWhoIsRegistering')->with($lpa, [444], 5);
 
         $newVersion = $this->service->cleanUp($lpa, 5);
-        $this->assertEquals(6, $newVersion);
+        $this->assertSame(6, $newVersion);
     }
 
     public function testCleanUpAttorneyNotInList(): void
@@ -96,6 +96,6 @@ final class ApplicantTest extends TestCase
         $this->applicationService->expects($this->once())->method('setWhoIsRegistering')->with($lpa, [], 4);
 
         $newVersion = $this->service->cleanUp($lpa, 4);
-        $this->assertEquals(5, $newVersion);
+        $this->assertSame(5, $newVersion);
     }
 }

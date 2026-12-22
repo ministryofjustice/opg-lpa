@@ -10,7 +10,7 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class OneLoginJwksHandlerTest extends TestCase
+final class OneLoginJwksHandlerTest extends TestCase
 {
     public function testPublishesOurPublicKeysAsJson(): void
     {

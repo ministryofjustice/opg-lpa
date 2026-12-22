@@ -13,13 +13,13 @@ use Psr\Log\LoggerInterface;
 final class FilteringSaveHandlerTest extends TestCase
 {
     private RedisClient&MockObject $redisClient;
-    private LoggerInterface&MockObject $logger;
+    private LoggerInterface&\PHPUnit\Framework\MockObject\Stub $logger;
     private FilteringSaveHandler $handler;
 
     protected function setUp(): void
     {
         $this->redisClient = $this->createMock(RedisClient::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
         $this->handler = new FilteringSaveHandler($this->redisClient, [], $this->logger);
     }
 

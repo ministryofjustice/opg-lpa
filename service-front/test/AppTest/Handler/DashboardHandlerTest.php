@@ -20,25 +20,23 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class DashboardHandlerTest extends TestCase
+final class DashboardHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private LpaApplicationService&MockObject $lpaApplicationService;
-    private LoggerInterface&MockObject $logger;
-    private FormFlowChecker&MockObject $flowChecker;
+    private FormFlowChecker&\PHPUnit\Framework\MockObject\Stub $flowChecker;
     private DashboardHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->flowChecker = $this->createMock(FormFlowChecker::class);
+        $this->flowChecker = $this->createStub(FormFlowChecker::class);
 
         $this->handler = new DashboardHandler(
             $this->renderer,
             $this->lpaApplicationService,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
             $this->flowChecker,
         );
     }
@@ -76,7 +74,7 @@ class DashboardHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(identity: $identity));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/shared-space/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/shared-space/dashboard', $response->getHeaderLine('Location'));
     }
 
     /**
@@ -110,12 +108,12 @@ class DashboardHandlerTest extends TestCase
             ->with(
                 'application/authenticated/dashboard/index.twig',
                 $this->callback(function (array $params) use ($lastLogin): bool {
-                    // The template renders its "You have no LPAs" empty state from these.
-                    return $params['lpas'] === []
-                        && $params['lpaTotalCount'] === 0
-                        && $params['isSearch'] === false
-                        && $params['freeText'] === null
-                        && $params['user']['lastLogin'] === $lastLogin;
+                    $this->assertSame([], $params['lpas']);
+                    $this->assertSame(0, $params['lpaTotalCount']);
+                    $this->assertFalse($params['isSearch']);
+                    $this->assertNull($params['freeText']);
+                    $this->assertSame($lastLogin, $params['user']['lastLogin']);
+                    return true;
                 })
             )
             ->willReturn('<html>dashboard</html>');
@@ -123,7 +121,7 @@ class DashboardHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(identity: $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testRendersDashboardWhenLpasExist(): void
@@ -156,17 +154,18 @@ class DashboardHandlerTest extends TestCase
             ->with(
                 'application/authenticated/dashboard/index.twig',
                 $this->callback(function (array $params) use ($lpas, $lastLogin): bool {
-                    return $params['lpas'] === $lpas
-                        && $params['lpaTotalCount'] === 2
-                        && $params['freeText'] === null
-                        && $params['isSearch'] === false
-                        && $params['trackingEnabled'] === true
-                        && $params['user']['lastLogin'] === $lastLogin
-                        && $params['user']['isProfessional'] === true
-                        && $params['paginationControlData']['page'] === 1
-                        && $params['paginationControlData']['pageCount'] === 1
-                        && $params['paginationControlData']['pagesInRange'] === [1]
-                        && $params['flowChecker'] === $this->flowChecker;
+                    $this->assertSame($lpas, $params['lpas']);
+                    $this->assertSame(2, $params['lpaTotalCount']);
+                    $this->assertNull($params['freeText']);
+                    $this->assertFalse($params['isSearch']);
+                    $this->assertTrue($params['trackingEnabled']);
+                    $this->assertSame($lastLogin, $params['user']['lastLogin']);
+                    $this->assertTrue($params['user']['isProfessional']);
+                    $this->assertSame(1, $params['paginationControlData']['page']);
+                    $this->assertSame(1, $params['paginationControlData']['pageCount']);
+                    $this->assertSame([1], $params['paginationControlData']['pagesInRange']);
+                    $this->assertSame($this->flowChecker, $params['flowChecker']);
+                    return true;
                 })
             )
             ->willReturn('<html>dashboard</html>');
@@ -174,7 +173,7 @@ class DashboardHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(identity: $identity, user: $user));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testRendersDashboardWhenSearchHasNoResults(): void
@@ -197,9 +196,12 @@ class DashboardHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/dashboard/index.twig',
-                $this->callback(fn(array $params): bool => $params['freeText'] === 'smith'
-                    && $params['isSearch'] === true
-                    && $params['lpas'] === [])
+                $this->callback(function (array $params): bool {
+                    $this->assertSame('smith', $params['freeText']);
+                    $this->assertTrue($params['isSearch']);
+                    $this->assertSame([], $params['lpas']);
+                    return true;
+                })
             )
             ->willReturn('<html>search results</html>');
 
@@ -232,13 +234,13 @@ class DashboardHandlerTest extends TestCase
                 'application/authenticated/dashboard/index.twig',
                 $this->callback(function (array $params): bool {
                     $pagination = $params['paginationControlData'];
-
-                    return $pagination['page'] === 2
-                        && $pagination['pageCount'] === 3
-                        && array_values($pagination['pagesInRange']) === [1, 2, 3]
-                        && $pagination['firstItemNumber'] === 51
-                        && $pagination['lastItemNumber'] === 100
-                        && $pagination['totalItemCount'] === 120;
+                    $this->assertSame(2, $pagination['page']);
+                    $this->assertSame(3, $pagination['pageCount']);
+                    $this->assertSame([1, 2, 3], array_values($pagination['pagesInRange']));
+                    $this->assertSame(51, $pagination['firstItemNumber']);
+                    $this->assertSame(100, $pagination['lastItemNumber']);
+                    $this->assertSame(120, $pagination['totalItemCount']);
+                    return true;
                 })
             )
             ->willReturn('<html>page 2</html>');

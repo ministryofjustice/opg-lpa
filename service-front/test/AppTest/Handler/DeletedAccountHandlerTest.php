@@ -13,7 +13,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DeletedAccountHandlerTest extends TestCase
+final class DeletedAccountHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private DeletedAccountHandler $handler;
@@ -42,7 +42,7 @@ class DeletedAccountHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testHandlesNullSessionGracefully(): void

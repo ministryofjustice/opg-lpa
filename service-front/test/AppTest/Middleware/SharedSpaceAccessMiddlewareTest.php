@@ -23,7 +23,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class SharedSpaceAccessMiddlewareTest extends TestCase
+final class SharedSpaceAccessMiddlewareTest extends TestCase
 {
     private MockObject&SharedSpaceService $sharedSpaceService;
     private MockObject&TemplateRendererInterface $renderer;
@@ -139,13 +139,13 @@ class SharedSpaceAccessMiddlewareTest extends TestCase
             case 'redirect':
                 $result = $this->middleware->process($request, $handler);
                 $this->assertInstanceOf(RedirectResponse::class, $result);
-                $this->assertEquals('/user/dashboard', $result->getHeaderLine('Location'));
+                $this->assertSame('/user/dashboard', $result->getHeaderLine('Location'));
                 break;
 
             case 'redirect-shared':
                 $result = $this->middleware->process($request, $handler);
                 $this->assertInstanceOf(RedirectResponse::class, $result);
-                $this->assertEquals('/shared-space/dashboard', $result->getHeaderLine('Location'));
+                $this->assertSame('/shared-space/dashboard', $result->getHeaderLine('Location'));
                 break;
         }
     }

@@ -26,14 +26,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class DonorAddHandlerTest extends TestCase
+final class DonorAddHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
-    private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
-    private mixed $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private DonorAddHandler $handler;
 
     private array $postData = [
@@ -50,8 +49,8 @@ class DonorAddHandlerTest extends TestCase
         $this->formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
-        $this->actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
+        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
         $this->form = $this->createMock(\App\Form\Lpa\DonorForm::class);
         $this->formElementManager->method('get')->willReturn($this->form);
         $this->handler = new DonorAddHandler(
@@ -59,7 +58,7 @@ class DonorAddHandlerTest extends TestCase
             $this->formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
-            $this->actorReuseDetailsService,
+            $actorReuseDetailsService,
         );
     }
 
@@ -90,13 +89,12 @@ class DonorAddHandlerTest extends TestCase
         $flowChecker = $this->createMock(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-lpa-starts');
         $flowChecker->method('getRouteOptions')->willReturn([]);
-        $user = $this->createMock(User::class);
         $request = (new ServerRequest())
             ->withMethod($method)
             ->withAttribute(RequestAttribute::LPA, $lpa)
             ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/donor/add')
-            ->withAttribute(RequestAttribute::USER_DETAILS, $user);
+            ->withAttribute(RequestAttribute::USER_DETAILS, $this->createStub(User::class));
         if ($method === 'POST') {
             $request = $request->withParsedBody($postData);
         }
@@ -134,7 +132,10 @@ class DonorAddHandlerTest extends TestCase
         $this->urlHelper->method('generate')->willReturn('/url');
         $this->renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/donor/form.twig', $this->callback(
-                fn(array $vars) => $vars['displayReuseSessionUserLink'] === true
+                function (array $vars): bool {
+                    $this->assertTrue($vars['displayReuseSessionUserLink']);
+                    return true;
+                }
             ))
             ->willReturn('html');
 
@@ -159,7 +160,7 @@ class DonorAddHandlerTest extends TestCase
     public function testGetNoDonorRendersForm(): void
     {
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route) => match ($route) {
+            fn(string $route): string => match ($route) {
                 'lpa/donor/add' => '/lpa/91333263035/donor/add',
                 default => '/lpa/91333263035/donor',
             }
@@ -178,15 +179,19 @@ class DonorAddHandlerTest extends TestCase
     public function testGetNoDonorPopupRendersFormWithIsPopup(): void
     {
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route) => match ($route) {
+            fn(string $route): string => match ($route) {
                 'lpa/donor/add' => '/lpa/91333263035/donor/add',
                 default => '/lpa/91333263035/donor',
             }
         );
         $this->renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/donor/form.twig', $this->callback(
-                fn(array $vars) => isset($vars['form'])
-                    && $vars['isPopup'] === true
+                function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertTrue($vars['isPopup']);
+                    return true;
+                }
             ))
             ->willReturn('html');
         $response = $this->handler->handle($this->createRequest('GET', [], null, true));
@@ -232,7 +237,7 @@ class DonorAddHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postData);
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route) => match ($route) {
+            fn(string $route): string => match ($route) {
                 'lpa/when-lpa-starts' => '/lpa/91333263035/when-lpa-starts',
                 default => '/url',
             }

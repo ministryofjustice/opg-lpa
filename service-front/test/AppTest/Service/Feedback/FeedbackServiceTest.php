@@ -49,7 +49,11 @@ final class FeedbackServiceTest extends TestCase
             ->method('warning')
             ->with(
                 'Failed to send feedback data to the API',
-                $this->callback(static fn (array $context): bool => $context['status'] === 400 && $context['exception'] === $exception)
+                $this->callback(function (array $context) use ($exception): bool {
+                    $this->assertSame(400, $context['status']);
+                    $this->assertSame($exception, $context['exception']);
+                    return true;
+                })
             );
 
         $this->expectException(FeedbackValidationException::class);
@@ -67,7 +71,11 @@ final class FeedbackServiceTest extends TestCase
             ->method('warning')
             ->with(
                 'Failed to send feedback data to the API',
-                $this->callback(static fn (array $context): bool => $context['status'] === 500 && $context['exception'] === $exception)
+                $this->callback(function (array $context) use ($exception): bool {
+                    $this->assertSame(500, $context['status']);
+                    $this->assertSame($exception, $context['exception']);
+                    return true;
+                })
             );
 
         try {

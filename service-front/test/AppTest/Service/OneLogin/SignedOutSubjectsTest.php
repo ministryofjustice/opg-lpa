@@ -10,7 +10,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class SignedOutSubjectsTest extends TestCase
+final class SignedOutSubjectsTest extends TestCase
 {
     private const string SUB = 'urn:fdc:gov.uk:2022:abc';
 

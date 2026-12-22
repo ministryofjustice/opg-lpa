@@ -23,7 +23,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 
-class OneLoginCallbackHandlerTest extends TestCase
+final class OneLoginCallbackHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private OneLoginService&MockObject $oneLoginService;
@@ -88,7 +88,7 @@ class OneLoginCallbackHandlerTest extends TestCase
         $this->session
             ->method('has')
             ->willReturnCallback(
-                fn(string $key) => ($sessionData !== null && array_key_exists($key, $sessionData))
+                fn(string $key): bool => ($sessionData !== null && array_key_exists($key, $sessionData))
             );
 
         $this->session
@@ -363,7 +363,7 @@ class OneLoginCallbackHandlerTest extends TestCase
 
         $this->session
             ->method('has')
-            ->willReturnCallback(fn(string $key) => in_array($key, ['onelogin_auth', 'pre_auth_request_url'], true));
+            ->willReturnCallback(fn(string $key): bool => in_array($key, ['onelogin_auth', 'pre_auth_request_url'], true));
 
         $request = (new ServerRequest())
             ->withUri(new Uri('https://service.example.com/auth/redirect?code=authcode&state=valid-state-abc'))

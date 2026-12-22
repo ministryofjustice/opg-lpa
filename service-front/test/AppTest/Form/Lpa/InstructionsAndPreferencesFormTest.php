@@ -58,8 +58,8 @@ final class InstructionsAndPreferencesFormTest extends TestCase
         ]);
         $this->form->isValid();
         $data = $this->form->getData();
-        $this->assertStringNotContainsString('<b>', $data['instruction']);
-        $this->assertStringContainsString('My instruction', $data['instruction']);
+        $this->assertStringNotContainsString('<b>', (string) $data['instruction']);
+        $this->assertStringContainsString('My instruction', (string) $data['instruction']);
     }
 
     public function testWordLongerThan85CharsInInstructionIsInvalid(): void

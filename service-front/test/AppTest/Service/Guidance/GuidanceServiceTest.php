@@ -33,7 +33,7 @@ final class GuidanceServiceTest extends TestCase
         $this->assertSame('/guide#topic-what-is-an-lpa', $first['url']);
         $this->assertSame('guidance:link:navigation: What is an LPA?', $first['dataJourney']);
         $this->assertSame('what-is-an-lpa-nav-link', $first['dataCy']);
-        $this->assertStringContainsString('<article id="topic-what-is-an-lpa">', $first['html']);
+        $this->assertStringContainsString('<article id="topic-what-is-an-lpa">', (string) $first['html']);
     }
 
     // -------------------------------------------------------------------------

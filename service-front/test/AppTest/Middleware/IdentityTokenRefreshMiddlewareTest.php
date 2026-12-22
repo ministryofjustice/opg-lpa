@@ -23,14 +23,13 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
-class IdentityTokenRefreshMiddlewareTest extends TestCase
+final class IdentityTokenRefreshMiddlewareTest extends TestCase
 {
     private AuthenticationService&MockObject $authService;
     private UserService&MockObject $userService;
     private MezzioSessionStorage&MockObject $storage;
     private ApiClient&MockObject $apiClient;
     private SessionInterface&MockObject $session;
-    private LoggerInterface&MockObject $logger;
     private IdentityTokenRefreshMiddleware $middleware;
 
     protected function setUp(): void
@@ -40,14 +39,13 @@ class IdentityTokenRefreshMiddlewareTest extends TestCase
         $this->storage = $this->createMock(MezzioSessionStorage::class);
         $this->apiClient = $this->createMock(ApiClient::class);
         $this->session = $this->createMock(SessionInterface::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->middleware = new IdentityTokenRefreshMiddleware(
             $this->authService,
             $this->userService,
             $this->storage,
             $this->apiClient,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
         );
     }
 

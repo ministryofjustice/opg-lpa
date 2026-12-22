@@ -54,13 +54,13 @@ final class ClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(static function (RequestInterface $request): bool {
-                return $request->getMethod() === 'GET'
-                    && (string) $request->getUri() === 'https://api.example/users?active=1'
-                    && $request->getHeaderLine('Token') === 'secret-token'
-                    && $request->getHeaderLine('X-Test') === 'yes';
-            }))
-            ->willReturn($this->makeResponse(200, '{"id":1}'));
+            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                self::assertSame('GET', $request->getMethod());
+                self::assertSame('https://api.example/users?active=1', (string) $request->getUri());
+                self::assertSame('secret-token', $request->getHeaderLine('Token'));
+                self::assertSame('yes', $request->getHeaderLine('X-Test'));
+                return $this->makeResponse(200, '{"id":1}');
+            });
 
         $this->assertSame(
             ['id' => 1],
@@ -85,14 +85,14 @@ final class ClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(static function (RequestInterface $request): bool {
-                return $request->getMethod() === 'POST'
-                    && (string) $request->getUri() === 'https://api.example/users'
-                    && $request->getHeaderLine('Token') === 'secret-token'
-                    && $request->getHeaderLine('X-Test') === 'yes'
-                    && (string) $request->getBody() === '{"name":"Alice"}';
-            }))
-            ->willReturn($this->makeResponse(201, '{"created":true}'));
+            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                self::assertSame('POST', $request->getMethod());
+                self::assertSame('https://api.example/users', (string) $request->getUri());
+                self::assertSame('secret-token', $request->getHeaderLine('Token'));
+                self::assertSame('yes', $request->getHeaderLine('X-Test'));
+                self::assertSame('{"name":"Alice"}', (string) $request->getBody());
+                return $this->makeResponse(201, '{"created":true}');
+            });
 
         $this->assertSame(
             ['created' => true],
@@ -106,12 +106,12 @@ final class ClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(static function (RequestInterface $request): bool {
-                return $request->getMethod() === 'PUT'
-                    && (string) $request->getUri() === 'https://api.example/users/1'
-                    && (string) $request->getBody() === '{"name":"Bob"}';
-            }))
-            ->willReturn($this->makeResponse(204, ''));
+            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                self::assertSame('PUT', $request->getMethod());
+                self::assertSame('https://api.example/users/1', (string) $request->getUri());
+                self::assertSame('{"name":"Bob"}', (string) $request->getBody());
+                return $this->makeResponse(204, '');
+            });
 
         $this->assertNull($client->httpPut('/users/1', ['name' => 'Bob']));
     }
@@ -122,12 +122,12 @@ final class ClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(static function (RequestInterface $request): bool {
-                return $request->getMethod() === 'PATCH'
-                    && (string) $request->getUri() === 'https://api.example/users/1'
-                    && (string) $request->getBody() === '{"enabled":true}';
-            }))
-            ->willReturn($this->makeResponse(200, '{"updated":true}'));
+            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                self::assertSame('PATCH', $request->getMethod());
+                self::assertSame('https://api.example/users/1', (string) $request->getUri());
+                self::assertSame('{"enabled":true}', (string) $request->getBody());
+                return $this->makeResponse(200, '{"updated":true}');
+            });
 
         $this->assertSame(['updated' => true], $client->httpPatch('/users/1', ['enabled' => true]));
     }
@@ -138,11 +138,11 @@ final class ClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(static function (RequestInterface $request): bool {
-                return $request->getMethod() === 'DELETE'
-                    && (string) $request->getUri() === 'https://api.example/users/1';
-            }))
-            ->willReturn($this->makeResponse(204, ''));
+            ->willReturnCallback(static function (RequestInterface $request): \Psr\Http\Message\ResponseInterface {
+                self::assertSame('DELETE', $request->getMethod());
+                self::assertSame('https://api.example/users/1', (string) $request->getUri());
+                return $this->makeResponse(204, '');
+            });
 
         $this->assertNull($client->httpDelete('/users/1'));
     }
@@ -232,9 +232,9 @@ final class ClientTest extends TestCase
             ->with(
                 'Malformed JSON response from server',
                 $this->callback(static function (array $context) use ($body): bool {
-                    // Truncated so applicant data cannot spill, with the true size kept.
-                    return strlen($context['body_preview']) === 200
-                        && $context['body_length'] === strlen($body);
+                    self::assertSame(200, strlen($context['body_preview']));
+                    self::assertSame(strlen($body), $context['body_length']);
+                    return true;
                 })
             );
 
@@ -253,11 +253,12 @@ final class ClientTest extends TestCase
             ->with(
                 'API client error response',
                 $this->callback(static function (array $context) use ($response): bool {
-                    return $context['error_code'] === 'API_CLIENT_ERROR_RESPONSE'
-                        && $context['status'] === 400
-                        && $context['responseBody'] === ['detail' => 'bad request']
-                        && $context['exception'] instanceof ApiException
-                        && $context['exception']->getStatusCode() === 400;
+                    self::assertSame('API_CLIENT_ERROR_RESPONSE', $context['error_code']);
+                    self::assertSame(400, $context['status']);
+                    self::assertSame(['detail' => 'bad request'], $context['responseBody']);
+                    self::assertInstanceOf(\App\Service\ApiClient\Exception\ApiException::class, $context['exception']);
+                    self::assertSame(400, $context['exception']->getStatusCode());
+                    return true;
                 })
             );
 
@@ -277,9 +278,10 @@ final class ClientTest extends TestCase
             ->with(
                 'API client error response',
                 $this->callback(static function (array $context): bool {
-                    return $context['status'] === 503
-                        && $context['responseBody'] === ['detail' => 'server error']
-                        && $context['exception'] instanceof ApiException;
+                    self::assertSame(503, $context['status']);
+                    self::assertSame(['detail' => 'server error'], $context['responseBody']);
+                    self::assertInstanceOf(\App\Service\ApiClient\Exception\ApiException::class, $context['exception']);
+                    return true;
                 })
             );
 

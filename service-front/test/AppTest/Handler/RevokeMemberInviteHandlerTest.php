@@ -19,7 +19,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class RevokeMemberInviteHandlerTest extends TestCase
+final class RevokeMemberInviteHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private SharedSpaceService&MockObject $sharedSpaceService;
@@ -40,7 +40,7 @@ class RevokeMemberInviteHandlerTest extends TestCase
         $this->handler = new RevokeMemberInviteHandler(
             $this->renderer,
             $this->sharedSpaceService,
-            $this->createMock(FormElementManager::class),
+            $this->createStub(FormElementManager::class),
         );
     }
 

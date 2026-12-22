@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class PostcodeHandlerTest extends TestCase
+final class PostcodeHandlerTest extends TestCase
 {
     private OrdnanceSurvey&MockObject $addressLookup;
     private LoggerInterface&MockObject $logger;

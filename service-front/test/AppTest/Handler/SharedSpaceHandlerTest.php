@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SharedSpaceHandlerTest extends TestCase
+final class SharedSpaceHandlerTest extends TestCase
 {
     private MockObject&TemplateRendererInterface $renderer;
     private MockObject&SharedSpaceService $sharedSpaceService;
@@ -149,7 +149,7 @@ class SharedSpaceHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/shared-space', $response->getHeaderLine('location'));
+        $this->assertSame('/shared-space', $response->getHeaderLine('location'));
     }
 
     public function testPostShowsErrorWhenResentInviteEmailFails(): void
@@ -167,7 +167,10 @@ class SharedSpaceHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/manage.twig',
-                $this->callback(fn (array $vars) => $vars['error'] === 'An error occurred while sending the invitation. Please try again later.'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('An error occurred while sending the invitation. Please try again later.', $vars['error']);
+                    return true;
+                }),
             )
             ->willReturn('<html>manage shared space</html>');
 

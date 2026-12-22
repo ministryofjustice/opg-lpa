@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class ExistingAccountHandlerTest extends TestCase
+final class ExistingAccountHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -116,7 +116,11 @@ class ExistingAccountHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/existing-account.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>question</html>');
 

@@ -12,7 +12,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class OneLoginServiceTest extends TestCase
+final class OneLoginServiceTest extends TestCase
 {
     private ApiClient&MockObject $apiClient;
     private OneLoginService $service;

@@ -18,30 +18,28 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class MakeSharedSpaceHandlerTest extends TestCase
+final class MakeSharedSpaceHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private SharedSpaceService&MockObject $sharedSpaceService;
     private AuthenticationService&MockObject $authenticationService;
-    private MakeSharedSpaceForm $form;
     private MakeSharedSpaceHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
         $this->authenticationService = $this->createMock(AuthenticationService::class);
 
-        $this->form = new MakeSharedSpaceForm();
-        $this->form->init();
+        $form = new MakeSharedSpaceForm();
+        $form->init();
 
-        $this->formElementManager->method('get')->with(MakeSharedSpaceForm::class)->willReturn($this->form);
+        $formElementManager->method('get')->with(MakeSharedSpaceForm::class)->willReturn($form);
 
         $this->handler = new MakeSharedSpaceHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->sharedSpaceService,
             $this->authenticationService,
         );
@@ -107,8 +105,9 @@ class MakeSharedSpaceHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/make.twig',
-                $this->callback(function ($params) {
-                    return $params['error'] === 'Failed to create shared space. Please try again.';
+                $this->callback(function ($params): bool {
+                    $this->assertSame('Failed to create shared space. Please try again.', $params['error']);
+                    return true;
                 })
             )
             ->willReturn('<html>error</html>');

@@ -21,21 +21,20 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class TermsAndConditionsMiddlewareTest extends TestCase
+final class TermsAndConditionsMiddlewareTest extends TestCase
 {
-    private array $config;
     private AuthenticationService&MockObject $authenticationService;
     private UrlHelper&MockObject $urlHelper;
     private TermsAndConditionsMiddleware $middleware;
 
     protected function setUp(): void
     {
-        $this->config = ['terms' => ['lastUpdated' => '2000-01-01']];
+        $config = ['terms' => ['lastUpdated' => '2000-01-01']];
         $this->authenticationService = $this->createMock(AuthenticationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
 
         $this->middleware = new TermsAndConditionsMiddleware(
-            $this->config,
+            $config,
             $this->authenticationService,
             $this->urlHelper,
         );
@@ -172,7 +171,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
     }
 
     /**
@@ -197,7 +196,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
     }
 
     /**

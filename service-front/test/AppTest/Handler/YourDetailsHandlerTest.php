@@ -26,7 +26,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 
-class YourDetailsHandlerTest extends TestCase
+final class YourDetailsHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -160,7 +160,11 @@ class YourDetailsHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/your-details.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['error'] === null),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertNull($vars['error']);
+                    return true;
+                }),
             )
             ->willReturn('<html>details</html>');
 
@@ -191,7 +195,10 @@ class YourDetailsHandlerTest extends TestCase
     {
         $this->renderer->expects($this->once())
             ->method('render')
-            ->with($this->anything(), $this->callback(fn (array $vars) => $vars['backRoute'] === $backRoute))
+            ->with($this->anything(), $this->callback(function (array $vars) use ($backRoute): bool {
+                $this->assertSame($backRoute, $vars['backRoute']);
+                return true;
+            }))
             ->willReturn('<html>details</html>');
 
         $this->handler->handle($this->createRequest('GET', [], self::PENDING_LINK, $onboarding));
@@ -216,9 +223,12 @@ class YourDetailsHandlerTest extends TestCase
                 self::PENDING_LINK['sub'],
                 self::PENDING_LINK['email'],
                 UserType::Professional,
-                $this->callback(fn (array $profile) => array_keys($profile) === ['name', 'dob', 'address']
-                    && $profile['name']['first'] === 'Joe'
-                    && $profile['address']['postcode'] === 'AB1 2CD'),
+                $this->callback(function (array $profile): bool {
+                    $this->assertSame(['name', 'dob', 'address'], array_keys($profile));
+                    $this->assertSame('Joe', $profile['name']['first']);
+                    $this->assertSame('AB1 2CD', $profile['address']['postcode']);
+                    return true;
+                }),
             )
             ->willReturn(self::IDENTITY);
 
@@ -239,7 +249,10 @@ class YourDetailsHandlerTest extends TestCase
 
         $this->renderer->expects($this->once())
             ->method('render')
-            ->with('application/authenticated/onboarding/your-details.twig', $this->callback(fn (array $vars) => $vars['error'] === 'api-error'))
+            ->with('application/authenticated/onboarding/your-details.twig', $this->callback(function (array $vars): bool {
+                $this->assertSame('api-error', $vars['error']);
+                return true;
+            }))
             ->willReturn('<html>error</html>');
 
         $response = $this->handler->handle($this->createRequest('POST', self::DETAILS));

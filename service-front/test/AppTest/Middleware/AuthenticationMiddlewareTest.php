@@ -31,7 +31,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class AuthenticationMiddlewareTest extends TestCase
+final class AuthenticationMiddlewareTest extends TestCase
 {
     private AuthenticationService&MockObject $authenticationService;
     private LoggerInterface&MockObject $logger;
@@ -197,7 +197,7 @@ class AuthenticationMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals($expectedUrl, $result->getHeaderLine('Location'));
+        $this->assertSame($expectedUrl, $result->getHeaderLine('Location'));
     }
 
     #[DataProvider('hostilePathDataProvider')]
@@ -314,10 +314,10 @@ class AuthenticationMiddlewareTest extends TestCase
             )
             ->willReturn(self::ONE_LOGIN_LOGOUT_URL);
 
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals(self::ONE_LOGIN_LOGOUT_URL, $result->getHeaderLine('Location'));
+        $this->assertSame(self::ONE_LOGIN_LOGOUT_URL, $result->getHeaderLine('Location'));
         $this->assertSame(['onelogin_id_token'], $unset, 'Only the ID token is removed, so the deep link survives');
     }
 
@@ -328,9 +328,9 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $this->oneLoginSignOut->method('url')->willReturn(null);
 
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
-        $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
+        $this->assertSame('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset, 'The ID token is kept so a later sign-out can still end the One Login session');
     }
 
@@ -341,9 +341,9 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $this->oneLoginSignOut->expects($this->never())->method('url');
 
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
-        $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
+        $this->assertSame('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
     }
 
@@ -354,9 +354,9 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $this->oneLoginSignOut->expects($this->never())->method('url');
 
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
-        $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
+        $this->assertSame('/home/timeout', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
     }
 
@@ -370,9 +370,9 @@ class AuthenticationMiddlewareTest extends TestCase
 
         $this->oneLoginSignOut->expects($this->never())->method('url');
 
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
-        $this->assertEquals('/home/internal-system-error', $result->getHeaderLine('Location'));
+        $this->assertSame('/home/internal-system-error', $result->getHeaderLine('Location'));
         $this->assertSame([], $unset);
     }
 

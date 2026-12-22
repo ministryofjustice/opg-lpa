@@ -24,7 +24,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class DownloadHandlerTest extends TestCase
+final class DownloadHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private LpaApplicationService&MockObject $lpaApplicationService;
@@ -51,8 +51,6 @@ class DownloadHandlerTest extends TestCase
 
     private function createRequest(Lpa $lpa, string $pdfType): ServerRequest
     {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
-
         $route = new Route(
             '/lpa/:lpa-id/download/:pdf-type',
             new StubMiddleware(),
@@ -67,7 +65,7 @@ class DownloadHandlerTest extends TestCase
         return (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/download')
             ->withAttribute(RouteResult::class, $routeResult);
     }
@@ -191,8 +189,9 @@ class DownloadHandlerTest extends TestCase
             ->method('generate')
             ->with(
                 'lpa/download/check',
-                $this->callback(function (array $params) {
-                    return $params['pdf-filename'] === 'Lasting-Power-of-Attorney-LP3.pdf';
+                $this->callback(function (array $params): bool {
+                    $this->assertSame('Lasting-Power-of-Attorney-LP3.pdf', $params['pdf-filename']);
+                    return true;
                 })
             )
             ->willReturn('/some-url');

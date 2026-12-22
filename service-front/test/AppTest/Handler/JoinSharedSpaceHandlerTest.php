@@ -25,30 +25,28 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 
-class JoinSharedSpaceHandlerTest extends TestCase
+final class JoinSharedSpaceHandlerTest extends TestCase
 {
     private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&FormElementManager $formElementManager;
     private MockObject&SharedSpaceService $sharedSpaceService;
     private MockObject&AuthenticationService $authenticationService;
-    private JoinSharedSpaceForm $form;
     private JoinSharedSpaceHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
         $this->authenticationService = $this->createMock(AuthenticationService::class);
 
-        $this->form = new JoinSharedSpaceForm();
-        $this->form->init();
+        $form = new JoinSharedSpaceForm();
+        $form->init();
 
-        $this->formElementManager->method('get')->willReturn($this->form);
+        $formElementManager->method('get')->willReturn($form);
 
         $this->handler = new JoinSharedSpaceHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->sharedSpaceService,
             $this->authenticationService,
         );
@@ -76,7 +74,13 @@ class JoinSharedSpaceHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/join.twig',
-                $this->callback(fn(array $vars) => isset($vars['form']) && $vars['csrfToken'] === 'test-token' && $vars['isProfessional'] === true),
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    $this->assertTrue($vars['isProfessional']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 
@@ -160,7 +164,7 @@ class JoinSharedSpaceHandlerTest extends TestCase
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $location = $response->getHeaderLine('Location');
-        $this->assertEquals('/shared-space/dashboard?joined=success', $location);
+        $this->assertSame('/shared-space/dashboard?joined=success', $location);
     }
 
     public function testPostWhenAlreadyInSharedSpace(): void
@@ -199,7 +203,7 @@ class JoinSharedSpaceHandlerTest extends TestCase
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $location = $response->getHeaderLine('Location');
-        $this->assertEquals('/shared-space/dashboard', $location);
+        $this->assertSame('/shared-space/dashboard', $location);
     }
 
     public function testPostWhenInviteNotFound(): void
@@ -224,7 +228,10 @@ class JoinSharedSpaceHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite-not-found.twig',
-                $this->callback(fn(array $vars) => $vars['email'] === $email),
+                $this->callback(function (array $vars) use ($email): bool {
+                    $this->assertSame($email, $vars['email']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 
@@ -265,7 +272,11 @@ class JoinSharedSpaceHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite-expired.twig',
-                $this->callback(fn(array $vars) => $vars['inviteExpiry'] === '2 January 2024' && $vars['sharedSpaceName'] === $sharedSpaceName),
+                $this->callback(function (array $vars) use ($sharedSpaceName): bool {
+                    $this->assertSame('2 January 2024', $vars['inviteExpiry']);
+                    $this->assertSame($sharedSpaceName, $vars['sharedSpaceName']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 

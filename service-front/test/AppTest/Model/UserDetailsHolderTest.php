@@ -8,7 +8,7 @@ use App\Model\UserDetailsHolder;
 use MakeSharedTest\DataModel\FixturesData;
 use PHPUnit\Framework\TestCase;
 
-class UserDetailsHolderTest extends TestCase
+final class UserDetailsHolderTest extends TestCase
 {
     public function testGetReturnsNullByDefault(): void
     {

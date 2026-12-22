@@ -19,7 +19,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class PrimaryAttorneyHandlerTest extends TestCase
+final class PrimaryAttorneyHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private UrlHelper&MockObject $urlHelper;
@@ -89,7 +89,7 @@ class PrimaryAttorneyHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testGetWithAttorneysRendersPageWithNextUrl(): void

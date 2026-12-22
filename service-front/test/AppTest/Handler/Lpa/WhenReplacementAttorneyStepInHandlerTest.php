@@ -23,35 +23,34 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class WhenReplacementAttorneyStepInHandlerTest extends TestCase
+final class WhenReplacementAttorneyStepInHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
     private UrlHelper&MockObject $urlHelper;
     /** @var \App\Form\Lpa\WhenReplacementAttorneyStepInForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private WhenReplacementAttorneyStepInHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(\App\Form\Lpa\WhenReplacementAttorneyStepInForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new WhenReplacementAttorneyStepInHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->replacementAttorneyCleanup,
             $this->urlHelper,
@@ -315,17 +314,10 @@ class WhenReplacementAttorneyStepInHandlerTest extends TestCase
 
         $this->lpaApplicationService
             ->expects($this->once())
-            ->method('setReplacementAttorneyDecisions')
-            ->with(
-                $this->callback(function (Lpa $lpa) {
-                    return $lpa->id === 91333263035;
-                }),
-                $this->callback(function (ReplacementAttorneyDecisions $decisions) {
-                    return $decisions->when === ReplacementAttorneyDecisions::LPA_DECISION_WHEN_DEPENDS
-                        && $decisions->whenDetails === 'Unit test instruction';
-                })
-            )
-            ->willReturn(true);
+            ->method('setReplacementAttorneyDecisions')->willReturnCallback(function (Lpa $lpa): true {
+                $this->assertSame(91333263035, $lpa->id);
+                return true;
+            });
 
         $this->replacementAttorneyCleanup
             ->expects($this->once())

@@ -23,12 +23,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class ReplacementAttorneyEditHandlerTest extends TestCase
+final class ReplacementAttorneyEditHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
     private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
     private ReplacementAttorneyEditHandler $handler;
 
@@ -63,13 +62,13 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
         $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
 
         $this->actorReuseDetailsService->method('getActorsList')->willReturn([]);
 
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
@@ -77,7 +76,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
-            $this->urlHelper,
+            $urlHelper,
             $this->actorReuseDetailsService,
         );
     }
@@ -131,7 +130,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
     {
         $response = $this->handler->handle($this->createRequest('GET', [], null, -1));
 
-        $this->assertEquals(404, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function testGetHumanAttorneyRendersPersonForm(): void
@@ -144,7 +143,13 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
         $this->renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/person-form.twig',
-                $this->callback(fn(array $vars) => isset($vars['form']) && isset($vars['cancelUrl']))
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertArrayHasKey('cancelUrl', $vars);
+                    $this->assertNotNull($vars['cancelUrl']);
+                    return true;
+                })
             )
             ->willReturn('html');
 
@@ -157,7 +162,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
         $idx = 0;
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $this->formElementManager->method('get')->willReturn($form);
 
         $this->actorReuseDetailsService->expects($this->once())
@@ -190,11 +195,14 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
 
     public function testGetPopupAddsIsPopupParam(): void
     {
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $this->formElementManager->method('get')->willReturn($form);
 
         $this->renderer->expects($this->once())->method('render')
-            ->with($this->anything(), $this->callback(fn(array $vars) => ($vars['isPopup'] ?? false) === true))
+            ->with($this->anything(), $this->callback(function (array $vars): bool {
+                $this->assertTrue($vars['isPopup'] ?? false);
+                return true;
+            }))
             ->willReturn('html');
 
         $response = $this->handler->handle($this->createRequest('GET', [], null, 0, true));

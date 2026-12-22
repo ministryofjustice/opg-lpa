@@ -27,14 +27,12 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class DonorEditHandlerTest extends TestCase
+final class DonorEditHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
-    private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
-    private mixed $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private DonorEditHandler $handler;
 
     private array $postData = [
@@ -48,19 +46,19 @@ class DonorEditHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
-        $this->actorReuseDetailsService->method('getActorsList')->willReturn([]);
+        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $actorReuseDetailsService->method('getActorsList')->willReturn([]);
         $this->form = $this->createMock(\App\Form\Lpa\DonorForm::class);
-        $this->formElementManager->method('get')->willReturn($this->form);
+        $formElementManager->method('get')->willReturn($this->form);
         $this->handler = new DonorEditHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
-            $this->actorReuseDetailsService,
+            $actorReuseDetailsService,
         );
     }
 
@@ -130,8 +128,12 @@ class DonorEditHandlerTest extends TestCase
         $this->urlHelper->method('generate')->willReturn('/url');
         $this->renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/donor/form.twig', $this->callback(
-                fn(array $vars) => isset($vars['form'])
-                    && $vars['isPopup'] === true
+                function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertTrue($vars['isPopup']);
+                    return true;
+                }
             ))
             ->willReturn('html');
 
@@ -167,7 +169,7 @@ class DonorEditHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getModelDataFromValidatedForm')->willReturn($this->postData);
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route) => match ($route) {
+            fn(string $route): string => match ($route) {
                 'lpa/when-lpa-starts' => '/lpa/91333263035/when-lpa-starts',
                 default => '/url',
             }

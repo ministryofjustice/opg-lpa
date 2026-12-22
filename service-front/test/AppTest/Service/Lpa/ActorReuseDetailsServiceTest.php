@@ -23,7 +23,7 @@ use function array_map;
 use function array_values;
 use function count;
 
-class ActorReuseDetailsServiceTest extends TestCase
+final class ActorReuseDetailsServiceTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private ActorReuseDetailsService $service;
@@ -99,7 +99,7 @@ class ActorReuseDetailsServiceTest extends TestCase
             fn(array $entry) => $entry['type'] === 'attorney'
         ));
 
-        $this->assertEquals($primaryAttorneyCountBefore, $primaryAttorneyCountAfter);
+        $this->assertSame($primaryAttorneyCountBefore, $primaryAttorneyCountAfter);
     }
 
     public function testGetActorsListWithNullExclusionIncludesAllAttorneys(): void
@@ -184,7 +184,7 @@ class ActorReuseDetailsServiceTest extends TestCase
 
     public function testSetSessionStoresSessionInstance(): void
     {
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
 
         $this->service->setSession($session);
 

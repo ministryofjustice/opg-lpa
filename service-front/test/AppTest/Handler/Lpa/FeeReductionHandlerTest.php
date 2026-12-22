@@ -26,12 +26,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class FeeReductionHandlerTest extends TestCase
+final class FeeReductionHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private FeeReductionForm&MockObject $form;
@@ -40,7 +39,7 @@ class FeeReductionHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(FeeReductionForm::class);
@@ -60,13 +59,13 @@ class FeeReductionHandlerTest extends TestCase
             ->with('reductionOptions')
             ->willReturn($reductionOptions);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new FeeReductionHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
         );
@@ -120,7 +119,7 @@ class FeeReductionHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testWithExistingPaymentReducedFeeReceivesBenefitsBindsCorrectly(): void
@@ -213,13 +212,16 @@ class FeeReductionHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/fee-reduction/index.twig',
                 $this->callback(function (array $params): bool {
-                    return isset($params['form'])
-                        && isset($params['reductionOptions'])
-                        && count($params['reductionOptions']) === 4
-                        && array_key_exists('reducedFeeReceivesBenefits', $params['reductionOptions'])
-                        && array_key_exists('reducedFeeUniversalCredit', $params['reductionOptions'])
-                        && array_key_exists('reducedFeeLowIncome', $params['reductionOptions'])
-                        && array_key_exists('notApply', $params['reductionOptions']);
+                    $this->assertArrayHasKey('form', $params);
+                    $this->assertNotNull($params['form']);
+                    $this->assertArrayHasKey('reductionOptions', $params);
+                    $this->assertNotNull($params['reductionOptions']);
+                    $this->assertCount(4, $params['reductionOptions']);
+                    $this->assertArrayHasKey('reducedFeeReceivesBenefits', $params['reductionOptions']);
+                    $this->assertArrayHasKey('reducedFeeUniversalCredit', $params['reductionOptions']);
+                    $this->assertArrayHasKey('reducedFeeLowIncome', $params['reductionOptions']);
+                    $this->assertArrayHasKey('notApply', $params['reductionOptions']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
@@ -308,10 +310,11 @@ class FeeReductionHandlerTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->callback(function (Payment $payment) use ($expectedPaymentData): bool {
-                    return $payment->reducedFeeReceivesBenefits == $expectedPaymentData['reducedFeeReceivesBenefits']
-                        && $payment->reducedFeeAwardedDamages == $expectedPaymentData['reducedFeeAwardedDamages']
-                        && $payment->reducedFeeLowIncome == $expectedPaymentData['reducedFeeLowIncome']
-                        && $payment->reducedFeeUniversalCredit == $expectedPaymentData['reducedFeeUniversalCredit'];
+                    $this->assertEquals($expectedPaymentData['reducedFeeReceivesBenefits'], $payment->reducedFeeReceivesBenefits);
+                    $this->assertEquals($expectedPaymentData['reducedFeeAwardedDamages'], $payment->reducedFeeAwardedDamages);
+                    $this->assertEquals($expectedPaymentData['reducedFeeLowIncome'], $payment->reducedFeeLowIncome);
+                    $this->assertEquals($expectedPaymentData['reducedFeeUniversalCredit'], $payment->reducedFeeUniversalCredit);
+                    return true;
                 })
             )
             ->willReturn(true);
@@ -447,7 +450,7 @@ class FeeReductionHandlerTest extends TestCase
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
 
         $request = (new ServerRequest())
             ->withMethod('POST')

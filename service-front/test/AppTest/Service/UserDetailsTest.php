@@ -26,7 +26,6 @@ final class UserDetailsTest extends TestCase
     private MailTransportInterface&MockObject $mailTransport;
     private UrlHelper&MockObject $urlHelper;
     private LoggerInterface&MockObject $logger;
-    private Identity&MockObject $identity;
     private UserDetails $service;
 
     protected function setUp(): void
@@ -36,12 +35,12 @@ final class UserDetailsTest extends TestCase
         $this->mailTransport  = $this->createMock(MailTransportInterface::class);
         $this->urlHelper      = $this->createMock(UrlHelper::class);
         $this->logger         = $this->createMock(LoggerInterface::class);
-        $this->identity       = $this->createMock(Identity::class);
+        $identity       = $this->createMock(Identity::class);
 
-        $this->identity->method('id')->willReturn('user-123');
-        $this->identity->method('token')->willReturn('valid-token');
+        $identity->method('id')->willReturn('user-123');
+        $identity->method('token')->willReturn('valid-token');
 
-        $this->authService->method('getIdentity')->willReturn($this->identity);
+        $this->authService->method('getIdentity')->willReturn($identity);
 
         $this->service = new UserDetails($this->authService, [], $this->mailTransport, $this->logger);
         $this->service->setApiClient($this->apiClient);
@@ -231,8 +230,10 @@ final class UserDetailsTest extends TestCase
             ->with(
                 'Account already activated',
                 $this->callback(
-                    static fn(array $context): bool
-                    => $context['event'] === 'auth.account.already_activated'
+                    function (array $context): bool {
+                        $this->assertSame('auth.account.already_activated', $context['event']);
+                        return true;
+                    }
                 )
             );
 
@@ -322,10 +323,11 @@ final class UserDetailsTest extends TestCase
             ->with(
                 '/v2/user/user-123',
                 $this->callback(static function (array $payload): bool {
-                    return $payload['name']['first'] === 'Alex'
-                        && $payload['address'] === null
-                        && $payload['dob'] === null
-                        && $payload['email']['address'] === 'opgcasper+1498828259628334011473@gmail.com';
+                    self::assertSame('Alex', $payload['name']['first']);
+                    self::assertNull($payload['address']);
+                    self::assertNull($payload['dob']);
+                    self::assertSame('opgcasper+1498828259628334011473@gmail.com', $payload['email']['address']);
+                    return true;
                 })
             )
             ->willReturn(['updated' => true]);
@@ -436,13 +438,13 @@ final class UserDetailsTest extends TestCase
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_ACTIVATE
-                        && $mailParameters->getData() === [
-                            'activateAccountUrl' => 'https://front.example/register/confirm/activate-token',
-                        ];
-                }));
+                ->willReturnCallback(static function (MailParameters $mailParameters): void {
+                    self::assertSame(['person@example.com'], $mailParameters->getToAddresses());
+                    self::assertSame(UserDetails::EMAIL_ACCOUNT_ACTIVATE, $mailParameters->getTemplateRef());
+                    self::assertSame([
+                        'activateAccountUrl' => 'https://front.example/register/confirm/activate-token',
+                    ], $mailParameters->getData());
+                });
 
             $this->assertSame(
                 'account-not-activated',
@@ -481,13 +483,13 @@ final class UserDetailsTest extends TestCase
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_PASSWORD_RESET
-                        && $mailParameters->getData() === [
-                            'forgotPasswordUrl' => 'https://front.example/forgot-password/callback/reset-token', // pragma: allowlist secret
-                        ];
-                }));
+                ->willReturnCallback(static function (MailParameters $mailParameters): void {
+                    self::assertSame(['person@example.com'], $mailParameters->getToAddresses());
+                    self::assertSame(UserDetails::EMAIL_PASSWORD_RESET, $mailParameters->getTemplateRef());
+                    self::assertSame([
+                        'forgotPasswordUrl' => 'https://front.example/forgot-password/callback/reset-token', // pragma: allowlist secret
+                    ], $mailParameters->getData());
+                });
 
             $this->assertTrue($this->service->requestPasswordResetEmail('person@example.com'));
         } finally {
@@ -537,13 +539,13 @@ final class UserDetailsTest extends TestCase
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT
-                        && $mailParameters->getData() === [
-                            'signUpUrl' => 'https://front.example/register',
-                        ];
-                }));
+                ->willReturnCallback(static function (MailParameters $mailParameters): void {
+                    self::assertSame(['person@example.com'], $mailParameters->getToAddresses());
+                    self::assertSame(UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT, $mailParameters->getTemplateRef());
+                    self::assertSame([
+                        'signUpUrl' => 'https://front.example/register',
+                    ], $mailParameters->getData());
+                });
 
             $this->assertTrue($this->service->requestPasswordResetEmail('person@example.com'));
         } finally {
@@ -654,8 +656,9 @@ final class UserDetailsTest extends TestCase
 
         $this->mailTransport->expects($this->once())
             ->method('send')
-            ->with($this->callback(static fn (MailParameters $mailParameters): bool
-                => $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_ACTIVATE));
+            ->willReturnCallback(function (MailParameters $mailParameters): void {
+                $this->assertSame(UserDetails::EMAIL_ACCOUNT_ACTIVATE, $mailParameters->getTemplateRef());
+            });
 
         $this->assertSame('account-not-activated', $this->service->requestPasswordResetEmail('person@example.com'));
     }

@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\NullLogger;
 
-class UserIdMiddlewareTest extends TestCase
+final class UserIdMiddlewareTest extends TestCase
 {
     private AuthenticationService&MockObject $authService;
 

@@ -56,8 +56,8 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertEquals(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
-        self::assertEmpty($response->getBody()->getContents());
+        $this->assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
+        $this->assertEmpty($response->getBody()->getContents());
     }
 
     public function testOrdinaryGetRequestsStillActivateTheAccount(): void
@@ -81,11 +81,14 @@ final class ConfirmRegistrationHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => ($data['error'] ?? null) === 'already-activated'
+                function ($data): bool {
+                    $this->assertSame('already-activated', $data['error'] ?? null);
+                    return true;
+                }
             ))
             ->willReturn('<html>Already active</html>');
 
-        self::assertInstanceOf(HtmlResponse::class, $this->handler->handle($this->createRequest($token)));
+        $this->assertInstanceOf(HtmlResponse::class, $this->handler->handle($this->createRequest($token)));
     }
 
     public function testMissingTokenDisplaysError(): void
@@ -97,13 +100,18 @@ final class ConfirmRegistrationHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => isset($data['error']) && $data['error'] === 'invalid-token'
+                function ($data): bool {
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('invalid-token', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Invalid Token</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testEmptyTokenDisplaysError(): void
@@ -114,13 +122,18 @@ final class ConfirmRegistrationHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => isset($data['error']) && $data['error'] === 'invalid-token'
+                function ($data): bool {
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('invalid-token', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Invalid Token</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSuccessfulAccountActivation(): void
@@ -144,7 +157,7 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testFailedAccountActivation(): void
@@ -162,13 +175,18 @@ final class ConfirmRegistrationHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => isset($data['error']) && $data['error'] === 'account-missing'
+                function ($data): bool {
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('account-missing', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Account Not Found</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSessionIsClearedAndRegeneratedOnValidToken(): void

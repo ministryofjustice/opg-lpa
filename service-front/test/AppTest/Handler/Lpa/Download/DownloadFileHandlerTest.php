@@ -20,23 +20,21 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class DownloadFileHandlerTest extends TestCase
+final class DownloadFileHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
-    private LoggerInterface&MockObject $logger;
     private DownloadFileHandler $handler;
 
     protected function setUp(): void
     {
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->handler = new DownloadFileHandler(
             $this->lpaApplicationService,
             $this->urlHelper,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
         );
     }
 
@@ -45,8 +43,6 @@ class DownloadFileHandlerTest extends TestCase
         string $pdfType,
         string $userAgent = ''
     ): ServerRequest {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
-
         $route = new Route(
             '/lpa/:lpa-id/download/:pdf-type/:pdf-filename',
             new StubMiddleware(),
@@ -62,7 +58,7 @@ class DownloadFileHandlerTest extends TestCase
         $request = (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/download/file')
             ->withAttribute(RouteResult::class, $routeResult);
 
@@ -151,19 +147,19 @@ class DownloadFileHandlerTest extends TestCase
 
         $response = $this->handler->handle($this->createRequest($lpa, 'lp1'));
 
-        $this->assertEquals(200, $response->getStatusCode());
-        $this->assertEquals('application/pdf', $response->getHeaderLine('Content-Type'));
-        $this->assertEquals('Binary', $response->getHeaderLine('Content-Transfer-Encoding'));
-        $this->assertEquals('File Transfer', $response->getHeaderLine('Content-Description'));
-        $this->assertEquals('public', $response->getHeaderLine('Pragma'));
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('application/pdf', $response->getHeaderLine('Content-Type'));
+        $this->assertSame('Binary', $response->getHeaderLine('Content-Transfer-Encoding'));
+        $this->assertSame('File Transfer', $response->getHeaderLine('Content-Description'));
+        $this->assertSame('public', $response->getHeaderLine('Pragma'));
         $this->assertEquals('0', $response->getHeaderLine('Expires'));
-        $this->assertEquals('must-revalidate', $response->getHeaderLine('Cache-Control'));
-        $this->assertEquals((string) strlen($pdfContent), $response->getHeaderLine('Content-Length'));
+        $this->assertSame('must-revalidate', $response->getHeaderLine('Cache-Control'));
+        $this->assertSame((string) strlen($pdfContent), $response->getHeaderLine('Content-Length'));
         $this->assertStringContainsString('inline', $response->getHeaderLine('Content-Disposition'));
         $this->assertStringContainsString('LP1F.pdf', $response->getHeaderLine('Content-Disposition'));
 
         $response->getBody()->rewind();
-        $this->assertEquals($pdfContent, $response->getBody()->getContents());
+        $this->assertSame($pdfContent, $response->getBody()->getContents());
     }
 
     public function testReturnsAttachmentDispositionForEdgeBrowser(): void
@@ -252,7 +248,7 @@ class DownloadFileHandlerTest extends TestCase
         $request = (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createMock(FormFlowChecker::class))
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/download/file')
             ->withAttribute(RouteResult::class, $routeResult);
 

@@ -9,7 +9,7 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class HealthCheckHandlerTest extends TestCase
+final class HealthCheckHandlerTest extends TestCase
 {
     public function testRendersPingTemplateWithStatus(): void
     {

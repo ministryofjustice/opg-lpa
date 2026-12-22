@@ -19,7 +19,7 @@ use Mezzio\Router\RouteResult;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
-class SharedSpaceDashboardRouteTest extends TestCase
+final class SharedSpaceDashboardRouteTest extends TestCase
 {
     private const string ROUTE_NAME = 'shared-space.dashboard.pagination';
 
@@ -38,7 +38,7 @@ class SharedSpaceDashboardRouteTest extends TestCase
             $factory,
             new MiddlewarePipe(),
             new RouteCollector($this->router),
-            $this->createMock(RequestHandlerRunnerInterface::class),
+            $this->createStub(RequestHandlerRunnerInterface::class),
         );
 
         (require __DIR__ . '/../../../config/routes.php')($app, $factory, $container);

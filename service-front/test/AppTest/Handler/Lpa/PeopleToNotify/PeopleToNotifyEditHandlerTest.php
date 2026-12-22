@@ -26,7 +26,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class PeopleToNotifyEditHandlerTest extends TestCase
+final class PeopleToNotifyEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
@@ -83,8 +83,7 @@ class PeopleToNotifyEditHandlerTest extends TestCase
         if ($idx !== null) {
             $routeParams['idx'] = $idx;
         }
-        $route = $this->createMock(Route::class);
-        $routeResult = RouteResult::fromRoute($route, $routeParams);
+        $routeResult = RouteResult::fromRoute($this->createStub(Route::class), $routeParams);
 
         $request = (new ServerRequest())
             ->withMethod($method)

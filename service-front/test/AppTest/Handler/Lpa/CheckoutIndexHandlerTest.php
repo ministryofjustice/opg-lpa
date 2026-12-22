@@ -25,7 +25,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class CheckoutIndexHandlerTest extends TestCase
+final class CheckoutIndexHandlerTest extends TestCase
 {
     private MockObject&TemplateRendererInterface $renderer;
     private MockObject&FormElementManager $formElementManager;
@@ -50,7 +50,7 @@ class CheckoutIndexHandlerTest extends TestCase
             $this->urlHelper,
             $this->cardPayments,
             $this->checkoutHelper,
-            $this->createMock(LoggerInterface::class),
+            $this->createStub(LoggerInterface::class),
         );
     }
 
@@ -210,7 +210,7 @@ class CheckoutIndexHandlerTest extends TestCase
         $formSetAttributes = [];
         $form = $this->createMock(\App\Form\Lpa\BlankMainFlowForm::class);
         $form->method('setAttribute')->willReturnCallback(
-            function ($key, $value) use (&$formSetAttributes, $form) {
+            function (string $key, $value) use (&$formSetAttributes, $form) {
                 $formSetAttributes[] = [$key, $value];
                 return $form;
             }
@@ -219,7 +219,7 @@ class CheckoutIndexHandlerTest extends TestCase
         $submitSetAttributes = [];
         $submitElement = $this->createMock(Submit::class);
         $submitElement->method('setAttribute')->willReturnCallback(
-            function ($key, $value) use (&$submitSetAttributes, $submitElement) {
+            function (string $key, $value) use (&$submitSetAttributes, $submitElement) {
                 $submitSetAttributes[] = [$key, $value];
                 return $submitElement;
             }

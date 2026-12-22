@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
-class UserDetailsMiddlewareTest extends TestCase
+final class UserDetailsMiddlewareTest extends TestCase
 {
     private Details&MockObject $userService;
     private AuthenticationService&MockObject $authenticationService;
@@ -36,7 +36,7 @@ class UserDetailsMiddlewareTest extends TestCase
     {
         $this->userService           = $this->createMock(Details::class);
         $this->authenticationService = $this->createMock(AuthenticationService::class);
-        $this->authenticationService->method('getIdentity')->willReturn($this->createMock(User::class));
+        $this->authenticationService->method('getIdentity')->willReturn($this->createStub(User::class));
         $this->userDetailsHolder     = new UserDetailsHolder();
         $this->logger                = $this->createMock(LoggerInterface::class);
     }
@@ -125,9 +125,10 @@ class UserDetailsMiddlewareTest extends TestCase
         $expectedResponse = new PSR7Response();
 
         $handler = $this->createMock(RequestHandlerInterface::class);
-        $handler->expects($this->once())->method('handle')->with($this->callback(function ($req) {
-            return $req->getAttribute(RequestAttribute::USER_DETAILS) === null;
-        }))->willReturn($expectedResponse);
+        $handler->expects($this->once())->method('handle')->willReturnCallback(function ($req) use ($expectedResponse): \Laminas\Diactoros\Response {
+            $this->assertNull($req->getAttribute(RequestAttribute::USER_DETAILS));
+            return $expectedResponse;
+        });
 
         $this->assertEquals($expectedResponse, $this->makeMiddleware()->process($request, $handler));
     }
@@ -148,9 +149,10 @@ class UserDetailsMiddlewareTest extends TestCase
         $expectedResponse = new PSR7Response();
 
         $handler = $this->createMock(RequestHandlerInterface::class);
-        $handler->expects($this->once())->method('handle')->with($this->callback(function ($req) use ($userDetails) {
-            return $req->getAttribute(RequestAttribute::USER_DETAILS) === $userDetails;
-        }))->willReturn($expectedResponse);
+        $handler->expects($this->once())->method('handle')->willReturnCallback(function ($req) use ($userDetails, $expectedResponse): \Laminas\Diactoros\Response {
+            $this->assertSame($userDetails, $req->getAttribute(RequestAttribute::USER_DETAILS));
+            return $expectedResponse;
+        });
 
         $result = $this->makeMiddleware()->process($request, $handler);
 
@@ -203,7 +205,7 @@ class UserDetailsMiddlewareTest extends TestCase
         $result = $this->makeMiddleware()->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/user/about-you/new', $result->getHeaderLine('Location'));
+        $this->assertSame('/user/about-you/new', $result->getHeaderLine('Location'));
     }
 
     public function testProcessWhenUserValidationFails(): void
@@ -242,7 +244,11 @@ class UserDetailsMiddlewareTest extends TestCase
 
         $this->logger->expects($this->once())->method('error')->with(
             'constructing User data from session failed',
-            $this->callback(fn($ctx) => isset($ctx['exception'])),
+            $this->callback(function ($ctx): bool {
+                $this->assertArrayHasKey('exception', $ctx);
+                $this->assertNotNull($ctx['exception']);
+                return true;
+            }),
         );
 
         $handler = $this->createMock(RequestHandlerInterface::class);
@@ -251,6 +257,6 @@ class UserDetailsMiddlewareTest extends TestCase
         $result = $this->makeMiddleware()->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/home/timeout', $result->getHeaderLine('Location'));
+        $this->assertSame('/home/timeout', $result->getHeaderLine('Location'));
     }
 }

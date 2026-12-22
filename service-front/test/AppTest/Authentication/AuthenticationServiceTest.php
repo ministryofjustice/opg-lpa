@@ -51,7 +51,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testAuthenticateWritesIdentityToStorageOnSuccess(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $authResult = new Result(Result::SUCCESS, $identity);
 
         $this->adapter->method('authenticate')->willReturn($authResult);
@@ -81,7 +81,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testVerifyReturnsTrueAndPersistsIdentityOnSuccess(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $authResult = new Result(Result::SUCCESS, $identity);
 
         $this->adapter->expects($this->once())
@@ -110,7 +110,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testGetIdentityReadsFromStorage(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
 
         $this->storage->method('read')->willReturn($identity);
 
@@ -134,7 +134,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testHasIdentityReturnsTrueWhenIdentityPresent(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $this->storage->method('read')->willReturn($identity);
 
         $this->assertTrue($this->service->hasIdentity());

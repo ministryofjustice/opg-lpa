@@ -22,31 +22,30 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class WhenLpaStartsHandlerTest extends TestCase
+final class WhenLpaStartsHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     /** @var \App\Form\Lpa\WhenLpaStartsForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private WhenLpaStartsHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(\App\Form\Lpa\WhenLpaStartsForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new WhenLpaStartsHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
         );

@@ -182,7 +182,7 @@ final class FeedbackFormTest extends TestCase
             'phone'   => '',
         ]);
         $this->form->isValid();
-        $this->assertStringNotContainsString('<b>', $this->form->getData()['details']);
-        $this->assertStringContainsString('Good service', $this->form->getData()['details']);
+        $this->assertStringNotContainsString('<b>', (string) $this->form->getData()['details']);
+        $this->assertStringContainsString('Good service', (string) $this->form->getData()['details']);
     }
 }

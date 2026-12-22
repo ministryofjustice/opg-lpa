@@ -29,9 +29,7 @@ final class PaymentCommunicationTest extends TestCase
 {
     private PaymentCommunication $service;
     private MockObject&MailTransportInterface $mailTransport;
-    private MockObject&UrlHelper $urlHelper;
     private MockObject&LoggerInterface $logger;
-    private UserDetailsHolder $userDetailsHolder;
     private ?string $originalHttps;
     private ?string $originalHost;
 
@@ -46,22 +44,22 @@ final class PaymentCommunicationTest extends TestCase
         $_SERVER['HTTP_HOST'] = 'front.example';
 
         $this->mailTransport = $this->createMock(MailTransportInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
         $this->logger = $this->createMock(LoggerInterface::class);
-        $this->userDetailsHolder = new UserDetailsHolder();
+        $userDetailsHolder = new UserDetailsHolder();
 
         $this->service = new PaymentCommunication(
             $this->mailTransport,
-            $this->urlHelper,
-            $this->userDetailsHolder,
+            $urlHelper,
+            $userDetailsHolder,
             $this->logger,
         );
 
         $user = new User(['email' => ['address' => 'test@email.com']]);
-        $this->userDetailsHolder->set($user);
+        $userDetailsHolder->set($user);
 
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
     }

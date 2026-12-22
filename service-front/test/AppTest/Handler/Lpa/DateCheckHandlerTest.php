@@ -19,10 +19,9 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DateCheckHandlerTest extends TestCase
+final class DateCheckHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private UrlHelper&MockObject $urlHelper;
     private MockObject $form;
     private DateCheckHandler $handler;
@@ -30,17 +29,17 @@ class DateCheckHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(\App\Form\Lpa\DateCheckForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new DateCheckHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->urlHelper,
         );
     }
@@ -120,8 +119,9 @@ class DateCheckHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/date-check/index.twig',
-                $this->callback(function (array $vars) {
-                    return $vars['returnRoute'] === 'lpa/complete';
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('lpa/complete', $vars['returnRoute']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
@@ -142,8 +142,9 @@ class DateCheckHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/date-check/index.twig',
-                $this->callback(function (array $vars) {
-                    return $vars['returnRoute'] === null;
+                $this->callback(function (array $vars): bool {
+                    $this->assertNull($vars['returnRoute']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
@@ -185,7 +186,7 @@ class DateCheckHandlerTest extends TestCase
 
         $this->urlHelper
             ->method('generate')
-            ->willReturnCallback(function (string $route) {
+            ->willReturnCallback(function (string $route): string {
                 if ($route === 'lpa/date-check/valid') {
                     return '/lpa/91333263035/date-check/valid';
                 }
@@ -216,7 +217,7 @@ class DateCheckHandlerTest extends TestCase
 
         $this->urlHelper
             ->method('generate')
-            ->willReturnCallback(function (string $route, array $params, array $options = []) {
+            ->willReturnCallback(function (string $route, array $params, array $options = []): string {
                 if ($route === 'lpa/date-check/valid') {
                     $this->assertArrayHasKey('query', $options);
                     $this->assertSame('lpa/complete', $options['query']['return-route']);
@@ -280,7 +281,7 @@ class DateCheckHandlerTest extends TestCase
 
         $this->urlHelper
             ->method('generate')
-            ->willReturnCallback(function (string $route, array $params, array $options = []) {
+            ->willReturnCallback(function (string $route, array $params, array $options = []): string {
                 if ($route === 'lpa/date-check/valid') {
                     $this->assertSame('lpa/summary', $options['query']['return-route']);
                     return '/lpa/91333263035/date-check/valid?return-route=lpa%2Fsummary';
@@ -308,9 +309,10 @@ class DateCheckHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/lpa/date-check/index.twig',
-                $this->callback(function (array $vars) use ($expectedHelperResult) {
-                    return $vars['applicants'] === $expectedHelperResult['applicants']
-                        && $vars['continuationSheets'] === $expectedHelperResult['continuationSheets'];
+                $this->callback(function (array $vars) use ($expectedHelperResult): bool {
+                    $this->assertSame($expectedHelperResult['applicants'], $vars['applicants']);
+                    $this->assertSame($expectedHelperResult['continuationSheets'], $vars['continuationSheets']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
@@ -334,7 +336,7 @@ class DateCheckHandlerTest extends TestCase
 
         $this->urlHelper
             ->method('generate')
-            ->willReturnCallback(function (string $route) {
+            ->willReturnCallback(function (string $route): string {
                 if ($route === 'lpa/date-check/valid') {
                     return '/lpa/91333263035/date-check/valid';
                 }
@@ -370,7 +372,7 @@ class DateCheckHandlerTest extends TestCase
 
         $this->urlHelper
             ->method('generate')
-            ->willReturnCallback(function (string $route) {
+            ->willReturnCallback(function (string $route): string {
                 if ($route === 'lpa/date-check/valid') {
                     return '/lpa/91333263035/date-check/valid';
                 }
@@ -401,7 +403,7 @@ class DateCheckHandlerTest extends TestCase
 
         $this->urlHelper
             ->method('generate')
-            ->willReturnCallback(function (string $route) {
+            ->willReturnCallback(function (string $route): string {
                 if ($route === 'lpa/date-check/valid') {
                     return '/lpa/91333263035/date-check/valid';
                 }

@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Tests that the /login route regex constraint prevents invalid state values
  * (e.g. /login/login.jsp) from matching and returning 200.
  */
-class LoginRouteTest extends TestCase
+final class LoginRouteTest extends TestCase
 {
     private const string ROUTE_PATH = '/login[/{state:(?:timeout|internal-system-error)}]';
     private const array ALLOWED_METHODS = ['GET', 'POST'];

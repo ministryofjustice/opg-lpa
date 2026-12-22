@@ -27,13 +27,12 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class LinkAccountHandlerTest extends TestCase
+final class LinkAccountHandlerTest extends TestCase
 {
     private const string PENDING_SUB = 'urn:fdc:gov.uk:2022:newuser';
     private const string PENDING_ID_TOKEN = 'pending.id.token';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private OneLoginService&MockObject $oneLoginService;
     private LoggerInterface&MockObject $logger;
     private SessionInterface&MockObject $session;
@@ -43,7 +42,7 @@ class LinkAccountHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer           = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->oneLoginService    = $this->createMock(OneLoginService::class);
         $this->logger             = $this->createMock(LoggerInterface::class);
         $this->session            = $this->createMock(SessionInterface::class);
@@ -51,11 +50,11 @@ class LinkAccountHandlerTest extends TestCase
         $this->form = new LinkAccountForm();
         $this->form->init();
 
-        $this->formElementManager->method('get')->with(LinkAccountForm::class)->willReturn($this->form);
+        $formElementManager->method('get')->with(LinkAccountForm::class)->willReturn($this->form);
 
         $this->handler = new LinkAccountHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->oneLoginService,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
             $this->logger,
@@ -111,7 +110,12 @@ class LinkAccountHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/link-account.twig',
-                $this->callback(fn(array $vars) => isset($vars['form']) && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 
@@ -129,7 +133,7 @@ class LinkAccountHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', [], null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testUserWhoHasNotSaidWhichBestDescribesThemIsAskedFirst(): void
@@ -139,7 +143,7 @@ class LinkAccountHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', [], self::PENDING_SUB, null, null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/which-best-describes-you', $response->getHeaderLine('Location'));
+        $this->assertSame('/which-best-describes-you', $response->getHeaderLine('Location'));
     }
 
     /**
@@ -147,7 +151,10 @@ class LinkAccountHandlerTest extends TestCase
      */
     public static function notKeepingProvider(): array
     {
-        return ['not answered' => [null], 'chose not to keep' => [false]];
+        return [
+            'not answered' => [null],
+            'chose not to keep' => [false],
+        ];
     }
 
     #[DataProvider('notKeepingProvider')]
@@ -160,7 +167,7 @@ class LinkAccountHandlerTest extends TestCase
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/keep-your-lpas', $response->getHeaderLine('Location'));
+        $this->assertSame('/keep-your-lpas', $response->getHeaderLine('Location'));
     }
 
     public function testPostWithInvalidFormRendersForm(): void
@@ -208,7 +215,7 @@ class LinkAccountHandlerTest extends TestCase
         $this->assertSame(['identity' => $identity, 'onelogin_id_token' => self::PENDING_ID_TOKEN], $written);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLinkReturnsUserToTheirDeepLink(): void
@@ -216,7 +223,7 @@ class LinkAccountHandlerTest extends TestCase
         $response = $this->handleSuccessfulLink('/lpa/12345678/checkout');
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/12345678/checkout', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/12345678/checkout', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLinkIgnoresAnOffSitePreAuthUrl(): void
@@ -224,7 +231,7 @@ class LinkAccountHandlerTest extends TestCase
         $response = $this->handleSuccessfulLink('//evil.example/');
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
     }
 
     private function handleSuccessfulLink(?string $preAuthUrl): ResponseInterface
@@ -280,7 +287,7 @@ class LinkAccountHandlerTest extends TestCase
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/cannot-link-account', $response->getHeaderLine('Location'));
+        $this->assertSame('/cannot-link-account', $response->getHeaderLine('Location'));
     }
 
     public function testPostWithAnEmailAddressInTheWrongFormatRendersTheFormWithoutTryingToLink(): void
@@ -322,7 +329,7 @@ class LinkAccountHandlerTest extends TestCase
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/cannot-link-account', $response->getHeaderLine('Location'));
+        $this->assertSame('/cannot-link-account', $response->getHeaderLine('Location'));
     }
 
     public function testAnApiFailureGoesToTheCannotLinkPage(): void
@@ -336,6 +343,6 @@ class LinkAccountHandlerTest extends TestCase
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/cannot-link-account', $response->getHeaderLine('Location'));
+        $this->assertSame('/cannot-link-account', $response->getHeaderLine('Location'));
     }
 }

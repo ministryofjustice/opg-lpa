@@ -29,31 +29,30 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class PrimaryAttorneyEditHandlerTest extends TestCase
+final class PrimaryAttorneyEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     /** @var \App\Form\Lpa\AttorneyForm&MockObject */
-    private $attorneyForm;
+    private \PHPUnit\Framework\MockObject\MockObject $attorneyForm;
     /** @var \App\Form\Lpa\TrustCorporationForm&MockObject */
-    private $trustForm;
+    private \PHPUnit\Framework\MockObject\MockObject $trustForm;
     private PrimaryAttorneyEditHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->attorneyForm = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
         $this->trustForm = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
 
-        $this->formElementManager->method('get')
-            ->willReturnCallback(function (string $name) {
+        $formElementManager->method('get')
+            ->willReturnCallback(function (string $name): mixed {
                 if ($name === 'App\Form\Lpa\TrustCorporationForm') {
                     return $this->trustForm;
                 }
@@ -62,7 +61,7 @@ class PrimaryAttorneyEditHandlerTest extends TestCase
 
         $this->handler = new PrimaryAttorneyEditHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
         );
@@ -185,7 +184,7 @@ class PrimaryAttorneyEditHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', [], null, 999));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(404, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function testPostValidFormUpdatesAndRedirects(): void

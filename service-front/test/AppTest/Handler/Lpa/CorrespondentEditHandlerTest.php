@@ -27,14 +27,11 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CorrespondentEditHandlerTest extends TestCase
+final class CorrespondentEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
     private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
     private CorrespondenceSetService&MockObject $correspondenceSetService;
     private MockObject $form;
@@ -43,26 +40,25 @@ class CorrespondentEditHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
         $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
         $this->correspondenceSetService = $this->createMock(CorrespondenceSetService::class);
         $this->form = $this->createMock(\App\Form\Lpa\CorrespondentForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
-        $this->urlHelper
+        $urlHelper
             ->method('generate')
             ->willReturn('/lpa/123/correspondent/edit');
 
         $this->handler = new CorrespondentEditHandler(
             $this->renderer,
-            $this->formElementManager,
-            $this->lpaApplicationService,
-            $this->urlHelper,
+            $formElementManager,
+            $this->createStub(LpaApplicationService::class),
+            $urlHelper,
             $this->actorReuseDetailsService,
             $this->correspondenceSetService,
         );

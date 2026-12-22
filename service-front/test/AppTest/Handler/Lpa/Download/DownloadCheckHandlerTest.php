@@ -22,12 +22,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class DownloadCheckHandlerTest extends TestCase
+final class DownloadCheckHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
-    private LoggerInterface&MockObject $logger;
     private DownloadCheckHandler $handler;
 
     protected function setUp(): void
@@ -35,7 +34,6 @@ class DownloadCheckHandlerTest extends TestCase
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->renderer->method('render')->willReturn('html');
 
@@ -43,14 +41,12 @@ class DownloadCheckHandlerTest extends TestCase
             $this->renderer,
             $this->lpaApplicationService,
             $this->urlHelper,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
         );
     }
 
     private function createRequest(Lpa $lpa, string $pdfType): ServerRequest
     {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
-
         $route = new Route(
             '/lpa/:lpa-id/download/:pdf-type/check',
             new StubMiddleware(),
@@ -65,7 +61,7 @@ class DownloadCheckHandlerTest extends TestCase
         return (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/download/check')
             ->withAttribute(RouteResult::class, $routeResult);
     }
@@ -175,8 +171,9 @@ class DownloadCheckHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'layout/downloading.twig',
-                $this->callback(function (array $vars) {
-                    return $vars['data']['pdffilename'] === 'Lasting-Power-of-Attorney-LP3.pdf';
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('Lasting-Power-of-Attorney-LP3.pdf', $vars['data']['pdffilename']);
+                    return true;
                 })
             )
             ->willReturn('html');

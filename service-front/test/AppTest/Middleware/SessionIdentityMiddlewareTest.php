@@ -16,7 +16,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class SessionIdentityMiddlewareTest extends TestCase
+final class SessionIdentityMiddlewareTest extends TestCase
 {
     private AuthenticationService&MockObject $authenticationService;
 
@@ -74,14 +74,13 @@ class SessionIdentityMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->once())
             ->method('handle')
-            ->with($this->callback(function ($request): bool {
+            ->willReturnCallback(function ($request) use ($expectedResponse): \Laminas\Diactoros\Response {
                 $identity = $request->getAttribute(RequestAttribute::IDENTITY);
-
-                return $identity instanceof User
-                    && $identity->id() === 'user-123'
-                    && $identity->token() === 'token-abc';
-            }))
-            ->willReturn($expectedResponse);
+                $this->assertInstanceOf(\App\Model\Service\Authentication\Identity\User::class, $identity);
+                $this->assertSame('user-123', $identity->id());
+                $this->assertSame('token-abc', $identity->token());
+                return $expectedResponse;
+            });
 
         $response = (new SessionIdentityMiddleware($this->authenticationService))->process($request, $handler);
 

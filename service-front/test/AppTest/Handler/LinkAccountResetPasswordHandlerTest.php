@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class LinkAccountResetPasswordHandlerTest extends TestCase
+final class LinkAccountResetPasswordHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private UserService&MockObject $userService;
@@ -82,7 +82,7 @@ class LinkAccountResetPasswordHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(onboarding: false));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testGetRendersForm(): void
@@ -91,7 +91,11 @@ class LinkAccountResetPasswordHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/reset-password.twig',
-                $this->callback(fn(array $vars) => $vars['form'] === $this->form && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 

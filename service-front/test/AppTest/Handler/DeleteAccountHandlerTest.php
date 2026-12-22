@@ -24,27 +24,25 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DeleteAccountHandlerTest extends TestCase
+final class DeleteAccountHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private AuthenticationService&MockObject $authenticationService;
+    private AuthenticationService&\PHPUnit\Framework\MockObject\Stub $authenticationService;
     private SharedSpaceService&MockObject $sharedSpaceService;
     private UserDetails&MockObject $userService;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
         $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
         $this->userService = $this->createMock(UserDetails::class);
     }
 
     private function createRequest(): ServerRequest
     {
-        $routeResult = $this->createMock(RouteResult::class);
-
         return new ServerRequest()
-            ->withAttribute(RouteResult::class, $routeResult)
+            ->withAttribute(RouteResult::class, $this->createStub(RouteResult::class))
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
     }
 
@@ -103,7 +101,7 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest()->withAttribute(RequestAttribute::IDENTITY, $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
+        $this->assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
     }
 
     public function testPostDeletesAccountAndRedirectsToDeletedPage(): void
@@ -122,8 +120,8 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest()->withMethod(RequestMethodInterface::METHOD_POST));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_FOUND, $response->getStatusCode());
-        $this->assertEquals("/deleted", $response->getHeaderLine('Location'));
+        $this->assertSame(StatusCodeInterface::STATUS_FOUND, $response->getStatusCode());
+        $this->assertSame("/deleted", $response->getHeaderLine('Location'));
     }
 
     public function testPostRendersCannotDeletePageWhenApiSaysThereIsNoOtherAdmin(): void
@@ -164,7 +162,7 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createSharedSpacePostRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
+        $this->assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
     }
 
     private function createSharedSpacePostRequest(): ServerRequest
@@ -207,6 +205,6 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest()->withMethod(RequestMethodInterface::METHOD_POST));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR, $response->getStatusCode());
+        $this->assertSame(StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR, $response->getStatusCode());
     }
 }

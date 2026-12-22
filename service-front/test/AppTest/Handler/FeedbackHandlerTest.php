@@ -23,10 +23,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class FeedbackHandlerTest extends TestCase
+final class FeedbackHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private FeedbackService&MockObject $feedbackService;
     private LoggerInterface&MockObject $logger;
     private DateService&MockObject $dateService;
@@ -40,21 +39,21 @@ class FeedbackHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->feedbackService = $this->createMock(FeedbackService::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->dateService = $this->createMock(DateService::class);
         $this->session = $this->createMock(SessionInterface::class);
         $this->form = $this->createMock(FormInterface::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with('App\Form\General\FeedbackForm')
             ->willReturn($this->form);
 
         $this->handler = new FeedbackHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->feedbackService,
             $this->logger,
             $this->dateService,
@@ -108,8 +107,11 @@ class FeedbackHandlerTest extends TestCase
             ->with(
                 'application/general/feedback/index.twig',
                 $this->callback(
-                    fn(array $params): bool => $params['form'] === $this->form
-                        && $params['csrfToken'] === 'a-real-token'
+                    function (array $params): bool {
+                        $this->assertSame($this->form, $params['form']);
+                        $this->assertSame('a-real-token', $params['csrfToken']);
+                        return true;
+                    }
                 )
             )
             ->willReturn('<html>feedback form</html>');
@@ -154,7 +156,7 @@ class FeedbackHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('POST', ['details' => 'Helpful']));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/feedback-thanks', $response->getHeaderLine('Location'));
+        $this->assertSame('/feedback-thanks', $response->getHeaderLine('Location'));
     }
 
     public function testPostTooQuicklyRendersFormWithError(): void
@@ -178,8 +180,11 @@ class FeedbackHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/feedback/index.twig',
-                $this->callback(fn(array $params): bool => $params['form'] === $this->form
-                    && $params['error'] === 'An error occurred while submitting feedback. Please try again.')
+                $this->callback(function (array $params): bool {
+                    $this->assertSame($this->form, $params['form']);
+                    $this->assertSame('An error occurred while submitting feedback. Please try again.', $params['error']);
+                    return true;
+                })
             )
             ->willReturn('<html>too quick</html>');
 
@@ -243,7 +248,10 @@ class FeedbackHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/feedback/index.twig',
-                $this->callback(fn(array $params): bool => $params['error'] === 'Please enter more detail')
+                $this->callback(function (array $params): bool {
+                    $this->assertSame('Please enter more detail', $params['error']);
+                    return true;
+                })
             )
             ->willReturn('<html>validation error</html>');
 
@@ -289,7 +297,10 @@ class FeedbackHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/feedback/index.twig',
-                $this->callback(fn(array $params): bool => $params['error'] === 'An error occurred while submitting feedback')
+                $this->callback(function (array $params): bool {
+                    $this->assertSame('An error occurred while submitting feedback', $params['error']);
+                    return true;
+                })
             )
             ->willReturn('<html>generic error</html>');
 

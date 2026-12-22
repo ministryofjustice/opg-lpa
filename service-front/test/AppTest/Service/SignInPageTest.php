@@ -8,7 +8,7 @@ use App\Service\SignInPage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class SignInPageTest extends TestCase
+final class SignInPageTest extends TestCase
 {
     /**
      * @return array<string, array{?string, string}>

@@ -28,11 +28,10 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
-class LpaLoaderMiddlewareTest extends TestCase
+final class LpaLoaderMiddlewareTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
-    private LoggerInterface&MockObject $logger;
     private TemplateRendererInterface&MockObject $renderer;
     private LpaLoaderMiddleware $middleware;
 
@@ -40,13 +39,12 @@ class LpaLoaderMiddlewareTest extends TestCase
     {
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
 
         $this->middleware = new LpaLoaderMiddleware(
             $this->lpaApplicationService,
             $this->urlHelper,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
             $this->renderer,
         );
     }
@@ -144,7 +142,7 @@ class LpaLoaderMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(HtmlResponse::class, $result);
-        $this->assertEquals(404, $result->getStatusCode());
+        $this->assertSame(404, $result->getStatusCode());
     }
 
     public function testReturns404WhenUserDoesNotOwnLpa(): void
@@ -158,10 +156,10 @@ class LpaLoaderMiddlewareTest extends TestCase
 
         $this->renderer->method('render')->willReturn('<html>Not found</html>');
 
-        $result = $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $result = $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
 
         $this->assertInstanceOf(HtmlResponse::class, $result);
-        $this->assertEquals(404, $result->getStatusCode());
+        $this->assertSame(404, $result->getStatusCode());
     }
 
     public function testServiceFailuresAreNotReportedAsAMissingLpa(): void
@@ -178,7 +176,7 @@ class LpaLoaderMiddlewareTest extends TestCase
 
         $this->expectException(ApiException::class);
 
-        $this->middleware->process($request, $this->createMock(RequestHandlerInterface::class));
+        $this->middleware->process($request, $this->createStub(RequestHandlerInterface::class));
     }
 
     private function makeApiException(int $status): ApiException
@@ -237,6 +235,6 @@ class LpaLoaderMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals(302, $result->getStatusCode());
+        $this->assertSame(302, $result->getStatusCode());
     }
 }

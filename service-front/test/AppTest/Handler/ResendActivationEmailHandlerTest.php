@@ -47,8 +47,8 @@ final class ResendActivationEmailHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(RedirectResponse::class, $response);
-        self::assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testDisplaysResendEmailFormOnGetRequest(): void
@@ -69,14 +69,19 @@ final class ResendActivationEmailHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/resend-email.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $form
-                    && $data['csrfToken'] === 'a-real-token'
+                function ($data) use ($form): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($form, $data['form']);
+                    $this->assertSame('a-real-token', $data['csrfToken']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Resend Form</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSuccessfulResendDisplaysEmailSentPage(): void
@@ -108,14 +113,21 @@ final class ResendActivationEmailHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/email-sent.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $resendForm
-                    && isset($data['email']) && $data['email'] === 'test@example.com'
+                function ($data) use ($resendForm): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($resendForm, $data['form']);
+                    $this->assertArrayHasKey('email', $data);
+                    $this->assertNotNull($data['email']);
+                    $this->assertSame('test@example.com', $data['email']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Email Sent</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testFailedResendDisplaysError(): void
@@ -135,14 +147,21 @@ final class ResendActivationEmailHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/resend-email.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $form
-                    && isset($data['error']) && $data['error'] === false
+                function ($data) use ($form): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($form, $data['form']);
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertFalse($data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Error</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testInvalidFormDataDisplaysFormWithErrors(): void
@@ -157,12 +176,17 @@ final class ResendActivationEmailHandlerTest extends TestCase
 
         $this->renderer->method('render')
             ->with('application/general/register/resend-email.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $form
+                function ($data) use ($form): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($form, $data['form']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Form with Errors</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 }

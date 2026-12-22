@@ -37,11 +37,11 @@ final class LegacyCompatExtensionTest extends TestCase
     private LegacyCompatExtension $extension;
     private UrlHelper&MockObject $urlHelper;
     private MezzioSessionStorage&MockObject $sessionStorage;
-    private FormLinkedErrors&MockObject $formLinkedErrors;
-    private AccordionService&MockObject $accordionService;
-    private UserDetailsHolder&MockObject $userDetailsHolder;
-    private FlashMessagesHolder&MockObject $flashMessagesHolder;
-    private SystemMessage&MockObject $systemMessage;
+    private FormLinkedErrors&\PHPUnit\Framework\MockObject\Stub $formLinkedErrors;
+    private AccordionService&\PHPUnit\Framework\MockObject\Stub $accordionService;
+    private UserDetailsHolder&\PHPUnit\Framework\MockObject\Stub $userDetailsHolder;
+    private FlashMessagesHolder&\PHPUnit\Framework\MockObject\Stub $flashMessagesHolder;
+    private SystemMessage&\PHPUnit\Framework\MockObject\Stub $systemMessage;
     private string|false $sharedSpacesEnabled;
 
     protected function setUp(): void
@@ -50,11 +50,11 @@ final class LegacyCompatExtensionTest extends TestCase
 
         $this->urlHelper           = $this->createMock(UrlHelper::class);
         $this->sessionStorage      = $this->createMock(MezzioSessionStorage::class);
-        $this->formLinkedErrors    = $this->createMock(FormLinkedErrors::class);
-        $this->accordionService    = $this->createMock(AccordionService::class);
-        $this->userDetailsHolder   = $this->createMock(UserDetailsHolder::class);
-        $this->flashMessagesHolder = $this->createMock(FlashMessagesHolder::class);
-        $this->systemMessage       = $this->createMock(SystemMessage::class);
+        $this->formLinkedErrors    = $this->createStub(FormLinkedErrors::class);
+        $this->accordionService    = $this->createStub(AccordionService::class);
+        $this->userDetailsHolder   = $this->createStub(UserDetailsHolder::class);
+        $this->flashMessagesHolder = $this->createStub(FlashMessagesHolder::class);
+        $this->systemMessage       = $this->createStub(SystemMessage::class);
 
         $this->extension = new LegacyCompatExtension(
             ['version' => ['cache' => '', 'tag' => 'dev']],
@@ -151,7 +151,10 @@ final class LegacyCompatExtensionTest extends TestCase
             ->method('render')
             ->with(
                 'application/partials/nav.twig',
-                $this->callback(fn (array $vars): bool => $vars['nav']->showOneLoginHeader === true),
+                $this->callback(function (array $vars): bool {
+                    $this->assertTrue($vars['nav']->showOneLoginHeader);
+                    return true;
+                }),
             )
             ->willReturn('');
 
@@ -170,7 +173,10 @@ final class LegacyCompatExtensionTest extends TestCase
             ->method('render')
             ->with(
                 'application/partials/nav.twig',
-                $this->callback(fn (array $vars): bool => $vars['nav']->parentRoute === 'shared-space.dashboard'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('shared-space.dashboard', $vars['nav']->parentRoute);
+                    return true;
+                }),
             )
             ->willReturn('');
 
@@ -254,9 +260,17 @@ final class LegacyCompatExtensionTest extends TestCase
     public static function ordinalSuffixProvider(): array
     {
         return [
-            [1, '1st'], [2, '2nd'], [3, '3rd'], [4, '4th'],
-            [11, '11th'], [12, '12th'], [13, '13th'],
-            [21, '21st'], [22, '22nd'], [23, '23rd'], [24, '24th'],
+            [1, '1st'],
+            [2, '2nd'],
+            [3, '3rd'],
+            [4, '4th'],
+            [11, '11th'],
+            [12, '12th'],
+            [13, '13th'],
+            [21, '21st'],
+            [22, '22nd'],
+            [23, '23rd'],
+            [24, '24th'],
         ];
     }
 

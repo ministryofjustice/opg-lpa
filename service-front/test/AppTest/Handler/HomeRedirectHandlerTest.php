@@ -9,7 +9,7 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class HomeRedirectHandlerTest extends TestCase
+final class HomeRedirectHandlerTest extends TestCase
 {
     public function testRedirectsToConfiguredIndex(): void
     {
@@ -22,8 +22,8 @@ class HomeRedirectHandlerTest extends TestCase
         $response = $handler->handle(new ServerRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testDefaultsRedirectToRootWhenConfigMissing(): void
@@ -33,6 +33,6 @@ class HomeRedirectHandlerTest extends TestCase
         $response = $handler->handle(new ServerRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/', $response->getHeaderLine('Location'));
+        $this->assertSame('/', $response->getHeaderLine('Location'));
     }
 }

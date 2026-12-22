@@ -18,27 +18,23 @@ use Psr\Log\LoggerInterface;
 final class UserDetailsFactoryTest extends TestCase
 {
     private ContainerInterface&MockObject $container;
-    private AuthenticationService&MockObject $authService;
-    private ApiClient&MockObject $apiClient;
     private UrlHelper&MockObject $urlHelper;
-    private LoggerInterface&MockObject $logger;
-    private MailTransportInterface&MockObject $mailTransport;
 
     protected function setUp(): void
     {
         $this->container      = $this->createMock(ContainerInterface::class);
-        $this->authService    = $this->createMock(AuthenticationService::class);
-        $this->apiClient      = $this->createMock(ApiClient::class);
+        $authService    = $this->createMock(AuthenticationService::class);
+        $apiClient      = $this->createMock(ApiClient::class);
         $this->urlHelper      = $this->createMock(UrlHelper::class);
-        $this->logger         = $this->createMock(LoggerInterface::class);
-        $this->mailTransport  = $this->createMock(MailTransportInterface::class);
+        $logger         = $this->createMock(LoggerInterface::class);
+        $mailTransport  = $this->createMock(MailTransportInterface::class);
 
         $this->container->method('get')->willReturnMap([
-            [AuthenticationService::class,  $this->authService],
-            [ApiClient::class,              $this->apiClient],
+            [AuthenticationService::class,  $authService],
+            [ApiClient::class,              $apiClient],
             [UrlHelper::class,              $this->urlHelper],
-            [LoggerInterface::class,        $this->logger],
-            [MailTransportInterface::class, $this->mailTransport],
+            [LoggerInterface::class,        $logger],
+            [MailTransportInterface::class, $mailTransport],
             ['config',                      ['email' => ['notify' => ['key' => null]]]],
         ]);
     }

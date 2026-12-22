@@ -26,38 +26,36 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class CorrespondentHandlerTest extends TestCase
+final class CorrespondentHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
     private MockObject $form;
     private CorrespondentHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(\App\Form\Lpa\CorrespondenceForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
-        $this->urlHelper
+        $urlHelper
             ->method('generate')
             ->willReturn('/lpa/123/correspondent');
 
         $this->handler = new CorrespondentHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
-            $this->urlHelper,
+            $urlHelper,
         );
     }
 
@@ -130,7 +128,7 @@ class CorrespondentHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testGetBindsExistingCorrespondentData(): void
@@ -243,8 +241,9 @@ class CorrespondentHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $params) {
-                    return $params['allowEditButton'] === true;
+                $this->callback(function (array $params): bool {
+                    $this->assertTrue($params['allowEditButton']);
+                    return true;
                 })
             )
             ->willReturn('<html></html>');
@@ -265,8 +264,9 @@ class CorrespondentHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $params) {
-                    return $params['allowEditButton'] === false;
+                $this->callback(function (array $params): bool {
+                    $this->assertFalse($params['allowEditButton']);
+                    return true;
                 })
             )
             ->willReturn('<html></html>');

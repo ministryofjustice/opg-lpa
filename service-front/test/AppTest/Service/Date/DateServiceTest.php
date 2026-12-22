@@ -8,7 +8,7 @@ use App\Service\Date\DateService;
 use DateTime;
 use PHPUnit\Framework\TestCase;
 
-class DateServiceTest extends TestCase
+final class DateServiceTest extends TestCase
 {
     public function testGetNowReturnsDateTime(): void
     {

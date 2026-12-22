@@ -22,17 +22,16 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class InstructionsAndPreferencesHandlerTest extends TestCase
+final class InstructionsAndPreferencesHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private Metadata&MockObject $metadata;
     private UrlHelper&MockObject $urlHelper;
     /** @var \App\Form\Lpa\InstructionsAndPreferencesForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private InstructionsAndPreferencesHandler $handler;
 
     private array $postData = [
@@ -44,19 +43,19 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->metadata = $this->createMock(Metadata::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->form = $this->createMock(\App\Form\Lpa\InstructionsAndPreferencesForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new InstructionsAndPreferencesHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->metadata,
             $this->urlHelper,

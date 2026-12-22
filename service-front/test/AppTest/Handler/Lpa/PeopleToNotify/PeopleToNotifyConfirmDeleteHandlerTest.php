@@ -23,7 +23,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
+final class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private TemplateRendererInterface&MockObject $renderer;
@@ -129,7 +129,10 @@ class PeopleToNotifyConfirmDeleteHandlerTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->callback(function (array $params): bool {
-                    return isset($params['isPopup']) && $params['isPopup'] === true;
+                    $this->assertArrayHasKey('isPopup', $params);
+                    $this->assertNotNull($params['isPopup']);
+                    $this->assertTrue($params['isPopup']);
+                    return true;
                 })
             )
             ->willReturn('<html>confirm</html>');

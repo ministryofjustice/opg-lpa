@@ -25,35 +25,34 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
+final class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private ApplicantService&MockObject $applicantService;
     private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
     /** @var HowAttorneysMakeDecisionForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private HowPrimaryAttorneysMakeDecisionHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->applicantService = $this->createMock(ApplicantService::class);
         $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
         $this->form = $this->createMock(HowAttorneysMakeDecisionForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new HowPrimaryAttorneysMakeDecisionHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
             $this->applicantService,
@@ -299,9 +298,10 @@ class HowPrimaryAttorneysMakeDecisionHandlerTest extends TestCase
             ->method('setPrimaryAttorneyDecisions')
             ->with(
                 $this->anything(),
-                $this->callback(function (PrimaryAttorneyDecisions $decisions) {
-                    return $decisions->how === PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY
-                        && $decisions->howDetails === null;
+                $this->callback(function (PrimaryAttorneyDecisions $decisions): bool {
+                    $this->assertSame(PrimaryAttorneyDecisions::LPA_DECISION_HOW_JOINTLY, $decisions->how);
+                    $this->assertNull($decisions->howDetails);
+                    return true;
                 })
             )
             ->willReturn(true);

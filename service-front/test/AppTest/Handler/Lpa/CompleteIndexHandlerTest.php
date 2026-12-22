@@ -17,38 +17,36 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CompleteIndexHandlerTest extends TestCase
+final class CompleteIndexHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private LpaApplicationService&MockObject $lpaApplicationService;
-    private CompleteViewParamsHelper&MockObject $completeViewParamsHelper;
     private CompleteIndexHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->completeViewParamsHelper = $this->createMock(CompleteViewParamsHelper::class);
+        $completeViewParamsHelper = $this->createMock(CompleteViewParamsHelper::class);
 
-        $this->completeViewParamsHelper->method('build')->willReturn([]);
+        $completeViewParamsHelper->method('build')->willReturn([]);
         $this->renderer->method('render')->willReturn('html');
 
         $this->handler = new CompleteIndexHandler(
             $this->renderer,
             $this->lpaApplicationService,
-            $this->completeViewParamsHelper,
+            $completeViewParamsHelper,
         );
     }
 
     private function createRequest(?Lpa $lpa = null): ServerRequest
     {
         $lpa = $lpa ?? FixturesData::getPfLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
 
         return (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/complete');
     }
 
@@ -104,8 +102,11 @@ class CompleteIndexHandlerTest extends TestCase
 
         $this->renderer->expects($this->once())->method('render')
             ->with($this->anything(), $this->callback(
-                fn(array $vars) => $vars['lp1Url'] === '/lpa/download/123'
-                    && $vars['cloneUrl'] === '/clone/123'
+                function (array $vars): bool {
+                    $this->assertSame('/lpa/download/123', $vars['lp1Url']);
+                    $this->assertSame('/clone/123', $vars['cloneUrl']);
+                    return true;
+                }
             ))
             ->willReturn('html');
 

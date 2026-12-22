@@ -15,19 +15,18 @@ use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class OneLoginSignInHandlerTest extends TestCase
+final class OneLoginSignInHandlerTest extends TestCase
 {
     private OneLoginService&MockObject $oneLoginService;
     private SessionInterface&MockObject $session;
     private OneLoginSignInHandler $handler;
-    private RedirectUriBuilder $redirectUriBuilder;
 
     protected function setUp(): void
     {
         $this->oneLoginService    = $this->createMock(OneLoginService::class);
         $this->session            = $this->createMock(SessionInterface::class);
-        $this->redirectUriBuilder = new RedirectUriBuilder();
-        $this->handler            = new OneLoginSignInHandler($this->oneLoginService, $this->redirectUriBuilder);
+        $redirectUriBuilder = new RedirectUriBuilder();
+        $this->handler            = new OneLoginSignInHandler($this->oneLoginService, $redirectUriBuilder);
     }
 
     private function buildRequest(string $scheme = 'https', string $host = 'localhost:7002'): ServerRequest
@@ -133,9 +132,10 @@ class OneLoginSignInHandlerTest extends TestCase
             ->expects($this->once())
             ->method('set')
             ->with('onelogin_auth', $this->callback(function (array $data) use ($state, $nonce, $codeVerifier): bool {
-                return $data['state'] === $state
-                    && $data['nonce'] === $nonce
-                    && $data['code_verifier'] === $codeVerifier;
+                $this->assertSame($state, $data['state']);
+                $this->assertSame($nonce, $data['nonce']);
+                $this->assertSame($codeVerifier, $data['code_verifier']);
+                return true;
             }));
 
         $this->handler->handle($this->buildRequest());

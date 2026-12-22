@@ -22,7 +22,7 @@ final class MetadataTest extends TestCase
     {
         $this->applicationService = $this->createMock(Application::class);
 
-        $this->service = new Metadata($this->applicationService, $this->createMock(LoggerInterface::class));
+        $this->service = new Metadata($this->applicationService, $this->createStub(LoggerInterface::class));
     }
 
     public function testSetReplacementAttorneysConfirmed(): void
@@ -34,7 +34,7 @@ final class MetadataTest extends TestCase
 
         $result = $this->service->setReplacementAttorneysConfirmed($lpa, self::IF_MATCH_VERSION);
 
-        $this->assertEquals(self::IF_MATCH_VERSION + 1, $result);
+        $this->assertSame(self::IF_MATCH_VERSION + 1, $result);
     }
 
     public function testSetCertificateProviderSkipped(): void
@@ -46,7 +46,7 @@ final class MetadataTest extends TestCase
         $this->applicationService->expects($twice)
             ->method('updateApplication')
             ->willReturnCallback(
-                function (int $id, array $metadata, int $version) use ($twice) {
+                function (int $id, array $metadata, int $version) use ($twice): \MakeShared\DataModel\Lpa\Lpa|false {
                     /** @psalm-suppress InternalMethod */
                     switch ($twice->numberOfInvocations()) {
                         case 1:
@@ -62,12 +62,13 @@ final class MetadataTest extends TestCase
                             ]], self::IF_MATCH_VERSION + 1], [$id, $metadata, $version]);
                             return false;
                     }
+                    return false;
                 },
             );
 
         $result = $this->service->setCertificateProviderSkipped($lpa, self::IF_MATCH_VERSION);
 
-        $this->assertEquals(self::IF_MATCH_VERSION + 2, $result);
+        $this->assertSame(self::IF_MATCH_VERSION + 2, $result);
     }
 
     public function testSetPeopleToNotifyConfirmed(): void
@@ -79,7 +80,7 @@ final class MetadataTest extends TestCase
 
         $result = $this->service->setPeopleToNotifyConfirmed($lpa, self::IF_MATCH_VERSION);
 
-        $this->assertEquals(self::IF_MATCH_VERSION + 1, $result);
+        $this->assertSame(self::IF_MATCH_VERSION + 1, $result);
     }
 
     public function testSetRepeatApplicationConfirmed(): void
@@ -91,7 +92,7 @@ final class MetadataTest extends TestCase
 
         $result = $this->service->setRepeatApplicationConfirmed($lpa, self::IF_MATCH_VERSION);
 
-        $this->assertEquals(self::IF_MATCH_VERSION + 1, $result);
+        $this->assertSame(self::IF_MATCH_VERSION + 1, $result);
     }
 
     public function testSetInstructionConfirmed(): void
@@ -103,7 +104,7 @@ final class MetadataTest extends TestCase
 
         $result = $this->service->setInstructionConfirmed($lpa, self::IF_MATCH_VERSION);
 
-        $this->assertEquals(self::IF_MATCH_VERSION + 1, $result);
+        $this->assertSame(self::IF_MATCH_VERSION + 1, $result);
     }
 
     public function testSetAnalyticsReturnCount(): void
@@ -115,7 +116,7 @@ final class MetadataTest extends TestCase
 
         $result = $this->service->setAnalyticsReturnCount($lpa, 10, self::IF_MATCH_VERSION);
 
-        $this->assertEquals(self::IF_MATCH_VERSION + 1, $result);
+        $this->assertSame(self::IF_MATCH_VERSION + 1, $result);
     }
 
     public function testRemoveMetadata(): void

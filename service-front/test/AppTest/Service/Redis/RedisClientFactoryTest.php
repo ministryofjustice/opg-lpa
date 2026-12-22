@@ -19,7 +19,7 @@ final class RedisClientFactoryTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->method('get')->willReturnMap([
             ['config', $redisConfig === null ? [] : ['redis' => $redisConfig]],
-            [LoggerInterface::class, $this->createMock(LoggerInterface::class)],
+            [LoggerInterface::class, $this->createStub(LoggerInterface::class)],
         ]);
 
         return $container;

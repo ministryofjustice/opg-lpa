@@ -12,7 +12,7 @@ use Mezzio\Router\RouteResult;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class StatusesHandlerTest extends TestCase
+final class StatusesHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private StatusesHandler $handler;

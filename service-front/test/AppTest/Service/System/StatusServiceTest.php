@@ -23,7 +23,7 @@ use SessionHandlerInterface;
 use function json_encode;
 use function time;
 
-class StatusServiceTest extends TestCase
+final class StatusServiceTest extends TestCase
 {
     private MockObject&ApiClient $apiClient;
     private MockObject&ClientInterface $httpClient;
@@ -160,12 +160,11 @@ class StatusServiceTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(function (RequestInterface $r): bool {
-                $this->assertEquals('GET', $r->getMethod());
-                $this->assertEquals('http://pay.example.com/healthcheck', (string) $r->getUri());
-                return true;
-            }))
-            ->willReturn($response);
+            ->willReturnCallback(function (RequestInterface $r) use ($response): \PHPUnit\Framework\MockObject\MockObject&\Psr\Http\Message\ResponseInterface {
+                $this->assertSame('GET', $r->getMethod());
+                $this->assertSame('http://pay.example.com/healthcheck', (string) $r->getUri());
+                return $response;
+            });
 
         $result = $this->createService()->checkPay();
 
@@ -235,7 +234,7 @@ class StatusServiceTest extends TestCase
         $this->redisClient->expects($this->once())->method('open');
         $this->redisClient->expects($this->exactly(3))
             ->method('read')
-            ->willReturnCallback(fn (string $key) => match ($key) {
+            ->willReturnCallback(fn (string $key): string|\Redis => match ($key) {
                 'os_last_call' => (string) time(),
                 'os_last_status' => '1',
                 'os_last_details' => json_encode(['postcode' => 'SW1A 1AA']),

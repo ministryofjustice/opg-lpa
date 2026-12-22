@@ -25,7 +25,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CertificateProviderAddHandlerTest extends TestCase
+final class CertificateProviderAddHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 

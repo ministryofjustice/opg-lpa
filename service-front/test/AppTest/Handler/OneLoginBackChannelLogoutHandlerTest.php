@@ -17,7 +17,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
 
-class OneLoginBackChannelLogoutHandlerTest extends TestCase
+final class OneLoginBackChannelLogoutHandlerTest extends TestCase
 {
     private OneLoginService&MockObject $oneLoginService;
     private LoggerInterface&MockObject $logger;

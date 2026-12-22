@@ -10,7 +10,7 @@ use Laminas\Diactoros\ServerRequest;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\TestCase;
 
-class OneLoginChangesHandlerTest extends TestCase
+final class OneLoginChangesHandlerTest extends TestCase
 {
     public function testRendersTheSignInChangesPage(): void
     {

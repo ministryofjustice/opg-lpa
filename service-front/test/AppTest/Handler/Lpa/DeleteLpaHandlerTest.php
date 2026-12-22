@@ -14,7 +14,7 @@ use Mezzio\Flash\FlashMessagesInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DeleteLpaHandlerTest extends TestCase
+final class DeleteLpaHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private FlashMessagesInterface&MockObject $flash;
@@ -55,7 +55,7 @@ class DeleteLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testRedirectsToDashboardPageWhenDeleteSucceedsWithPage(): void
@@ -66,7 +66,7 @@ class DeleteLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('2'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard/page/2', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard/page/2', $response->getHeaderLine('Location'));
     }
 
     public function testFlashesErrorAndRedirectsToDashboardWhenDeleteFails(): void
@@ -85,6 +85,6 @@ class DeleteLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 }

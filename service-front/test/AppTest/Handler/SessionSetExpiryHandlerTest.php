@@ -13,7 +13,7 @@ use Laminas\Diactoros\Stream;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SessionSetExpiryHandlerTest extends TestCase
+final class SessionSetExpiryHandlerTest extends TestCase
 {
     private AuthenticationService&MockObject $authenticationService;
     private SessionSetExpiryHandler $handler;
@@ -42,8 +42,8 @@ class SessionSetExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(TextResponse::class, $response);
-        $this->assertEquals(405, $response->getStatusCode());
-        $this->assertEquals('Method not allowed', (string) $response->getBody());
+        $this->assertSame(405, $response->getStatusCode());
+        $this->assertSame('Method not allowed', (string) $response->getBody());
     }
 
     public function testEmptyBodyReturns400(): void
@@ -53,8 +53,8 @@ class SessionSetExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(TextResponse::class, $response);
-        $this->assertEquals(400, $response->getStatusCode());
-        $this->assertEquals('Malformed request', (string) $response->getBody());
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame('Malformed request', (string) $response->getBody());
     }
 
     public function testMissingExpireInSecondsFieldReturns400(): void
@@ -64,7 +64,7 @@ class SessionSetExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(TextResponse::class, $response);
-        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertSame(400, $response->getStatusCode());
     }
 
     public function testInvalidJsonReturns400(): void
@@ -74,7 +74,7 @@ class SessionSetExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(TextResponse::class, $response);
-        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertSame(400, $response->getStatusCode());
     }
 
     public function testValidRequestCallsSetSessionExpiryAndReturnsRemainingSeconds(): void
@@ -90,7 +90,7 @@ class SessionSetExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(JsonResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
         $body = json_decode((string)$response->getBody(), true);
         $this->assertEquals(295, $body['remainingSeconds']);
     }

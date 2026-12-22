@@ -11,7 +11,7 @@ use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\TestCase;
 
-class SessionKeepAliveHandlerTest extends TestCase
+final class SessionKeepAliveHandlerTest extends TestCase
 {
     private SessionKeepAliveHandler $handler;
 

@@ -28,7 +28,7 @@ final class RegistrationTest extends TestCase
         $this->assertInstanceOf(Registration::class, $this->form);
         $this->assertInstanceOf(SetPassword::class, $this->form);
         $this->assertInstanceOf(AbstractForm::class, $this->form);
-        $this->assertEquals('registration', $this->form->getName());
+        $this->assertSame('registration', $this->form->getName());
     }
 
     public function testElements(): void

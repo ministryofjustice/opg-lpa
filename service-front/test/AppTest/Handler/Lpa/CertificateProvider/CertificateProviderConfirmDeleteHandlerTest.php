@@ -21,7 +21,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CertificateProviderConfirmDeleteHandlerTest extends TestCase
+final class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private TemplateRendererInterface&MockObject $renderer;
@@ -35,7 +35,7 @@ class CertificateProviderConfirmDeleteHandlerTest extends TestCase
         $this->urlHelper = $this->createMock(UrlHelper::class);
 
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 

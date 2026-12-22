@@ -14,7 +14,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ConfirmDeleteLpaHandlerTest extends TestCase
+final class ConfirmDeleteLpaHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private LpaApplicationService&MockObject $lpaApplicationService;
@@ -85,7 +85,10 @@ class ConfirmDeleteLpaHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/dashboard/confirm-delete.twig',
-                $this->callback(fn(array $params): bool => ($params['isPopup'] ?? false) === true)
+                $this->callback(function (array $params): bool {
+                    $this->assertTrue($params['isPopup'] ?? false);
+                    return true;
+                })
             )
             ->willReturn('<html>confirm delete popup</html>');
 

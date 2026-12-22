@@ -25,10 +25,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class LoginHandlerTest extends TestCase
+final class LoginHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private AuthenticationService&MockObject $authenticationService;
     private SessionInterface&MockObject $session;
     private FormInterface&MockObject $form;
@@ -38,20 +37,20 @@ class LoginHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->authenticationService = $this->createMock(AuthenticationService::class);
         $this->session = $this->createMock(SessionInterface::class);
         $this->form = $this->createMock(FormInterface::class);
         $this->flash = $this->createMock(FlashMessagesInterface::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with(\App\Form\User\Login::class)
             ->willReturn($this->form);
 
         $this->handler = new LoginHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->authenticationService,
         );
     }
@@ -87,7 +86,10 @@ class LoginHandlerTest extends TestCase
             ->with(
                 'application/general/auth/index.twig',
                 $this->callback(
-                    static fn(array $vars): bool => ($vars['csrfToken'] ?? null) === 'a-real-token'
+                    function (array $vars): bool {
+                        $this->assertSame('a-real-token', $vars['csrfToken'] ?? null);
+                        return true;
+                    }
                 ),
             )
             ->willReturn('html');
@@ -108,11 +110,13 @@ class LoginHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/auth/index.twig',
-                $this->callback(function ($params) {
-                    return isset($params['form'])
-                        && $params['authError'] === null
-                        && $params['isTimeout'] === false
-                        && $params['isInternalSystemError'] === false;
+                $this->callback(function ($params): bool {
+                    $this->assertArrayHasKey('form', $params);
+                    $this->assertNotNull($params['form']);
+                    $this->assertNull($params['authError']);
+                    $this->assertFalse($params['isTimeout']);
+                    $this->assertFalse($params['isInternalSystemError']);
+                    return true;
                 })
             )
             ->willReturn('<html>login form</html>');
@@ -120,7 +124,7 @@ class LoginHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequestWithSession());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testAuthenticatedUserIsRedirectedToDashboard(): void
@@ -130,7 +134,7 @@ class LoginHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequestWithSession());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public static function stateDataProvider(): array
@@ -165,10 +169,11 @@ class LoginHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/auth/index.twig',
-                $this->callback(function ($params) use ($authError, $isTimeout, $isInternalSystemError) {
-                    return $params['isTimeout'] === $isTimeout
-                        && $params['isInternalSystemError'] === $isInternalSystemError
-                        && $params['authError'] === $authError;
+                $this->callback(function ($params) use ($authError, $isTimeout, $isInternalSystemError): bool {
+                    $this->assertSame($isTimeout, $params['isTimeout']);
+                    $this->assertSame($isInternalSystemError, $params['isInternalSystemError']);
+                    $this->assertSame($authError, $params['authError']);
+                    return true;
                 })
             )
             ->willReturn('<html>login form</html>');
@@ -187,9 +192,10 @@ class LoginHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/auth/index.twig',
-                $this->callback(function ($params) {
-                    return $params['isTimeout'] === false
-                        && $params['isInternalSystemError'] === false;
+                $this->callback(function ($params): bool {
+                    $this->assertFalse($params['isTimeout']);
+                    $this->assertFalse($params['isInternalSystemError']);
+                    return true;
                 })
             )
             ->willReturn('<html>login form</html>');
@@ -227,12 +233,15 @@ class LoginHandlerTest extends TestCase
         $this->session->expects($this->once())->method('clear');
         $this->session->expects($this->once())
             ->method('set')
-            ->with('identity', $this->callback(function ($data) {
-                return $data['userId'] === 'user-123'
-                    && $data['token'] === 'test-token'
-                    && isset($data['tokenExpiresAt'])
-                    && isset($data['lastLogin'])
-                    && $data['sharedSpaceId'] === null;
+            ->with('identity', $this->callback(function ($data): bool {
+                $this->assertSame('user-123', $data['userId']);
+                $this->assertSame('test-token', $data['token']);
+                $this->assertArrayHasKey('tokenExpiresAt', $data);
+                $this->assertNotNull($data['tokenExpiresAt']);
+                $this->assertArrayHasKey('lastLogin', $data);
+                $this->assertNotNull($data['lastLogin']);
+                $this->assertNull($data['sharedSpaceId']);
+                return true;
             }));
 
         $request = $this->createRequestWithSession('POST', [
@@ -243,7 +252,7 @@ class LoginHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLoginForSharedSpaceMemberRedirectsToSharedSpaceDashboard(): void
@@ -274,12 +283,15 @@ class LoginHandlerTest extends TestCase
         $this->session->expects($this->once())->method('clear');
         $this->session->expects($this->once())
             ->method('set')
-            ->with('identity', $this->callback(function ($data) {
-                return $data['userId'] === 'user-123'
-                    && $data['token'] === 'test-token'
-                    && isset($data['tokenExpiresAt'])
-                    && isset($data['lastLogin'])
-                    && $data['sharedSpaceId'] === 'shared-space-1';
+            ->with('identity', $this->callback(function ($data): bool {
+                $this->assertSame('user-123', $data['userId']);
+                $this->assertSame('test-token', $data['token']);
+                $this->assertArrayHasKey('tokenExpiresAt', $data);
+                $this->assertNotNull($data['tokenExpiresAt']);
+                $this->assertArrayHasKey('lastLogin', $data);
+                $this->assertNotNull($data['lastLogin']);
+                $this->assertSame('shared-space-1', $data['sharedSpaceId']);
+                return true;
             }));
 
         $request = $this->createRequestWithSession('POST', [
@@ -290,7 +302,7 @@ class LoginHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/shared-space/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/shared-space/dashboard', $response->getHeaderLine('Location'));
     }
 
 
@@ -327,7 +339,7 @@ class LoginHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/some/stored/url', $response->getHeaderLine('Location'));
+        $this->assertSame('/some/stored/url', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLoginIgnoresAnOffSitePreAuthUrl(): void
@@ -361,7 +373,7 @@ class LoginHandlerTest extends TestCase
         ]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLoginWithInactivityFlagsStoresFlashWarning(): void
@@ -389,12 +401,12 @@ class LoginHandlerTest extends TestCase
 
         $setCalls = [];
         $this->session->method('regenerate')->willReturn($this->session);
-        $this->session->method('set')->willReturnCallback(function ($key, $value) use (&$setCalls) {
+        $this->session->method('set')->willReturnCallback(function (string $key, $value) use (&$setCalls): void {
             $setCalls[$key] = $value;
         });
 
         $flashCalls = [];
-        $this->flash->method('flash')->willReturnCallback(function ($key, $value) use (&$flashCalls) {
+        $this->flash->method('flash')->willReturnCallback(function (string $key, $value) use (&$flashCalls): void {
             $flashCalls[$key] = $value;
         });
 
@@ -438,12 +450,12 @@ class LoginHandlerTest extends TestCase
 
         $setCalls = [];
         $this->session->method('regenerate')->willReturn($this->session);
-        $this->session->method('set')->willReturnCallback(function ($key, $value) use (&$setCalls) {
+        $this->session->method('set')->willReturnCallback(function (string $key, $value) use (&$setCalls): void {
             $setCalls[$key] = $value;
         });
 
         $flashCalls = [];
-        $this->flash->method('flash')->willReturnCallback(function ($key, $value) use (&$flashCalls) {
+        $this->flash->method('flash')->willReturnCallback(function (string $key, $value) use (&$flashCalls): void {
             $flashCalls[$key] = $value;
         });
 
@@ -454,7 +466,7 @@ class LoginHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        $this->assertEquals('/stored/url', $response->getHeaderLine('Location'));
+        $this->assertSame('/stored/url', $response->getHeaderLine('Location'));
         $this->assertArrayNotHasKey(FlashMessenger::WARNING, $flashCalls);
     }
 
@@ -507,8 +519,9 @@ class LoginHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/auth/index.twig',
-                $this->callback(function ($params) {
-                    return $params['authError'] === 'Invalid credentials';
+                $this->callback(function ($params): bool {
+                    $this->assertSame('Invalid credentials', $params['authError']);
+                    return true;
                 })
             )
             ->willReturn('<html>login form with error</html>');
@@ -542,7 +555,7 @@ class LoginHandlerTest extends TestCase
         $this->form
             ->expects($this->exactly(2))
             ->method('setData')
-            ->willReturnCallback(function ($data) {
+            ->willReturnCallback(function (iterable $data) {
                 static $callCount = 0;
                 $callCount++;
                 if ($callCount === 2) {
@@ -622,8 +635,9 @@ class LoginHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/auth/index.twig',
-                $this->callback(function ($params) {
-                    return $params['authError'] === 'Last error';
+                $this->callback(function ($params): bool {
+                    $this->assertSame('Last error', $params['authError']);
+                    return true;
                 })
             )
             ->willReturn('<html></html>');

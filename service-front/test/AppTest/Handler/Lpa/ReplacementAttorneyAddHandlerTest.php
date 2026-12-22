@@ -25,17 +25,16 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class ReplacementAttorneyAddHandlerTest extends TestCase
+final class ReplacementAttorneyAddHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
-    private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
     private Metadata&MockObject $metadata;
     private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
     /** @var \App\Form\Lpa\AttorneyForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private ReplacementAttorneyAddHandler $handler;
 
     private array $postDataHuman = [
@@ -57,19 +56,19 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
         $this->formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
         $this->metadata = $this->createMock(Metadata::class);
         $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
 
-        $this->actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
-        $this->actorReuseDetailsService->method('getActorsList')->willReturn([]);
-        $this->actorReuseDetailsService->method('allowTrust')->willReturn(true);
+        $actorReuseDetailsService->method('getActorReuseDetails')->willReturn([]);
+        $actorReuseDetailsService->method('getActorsList')->willReturn([]);
+        $actorReuseDetailsService->method('allowTrust')->willReturn(true);
 
         $this->form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
         $this->formElementManager->method('get')->willReturn($this->form);
 
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
@@ -78,7 +77,7 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
             $this->formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
-            $this->actorReuseDetailsService,
+            $actorReuseDetailsService,
             $this->metadata,
             $this->replacementAttorneyCleanup,
         );
@@ -101,7 +100,6 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
         array $queryParams = [],
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
-        $user = $this->createMock(User::class);
         $flowChecker = $this->createMock(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/when-replacement-attorney-step-in');
         $flowChecker->method('getRouteOptions')->willReturn([]);
@@ -112,7 +110,7 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
             ->withAttribute(RequestAttribute::LPA, $lpa)
             ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/replacement-attorney/add')
-            ->withAttribute(RequestAttribute::USER_DETAILS, $user)
+            ->withAttribute(RequestAttribute::USER_DETAILS, $this->createStub(User::class))
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
 
         if ($method === 'POST') {
@@ -126,9 +124,15 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
     {
         $this->renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/replacement-attorney/person-form.twig', $this->callback(
-                fn(array $vars) => isset($vars['form'])
-                    && isset($vars['cancelUrl'])
-                    && isset($vars['switchAttorneyTypeRoute'])
+                function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertArrayHasKey('cancelUrl', $vars);
+                    $this->assertNotNull($vars['cancelUrl']);
+                    $this->assertArrayHasKey('switchAttorneyTypeRoute', $vars);
+                    $this->assertNotNull($vars['switchAttorneyTypeRoute']);
+                    return true;
+                }
             ))
             ->willReturn('html');
 
@@ -155,7 +159,10 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
 
         $this->renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/replacement-attorney/person-form.twig', $this->callback(
-                fn(array $vars) => ($vars['displayReuseSessionUserLink'] ?? false) === true
+                function (array $vars): bool {
+                    $this->assertTrue($vars['displayReuseSessionUserLink'] ?? false);
+                    return true;
+                }
             ))
             ->willReturn('html');
 
@@ -240,7 +247,11 @@ class ReplacementAttorneyAddHandlerTest extends TestCase
 
         $this->renderer->expects($this->once())->method('render')
             ->with($this->anything(), $this->callback(
-                fn(array $vars) => isset($vars['backButtonUrl'])
+                function (array $vars): bool {
+                    $this->assertArrayHasKey('backButtonUrl', $vars);
+                    $this->assertNotNull($vars['backButtonUrl']);
+                    return true;
+                }
             ))
             ->willReturn('html');
 

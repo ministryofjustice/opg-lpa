@@ -17,17 +17,15 @@ use Psr\Log\LoggerInterface;
 final class SharedSpaceServiceTest extends TestCase
 {
     private MockObject&Client $client;
-    private MockObject&LoggerInterface $logger;
     private MockObject&MailTransportInterface $mailTransport;
     private SharedSpaceService $service;
 
     protected function setUp(): void
     {
         $this->client = $this->createMock(Client::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
         $this->mailTransport = $this->createMock(MailTransportInterface::class);
 
-        $this->service = new SharedSpaceService($this->client, $this->mailTransport, $this->logger);
+        $this->service = new SharedSpaceService($this->client, $this->mailTransport, $this->createStub(LoggerInterface::class));
     }
 
     public function testCreateReturnsSharedSpaceIdOnSuccess(): void
@@ -334,7 +332,7 @@ final class SharedSpaceServiceTest extends TestCase
 
         $result = $this->service->join('My Space', '1234', 'a@example.com');
 
-        $this->assertEquals('my space', $result);
+        $this->assertSame('my space', $result);
     }
 
     public function testResendInvite(): void
@@ -371,7 +369,7 @@ final class SharedSpaceServiceTest extends TestCase
 
         $result = $this->service->resendInvite($user, '987');
 
-        $this->assertEquals('a b', $result);
+        $this->assertSame('a b', $result);
     }
 
     public function testResendInviteWhenInviteeIsInAnotherSharedSpace(): void
@@ -409,6 +407,6 @@ final class SharedSpaceServiceTest extends TestCase
 
         $result = $this->service->resendInvite($user, '987');
 
-        $this->assertEquals('a b', $result);
+        $this->assertSame('a b', $result);
     }
 }

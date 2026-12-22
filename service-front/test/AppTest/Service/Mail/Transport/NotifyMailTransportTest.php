@@ -119,9 +119,11 @@ final class NotifyMailTransportTest extends TestCase
             ->with(
                 'Failed sending email via Notify',
                 $this->callback(
-                    static fn (array $context): bool =>
-                        $context['status'] === 500
-                        && $context['exception'] === $exception
+                    function (array $context) use ($exception): bool {
+                        $this->assertSame(500, $context['status']);
+                        $this->assertSame($exception, $context['exception']);
+                        return true;
+                    }
                 )
             );
 
@@ -141,10 +143,11 @@ final class NotifyMailTransportTest extends TestCase
                 'smoke@example.com',
                 self::FEEDBACK_TEMPLATE_ID,
                 $this->callback(static function (array $data): bool {
-                    return $data['email'] === 'smoke@example.com'
-                        && $data['rating'] === ''
-                        && $data['details'] === ''
-                        && $data['currentDateTime'] === '';
+                    self::assertSame('smoke@example.com', $data['email']);
+                    self::assertSame('', $data['rating']);
+                    self::assertSame('', $data['details']);
+                    self::assertSame('', $data['currentDateTime']);
+                    return true;
                 })
             );
         $this->logger->expects($this->never())->method('error');
@@ -171,9 +174,11 @@ final class NotifyMailTransportTest extends TestCase
             ->with(
                 'Healthcheck on Notify failed',
                 $this->callback(
-                    static fn (array $context): bool =>
-                        $context['status'] === 500
-                        && $context['exception'] === $exception
+                    function (array $context) use ($exception): bool {
+                        $this->assertSame(500, $context['status']);
+                        $this->assertSame($exception, $context['exception']);
+                        return true;
+                    }
                 )
             );
 

@@ -15,7 +15,7 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
 
-class OneLoginSignOutTest extends TestCase
+final class OneLoginSignOutTest extends TestCase
 {
     private const string ID_TOKEN = 'header.payload.sig';
     private const string DONE_URL = 'https://www.gov.uk/done/lasting-power-of-attorney';

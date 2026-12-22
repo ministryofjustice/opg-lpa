@@ -17,7 +17,7 @@ use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CreateLpaHandlerTest extends TestCase
+final class CreateLpaHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private SessionInterface&MockObject $session;
@@ -54,7 +54,7 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/type', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/type', $response->getHeaderLine('Location'));
     }
 
     public function testCreatesLpaFromSeedClearsCloneDataAndRedirects(): void
@@ -84,7 +84,7 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('seed-1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/123/type', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/123/type', $response->getHeaderLine('Location'));
     }
 
     public function testFlashesErrorAndRedirectsToDashboardWhenCreateFails(): void
@@ -105,7 +105,7 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('seed-1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testFlashesWarningWhenSetSeedFailsButStillRedirects(): void
@@ -132,6 +132,6 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('seed-1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/456/type', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/456/type', $response->getHeaderLine('Location'));
     }
 }

@@ -20,12 +20,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
+final class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
     private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
     private TemplateRendererInterface&MockObject $renderer;
-    private UrlHelper&MockObject $urlHelper;
     private ReplacementAttorneyConfirmDeleteHandler $handler;
 
     protected function setUp(): void
@@ -33,10 +32,10 @@ class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
 
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
@@ -44,7 +43,7 @@ class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
             $this->lpaApplicationService,
             $this->replacementAttorneyCleanup,
             $this->renderer,
-            $this->urlHelper,
+            $urlHelper,
         );
     }
 
@@ -90,7 +89,7 @@ class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
     {
         $response = $this->handler->handle($this->createRequest('GET', $this->createLpa(), -1));
 
-        $this->assertEquals(404, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function testRendersConfirmDeleteForHumanAttorney(): void
@@ -126,7 +125,10 @@ class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
         $this->renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/confirm-delete.twig',
-                $this->callback(fn(array $vars) => $vars['isTrust'] === true)
+                $this->callback(function (array $vars): bool {
+                    $this->assertTrue($vars['isTrust']);
+                    return true;
+                })
             )
             ->willReturn('html');
 
@@ -140,7 +142,10 @@ class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
         $this->renderer->expects($this->once())->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(fn(array $vars) => $vars['isPopup'] === true)
+                $this->callback(function (array $vars): bool {
+                    $this->assertTrue($vars['isPopup']);
+                    return true;
+                })
             )
             ->willReturn('html');
 
@@ -154,7 +159,10 @@ class ReplacementAttorneyConfirmDeleteHandlerTest extends TestCase
         $this->renderer->expects($this->once())->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(fn(array $vars) => $vars['isPopup'] === false)
+                $this->callback(function (array $vars): bool {
+                    $this->assertFalse($vars['isPopup']);
+                    return true;
+                })
             )
             ->willReturn('html');
 

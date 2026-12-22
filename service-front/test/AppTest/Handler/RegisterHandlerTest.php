@@ -54,8 +54,8 @@ final class RegisterHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(RedirectResponse::class, $response);
-        self::assertEquals('/', $response->getHeaderLine('Location'));
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertSame('/', $response->getHeaderLine('Location'));
     }
 
     public function testRedirectsAuthenticatedUserToDashboard(): void
@@ -73,8 +73,8 @@ final class RegisterHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(RedirectResponse::class, $response);
-        self::assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testDisplaysRegistrationFormOnGetRequest(): void
@@ -97,13 +97,18 @@ final class RegisterHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/index.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $form
+                function ($data) use ($form): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($form, $data['form']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Registration Form</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSuccessfulRegistrationDisplaysEmailSentPage(): void
@@ -150,14 +155,21 @@ final class RegisterHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/email-sent.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $resendForm
-                    && isset($data['email']) && $data['email'] === 'test@example.com'
+                function ($data) use ($resendForm): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($resendForm, $data['form']);
+                    $this->assertArrayHasKey('email', $data);
+                    $this->assertNotNull($data['email']);
+                    $this->assertSame('test@example.com', $data['email']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Email Sent</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testAlreadyRegisteredEmailAlsoDisplaysEmailSentPage(): void
@@ -170,10 +182,10 @@ final class RegisterHandlerTest extends TestCase
         $registrationForm->method('isValid')->willReturn(true);
         $registrationForm->method('getData')->willReturn(['email' => 'test@example.com', 'password' => 'SecurePass123!']);
 
-        $resendForm = $this->createMock(ConfirmEmail::class);
+        $resendForm = $this->createStub(ConfirmEmail::class);
 
         $this->formElementManager->method('get')->willReturnCallback(
-            fn($formClass) => match ($formClass) {
+            fn($formClass): mixed => match ($formClass) {
                 Registration::class  => $registrationForm,
                 ConfirmEmail::class  => $resendForm,
                 default              => null,
@@ -188,7 +200,7 @@ final class RegisterHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testFailedRegistrationDisplaysError(): void
@@ -208,14 +220,21 @@ final class RegisterHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/index.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $form
-                    && isset($data['error']) && $data['error'] === 'api-error'
+                function ($data) use ($form): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($form, $data['form']);
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('api-error', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Error</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testInvalidFormDataDisplaysFormWithErrors(): void
@@ -230,12 +249,17 @@ final class RegisterHandlerTest extends TestCase
 
         $this->renderer->method('render')
             ->with('application/general/register/index.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['form'] === $form
+                function ($data) use ($form): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertSame($form, $data['form']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Form with Errors</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 }

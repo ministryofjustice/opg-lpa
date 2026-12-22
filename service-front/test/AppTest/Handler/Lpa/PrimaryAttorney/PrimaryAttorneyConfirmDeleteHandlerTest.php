@@ -29,7 +29,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
+final class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
 {
     private MockObject&LpaApplicationService $lpaApplicationService;
     private MockObject&ApplicantService $applicantService;
@@ -47,7 +47,7 @@ class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
         $this->urlHelper = $this->createMock(UrlHelper::class);
 
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
@@ -103,15 +103,13 @@ class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
         int|string|null $idx = 0,
         array $postData = [],
     ): ServerRequest {
-        $flowChecker = $this->createMock(FormFlowChecker::class);
-
         $route = new Route('/lpa/:lpa-id/primary-attorney/confirm-delete/:idx', new StubMiddleware(), null, 'lpa/primary-attorney/confirm-delete');
         $routeResult = RouteResult::fromRoute($route, ['lpa-id' => $lpa->id, 'idx' => $idx]);
 
         $request = (new ServerRequest())
             ->withMethod($method)
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/primary-attorney/confirm-delete')
             ->withAttribute(RouteResult::class, $routeResult);
 
@@ -142,7 +140,7 @@ class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', $this->createLpaWithAttorney()));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testRendersConfirmDeletePageForTrust(): void
@@ -172,7 +170,7 @@ class PrimaryAttorneyConfirmDeleteHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', $this->createLpaWithAttorney(), 999));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(404, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function testPostSuccessfullyRedirects(): void

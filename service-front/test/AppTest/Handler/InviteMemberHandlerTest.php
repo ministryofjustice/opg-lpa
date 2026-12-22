@@ -28,34 +28,32 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class InviteMemberHandlerTest extends TestCase
+final class InviteMemberHandlerTest extends TestCase
 {
     private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&FormElementManager $formElementManager;
     private MockObject&SharedSpaceService $sharedSpaceService;
     private User $user;
-    private InviteMemberForm $form;
     private InviteMemberHandler $handler;
     private MockObject&FlashMessagesInterface $flash;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
         $this->flash = $this->createMock(FlashMessagesInterface::class);
         $this->user = new User([
             'email' => new EmailAddress(['address' => 'me@example.com']),
         ]);
 
-        $this->form = new InviteMemberForm();
-        $this->form->init();
+        $form = new InviteMemberForm();
+        $form->init();
 
-        $this->formElementManager->method('get')->willReturn($this->form);
+        $formElementManager->method('get')->willReturn($form);
 
         $this->handler = new InviteMemberHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->sharedSpaceService,
         );
     }
@@ -84,7 +82,12 @@ class InviteMemberHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite.twig',
-                $this->callback(fn(array $vars) => isset($vars['form']) && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 
@@ -126,7 +129,7 @@ class InviteMemberHandlerTest extends TestCase
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $location = $response->getHeaderLine('Location');
-        $this->assertEquals('/shared-space', $location);
+        $this->assertSame('/shared-space', $location);
     }
 
     public function testPostWithUppercaseEmailIsLowercasedBeforeInvite(): void
@@ -165,7 +168,10 @@ class InviteMemberHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite.twig',
-                $this->callback(fn(array $vars) => $vars['form']->getMessages()['email'][0] === $expectedMessage),
+                $this->callback(function (array $vars) use ($expectedMessage): bool {
+                    $this->assertSame($expectedMessage, $vars['form']->getMessages()['email'][0]);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 
@@ -191,7 +197,10 @@ class InviteMemberHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/invite.twig',
-                $this->callback(fn(array $vars) => $vars['error'] === 'An error occurred while sending the invitation. Please try again later.'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('An error occurred while sending the invitation. Please try again later.', $vars['error']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 

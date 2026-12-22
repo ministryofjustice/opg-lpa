@@ -24,7 +24,7 @@ final class LoginTest extends TestCase
     {
         $this->assertInstanceOf(Login::class, $this->form);
         $this->assertInstanceOf(AbstractForm::class, $this->form);
-        $this->assertEquals('login', $this->form->getName());
+        $this->assertSame('login', $this->form->getName());
     }
 
     public function testElements(): void

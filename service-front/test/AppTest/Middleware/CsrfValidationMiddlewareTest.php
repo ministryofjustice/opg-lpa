@@ -23,7 +23,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class CsrfValidationMiddlewareTest extends TestCase
+final class CsrfValidationMiddlewareTest extends TestCase
 {
     private CsrfGuardInterface&MockObject $guard;
     private SessionInterface&MockObject $session;
@@ -68,7 +68,7 @@ class CsrfValidationMiddlewareTest extends TestCase
      */
     private function withRoute(ServerRequest $request, array $options): ServerRequest
     {
-        $route = new Route('/anything', $this->createMock(MiddlewareInterface::class), ['GET', 'POST'], 'a-route');
+        $route = new Route('/anything', $this->createStub(MiddlewareInterface::class), ['GET', 'POST'], 'a-route');
         $route->setOptions($options);
 
         return $request->withAttribute(RouteResult::class, RouteResult::fromRoute($route));
@@ -86,11 +86,10 @@ class CsrfValidationMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->once())
             ->method('handle')
-            ->with($this->callback(
-                static fn(ServerRequest $r): bool
-                => $r->getAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE) === null
-            ))
-            ->willReturn(new EmptyResponse());
+            ->willReturnCallback(function (ServerRequest $r): \Laminas\Diactoros\Response\EmptyResponse {
+                $this->assertNull($r->getAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE));
+                return new EmptyResponse();
+            });
 
         $this->middleware->process($request, $handler);
     }
@@ -216,7 +215,7 @@ class CsrfValidationMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/lpa/123/type', $result->getHeaderLine('Location'));
+        $this->assertSame('/lpa/123/type', $result->getHeaderLine('Location'));
     }
 
     public function testPostWithMissingCsrfFieldRedirects(): void
@@ -229,7 +228,7 @@ class CsrfValidationMiddlewareTest extends TestCase
 
         $result = $this->middleware->process(
             $this->makeRequest('POST', ['other' => 'data'], withFlash: true),
-            $this->createMock(RequestHandlerInterface::class)
+            $this->createStub(RequestHandlerInterface::class)
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
@@ -244,7 +243,7 @@ class CsrfValidationMiddlewareTest extends TestCase
 
         $result = $this->middleware->process(
             $this->makeRequest('POST', ['__csrf' => ''], withFlash: true),
-            $this->createMock(RequestHandlerInterface::class)
+            $this->createStub(RequestHandlerInterface::class)
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
@@ -252,7 +251,7 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testTokenAttributeNameIsCorrect(): void
     {
-        $this->assertEquals('csrfToken', CsrfValidationMiddleware::TOKEN_ATTRIBUTE);
+        $this->assertSame('csrfToken', CsrfValidationMiddleware::TOKEN_ATTRIBUTE);
     }
 
     public function testJsonPostBypassesCsrfValidationAndPassesThrough(): void

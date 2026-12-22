@@ -11,7 +11,7 @@ use Mezzio\Session\SessionInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class MezzioSessionStorageTest extends TestCase
+final class MezzioSessionStorageTest extends TestCase
 {
     private SessionInterface&MockObject $session;
     private MezzioSessionStorage $storage;
@@ -82,8 +82,8 @@ class MezzioSessionStorageTest extends TestCase
         $user = $this->storage->read();
 
         $this->assertInstanceOf(User::class, $user);
-        $this->assertEquals('user-123', $user->id());
-        $this->assertEquals('my-token', $user->token());
+        $this->assertSame('user-123', $user->id());
+        $this->assertSame('my-token', $user->token());
         $this->assertNotNull($user->tokenExpiresAt());
     }
 
@@ -110,11 +110,14 @@ class MezzioSessionStorageTest extends TestCase
 
         $this->session->expects($this->once())
             ->method('set')
-            ->with('identity', $this->callback(function ($data) {
-                return $data['userId'] === 'user-123'
-                    && $data['token'] === 'my-token'
-                    && isset($data['tokenExpiresAt'])
-                    && isset($data['lastLogin']);
+            ->with('identity', $this->callback(function ($data): bool {
+                $this->assertSame('user-123', $data['userId']);
+                $this->assertSame('my-token', $data['token']);
+                $this->assertArrayHasKey('tokenExpiresAt', $data);
+                $this->assertNotNull($data['tokenExpiresAt']);
+                $this->assertArrayHasKey('lastLogin', $data);
+                $this->assertNotNull($data['lastLogin']);
+                return true;
             }));
         $this->storage->setSession($this->session);
 

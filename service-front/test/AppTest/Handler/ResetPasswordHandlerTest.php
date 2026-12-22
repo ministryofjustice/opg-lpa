@@ -22,10 +22,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ResetPasswordHandlerTest extends TestCase
+final class ResetPasswordHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private UserService&MockObject $userService;
     private SessionInterface&MockObject $session;
     private FlashMessagesInterface&MockObject $flash;
@@ -35,20 +34,20 @@ class ResetPasswordHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->userService = $this->createMock(UserService::class);
         $this->session = $this->createMock(SessionInterface::class);
         $this->flash = $this->createMock(FlashMessagesInterface::class);
         $this->form = $this->createMock(FormInterface::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with(SetPassword::class)
             ->willReturn($this->form);
 
         $this->handler = new ResetPasswordHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->userService,
         );
     }
@@ -113,7 +112,7 @@ class ResetPasswordHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(token: 'validtoken'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/forgot-password/reset/validtoken', $response->getHeaderLine('Location'));
+        $this->assertSame('/forgot-password/reset/validtoken', $response->getHeaderLine('Location'));
     }
 
     public function testGetRequestDisplaysForm(): void
@@ -124,9 +123,13 @@ class ResetPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
-                fn($data) => isset($data['form']) &&
-                    $data['error'] === null &&
-                    $data['title'] === 'Enter a new password for your existing Make a lasting power of attorney account'
+                function ($data): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertNull($data['error']);
+                    $this->assertSame('Enter a new password for your existing Make a lasting power of attorney account', $data['title']);
+                    return true;
+                }
             ))
             ->willReturn('<html>form</html>');
 
@@ -157,7 +160,7 @@ class ResetPasswordHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testInvalidTokenResultShowsInvalidTokenPage(): void
@@ -194,7 +197,10 @@ class ResetPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
-                fn($data) => $data['error'] === 'some-error'
+                function ($data): bool {
+                    $this->assertSame('some-error', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>error</html>');
 
@@ -213,7 +219,12 @@ class ResetPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/reset-password.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['error'] === null
+                function ($data): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertNull($data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>form</html>');
 

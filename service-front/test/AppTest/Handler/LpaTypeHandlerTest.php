@@ -24,13 +24,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class LpaTypeHandlerTest extends TestCase
+final class LpaTypeHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private FormInterface&MockObject $form;
-    private SessionInterface&MockObject $session;
+    private SessionInterface&\PHPUnit\Framework\MockObject\Stub $session;
     private FlashMessagesInterface&MockObject $flash;
     private LpaTypeHandler $handler;
 
@@ -39,7 +39,7 @@ class LpaTypeHandlerTest extends TestCase
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->session = $this->createMock(SessionInterface::class);
+        $this->session = $this->createStub(SessionInterface::class);
         $this->form = $this->createMock(FormInterface::class);
         $this->flash = $this->createMock(FlashMessagesInterface::class);
 
@@ -52,7 +52,7 @@ class LpaTypeHandlerTest extends TestCase
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
-            $this->createMock(\Mezzio\Helper\UrlHelper::class),
+            $this->createStub(\Mezzio\Helper\UrlHelper::class),
         );
     }
 
@@ -80,9 +80,12 @@ class LpaTypeHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/type/index.twig',
                 $this->callback(
-                    fn($p) => $p['form'] === $this->form
-                        && $p['isChangeAllowed'] === true
-                        && $p['currentRouteName'] === 'lpa-type-no-id'
+                    function ($p): bool {
+                        $this->assertSame($this->form, $p['form']);
+                        $this->assertTrue($p['isChangeAllowed']);
+                        $this->assertSame('lpa-type-no-id', $p['currentRouteName']);
+                        return true;
+                    }
                 )
             )
             ->willReturn('<html lang="en">type form</html>');
@@ -90,7 +93,7 @@ class LpaTypeHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testPostInvalidFormRendersForm(): void
@@ -126,7 +129,7 @@ class LpaTypeHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_HW]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
+        $this->assertSame(302, $response->getStatusCode());
         $this->assertStringContainsString('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
@@ -173,7 +176,7 @@ class LpaTypeHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_PF]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
-        $this->assertEquals('/lpa/123/donor', $response->getHeaderLine('Location'));
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('/lpa/123/donor', $response->getHeaderLine('Location'));
     }
 }

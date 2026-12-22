@@ -23,9 +23,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 
-use function array_key_exists;
-
-class CannotLinkAccountHandlerTest extends TestCase
+final class CannotLinkAccountHandlerTest extends TestCase
 {
     private const string PENDING_SUB = 'urn:fdc:gov.uk:2022:newuser';
 
@@ -72,9 +70,12 @@ class CannotLinkAccountHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/linking/cannot-link-account.twig',
-                $this->callback(fn(array $vars) => $vars['csrfToken'] === 'csrf-token'
-                    && $vars['currentRouteName'] === 'cannot-link-account'
-                    && array_key_exists('signedInUser', $vars))
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('csrf-token', $vars['csrfToken']);
+                    $this->assertSame('cannot-link-account', $vars['currentRouteName']);
+                    $this->assertArrayHasKey('signedInUser', $vars);
+                    return true;
+                })
             )
             ->willReturn('<html>cannot link</html>');
 
@@ -85,7 +86,7 @@ class CannotLinkAccountHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals('<html>cannot link</html>', (string) $response->getBody());
+        $this->assertSame('<html>cannot link</html>', (string) $response->getBody());
     }
 
     public function testThrowsWhenSessionMissingOnGet(): void
@@ -107,7 +108,10 @@ class CannotLinkAccountHandlerTest extends TestCase
             ->method('set')
             ->with(
                 'onelogin_onboarding',
-                $this->callback(fn(array $data) => $data['hasExistingAccount'] === false)
+                $this->callback(function (array $data): bool {
+                    $this->assertFalse($data['hasExistingAccount']);
+                    return true;
+                })
             );
         $this->urlHelper->expects($this->once())
             ->method('generate')
@@ -123,7 +127,7 @@ class CannotLinkAccountHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/your-details', $response->getHeaderLine('Location'));
+        $this->assertSame('/your-details', $response->getHeaderLine('Location'));
     }
 
     public function testThrowsWhenSessionMissingOnPost(): void
@@ -147,6 +151,6 @@ class CannotLinkAccountHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 }

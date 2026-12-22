@@ -8,7 +8,7 @@ use App\Service\OneLogin\RedirectUriBuilder;
 use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\TestCase;
 
-class RedirectUriBuilderTest extends TestCase
+final class RedirectUriBuilderTest extends TestCase
 {
     public function testBuildsUriFromRequestWhenNoBaseUrlConfigured(): void
     {

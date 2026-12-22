@@ -23,29 +23,28 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class CorrespondenceSetServiceTest extends TestCase
+final class CorrespondenceSetServiceTest extends TestCase
 {
     private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private FormFlowChecker $flowChecker;
+    private \PHPUnit\Framework\MockObject\MockObject $flowChecker;
     private CorrespondenceSetService $service;
 
     protected function setUp(): void
     {
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
 
         $this->flowChecker = $this->createMock(FormFlowChecker::class);
         $this->flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
 
-        $this->urlHelper
+        $urlHelper
             ->method('generate')
             ->willReturn('/lpa/123/correspondent/edit');
 
         $this->service = new CorrespondenceSetService(
             $this->lpaApplicationService,
-            $this->urlHelper,
+            $urlHelper,
         );
     }
 

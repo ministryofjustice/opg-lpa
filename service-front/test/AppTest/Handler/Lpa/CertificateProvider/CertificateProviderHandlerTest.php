@@ -22,13 +22,12 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CertificateProviderHandlerTest extends TestCase
+final class CertificateProviderHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
     private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private Metadata&MockObject $metadata;
     private CertificateProviderHandler $handler;
@@ -37,14 +36,13 @@ class CertificateProviderHandlerTest extends TestCase
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->metadata = $this->createMock(Metadata::class);
 
         $this->handler = new CertificateProviderHandler(
             $this->renderer,
             $this->formElementManager,
-            $this->lpaApplicationService,
+            $this->createStub(LpaApplicationService::class),
             $this->urlHelper,
             $this->metadata,
         );
@@ -108,7 +106,7 @@ class CertificateProviderHandlerTest extends TestCase
 
         $response = $this->handler->handle($this->createRequest());
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testPostWithValidFormSkipsCertificateProvider(): void

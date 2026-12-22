@@ -22,18 +22,15 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class WhoAreYouHandlerTest extends TestCase
+final class WhoAreYouHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     /** @var WhoAreYouForm&MockObject */
-    private $form;
-    /** @var Element&MockObject */
-    private $whoElement;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private WhoAreYouHandler $handler;
 
     private array $whoValueOptions = [
@@ -52,24 +49,24 @@ class WhoAreYouHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
 
-        $this->whoElement = $this->createMock(Element::class);
-        $this->whoElement->method('getOptions')->willReturn(['value_options' => $this->whoValueOptions]);
-        $this->whoElement->method('getValue')->willReturn('');
+        $whoElement = $this->createMock(Element::class);
+        $whoElement->method('getOptions')->willReturn(['value_options' => $this->whoValueOptions]);
+        $whoElement->method('getValue')->willReturn('');
 
         $this->form = $this->createMock(WhoAreYouForm::class);
-        $this->form->method('get')->with('who')->willReturn($this->whoElement);
+        $this->form->method('get')->with('who')->willReturn($whoElement);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new WhoAreYouHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
         );

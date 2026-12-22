@@ -17,10 +17,9 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ForgotPasswordHandlerTest extends TestCase
+final class ForgotPasswordHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private UserService&MockObject $userService;
     private FormInterface&MockObject $form;
     private ForgotPasswordHandler $handler;
@@ -28,18 +27,18 @@ class ForgotPasswordHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->userService = $this->createMock(UserService::class);
         $this->form = $this->createMock(FormInterface::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->with(ConfirmEmail::class)
             ->willReturn($this->form);
 
         $this->handler = new ForgotPasswordHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->userService,
         );
     }
@@ -52,7 +51,7 @@ class ForgotPasswordHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testGetRequestDisplaysForm(): void
@@ -68,7 +67,12 @@ class ForgotPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/index.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['error'] === null
+                function ($data): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertNull($data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>form</html>');
 
@@ -96,7 +100,11 @@ class ForgotPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/email-sent.twig', $this->callback(
-                fn($data) => $data['email'] === 'test@example.com' && $data['accountNotActivated'] === false
+                function ($data): bool {
+                    $this->assertSame('test@example.com', $data['email']);
+                    $this->assertFalse($data['accountNotActivated']);
+                    return true;
+                }
             ))
             ->willReturn('<html>email sent</html>');
 
@@ -120,7 +128,10 @@ class ForgotPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/email-sent.twig', $this->callback(
-                fn($data) => $data['accountNotActivated'] === true
+                function ($data): bool {
+                    $this->assertTrue($data['accountNotActivated']);
+                    return true;
+                }
             ))
             ->willReturn('<html>email sent</html>');
 
@@ -141,7 +152,11 @@ class ForgotPasswordHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/index.twig', $this->callback(
-                fn($data) => isset($data['form'])
+                function ($data): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    return true;
+                }
             ))
             ->willReturn('<html>form with errors</html>');
 
@@ -170,8 +185,11 @@ class ForgotPasswordHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/forgot-password/email-sent.twig',
-                $this->callback(fn($data) => $data['email'] === 'nonexistent@example.com'
-                    && $data['accountNotActivated'] === false)
+                $this->callback(function ($data): bool {
+                    $this->assertSame('nonexistent@example.com', $data['email']);
+                    $this->assertFalse($data['accountNotActivated']);
+                    return true;
+                })
             )
             ->willReturn('<html>email sent</html>');
 

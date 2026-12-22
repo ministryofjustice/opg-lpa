@@ -32,7 +32,10 @@ final class ExistingAccountFormTest extends TestCase
      */
     public static function answerProvider(): array
     {
-        return ['no' => ['no'], 'yes' => ['yes']];
+        return [
+            'no' => ['no'],
+            'yes' => ['yes'],
+        ];
     }
 
     #[DataProvider('answerProvider')]

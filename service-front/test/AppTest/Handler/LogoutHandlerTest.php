@@ -18,7 +18,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
-class LogoutHandlerTest extends TestCase
+final class LogoutHandlerTest extends TestCase
 {
     private const string DONE_URL = 'https://www.gov.uk/done/lasting-power-of-attorney';
     private const string ID_TOKEN = 'header.payload.sig';
@@ -97,7 +97,7 @@ class LogoutHandlerTest extends TestCase
         $response = $this->createHandler(['redirects' => ['logout' => '/goodbye']])->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/goodbye', $response->getHeaderLine('Location'));
+        $this->assertSame('/goodbye', $response->getHeaderLine('Location'));
     }
 
     public function testUserStillOnboardingIsSignedOutOfOneLoginWithThePendingLinksIdToken(): void
@@ -113,7 +113,7 @@ class LogoutHandlerTest extends TestCase
             ['sub' => 'urn:fdc:gov.uk:2022:newuser', 'email' => 'new@example.com', 'idToken' => 'pending.id.token', 'signedInAt' => time()],
         ));
 
-        $this->assertEquals('https://oidc.example.com/logout?id_token_hint=pending.id.token', $response->getHeaderLine('Location'));
+        $this->assertSame('https://oidc.example.com/logout?id_token_hint=pending.id.token', $response->getHeaderLine('Location'));
     }
 
     public function testASignedInUsersIdTokenIsUsedRatherThanALeftoverPendingLink(): void
@@ -137,7 +137,7 @@ class LogoutHandlerTest extends TestCase
         $response = $this->createHandler([])->handle($this->createRequest(self::ID_TOKEN));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/', $response->getHeaderLine('Location'));
+        $this->assertSame('/', $response->getHeaderLine('Location'));
     }
 
     public function testHandlesNullSessionGracefully(): void
@@ -151,7 +151,7 @@ class LogoutHandlerTest extends TestCase
         $response = $this->createHandler()->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(self::DONE_URL, $response->getHeaderLine('Location'));
+        $this->assertSame(self::DONE_URL, $response->getHeaderLine('Location'));
     }
 
     public function testOneLoginUserIsSignedOutLocallyThenSentToOneLogin(): void
@@ -175,7 +175,7 @@ class LogoutHandlerTest extends TestCase
         $response = $this->createHandler()->handle($this->createRequest(self::ID_TOKEN));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(self::ONE_LOGIN_LOGOUT_URL, $response->getHeaderLine('Location'));
+        $this->assertSame(self::ONE_LOGIN_LOGOUT_URL, $response->getHeaderLine('Location'));
         $this->assertSame(['clear', 'url'], $calls);
     }
 
@@ -185,6 +185,6 @@ class LogoutHandlerTest extends TestCase
 
         $response = $this->createHandler()->handle($this->createRequest(self::ID_TOKEN));
 
-        $this->assertEquals(self::DONE_URL, $response->getHeaderLine('Location'));
+        $this->assertSame(self::DONE_URL, $response->getHeaderLine('Location'));
     }
 }

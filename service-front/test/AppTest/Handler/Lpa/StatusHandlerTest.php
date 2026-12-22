@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class StatusHandlerTest extends TestCase
+final class StatusHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private LpaApplicationService&MockObject $lpaApplicationService;
@@ -49,12 +49,11 @@ class StatusHandlerTest extends TestCase
     private function createRequest(?Lpa $lpa = null): ServerRequest
     {
         $lpa = $lpa ?? FixturesData::getPfLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
 
         return (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/status');
     }
 
@@ -122,8 +121,9 @@ class StatusHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $vars) {
-                    return array_key_exists('canGenerateLPA120', $vars);
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('canGenerateLPA120', $vars);
+                    return true;
                 })
             )
             ->willReturn('html');
@@ -172,8 +172,9 @@ class StatusHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $vars) use ($expectedShouldReceiveByDate) {
-                    return $vars['shouldReceiveByDate'] == $expectedShouldReceiveByDate;
+                $this->callback(function (array $vars) use ($expectedShouldReceiveByDate): bool {
+                    $this->assertEquals($expectedShouldReceiveByDate, $vars['shouldReceiveByDate']);
+                    return true;
                 })
             )
             ->willReturn('html');
@@ -242,8 +243,11 @@ class StatusHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $vars) use ($lpa) {
-                    return isset($vars['lpa']) && $vars['lpa']->id === $lpa->id;
+                $this->callback(function (array $vars) use ($lpa): bool {
+                    $this->assertArrayHasKey('lpa', $vars);
+                    $this->assertNotNull($vars['lpa']);
+                    $this->assertSame($lpa->id, $vars['lpa']->id);
+                    return true;
                 })
             )
             ->willReturn('html');
@@ -260,8 +264,11 @@ class StatusHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $vars) {
-                    return isset($vars['status']) && $vars['status'] === 'checking';
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('status', $vars);
+                    $this->assertNotNull($vars['status']);
+                    $this->assertSame('checking', $vars['status']);
+                    return true;
                 })
             )
             ->willReturn('html');
@@ -300,8 +307,11 @@ class StatusHandlerTest extends TestCase
             ->method('render')
             ->with(
                 $this->anything(),
-                $this->callback(function (array $vars) {
-                    return isset($vars['returnUnpaid']) && $vars['returnUnpaid'] === true;
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('returnUnpaid', $vars);
+                    $this->assertNotNull($vars['returnUnpaid']);
+                    $this->assertTrue($vars['returnUnpaid']);
+                    return true;
                 })
             )
             ->willReturn('html');

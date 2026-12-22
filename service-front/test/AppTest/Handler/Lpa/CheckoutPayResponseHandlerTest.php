@@ -32,15 +32,12 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class CheckoutPayResponseHandlerTest extends TestCase
+final class CheckoutPayResponseHandlerTest extends TestCase
 {
     private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private PaymentCommunication&MockObject $paymentCommunication;
     private GovPayClient&MockObject $paymentClient;
     private UrlHelper&MockObject $urlHelper;
     private TemplateRendererInterface&MockObject $renderer;
-    private LoggerInterface&MockObject $logger;
     private CheckoutHelper&MockObject $checkoutHelper;
     private CardPayments&MockObject $cardPayments;
     private MetricsLogger&MockObject $metricsLogger;
@@ -49,24 +46,21 @@ class CheckoutPayResponseHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->formElementManager    = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->paymentCommunication  = $this->createMock(PaymentCommunication::class);
         $this->paymentClient         = $this->createMock(GovPayClient::class);
         $this->urlHelper             = $this->createMock(UrlHelper::class);
         $this->renderer              = $this->createMock(TemplateRendererInterface::class);
-        $this->logger                = $this->createMock(LoggerInterface::class);
         $this->checkoutHelper        = $this->createMock(CheckoutHelper::class);
         $this->cardPayments          = $this->createMock(CardPayments::class);
         $this->metricsLogger         = $this->createMock(MetricsLogger::class);
 
         $this->handler = new CheckoutPayResponseHandler(
             $this->formElementManager,
-            $this->lpaApplicationService,
-            $this->paymentCommunication,
+            $this->createStub(LpaApplicationService::class),
+            $this->createStub(PaymentCommunication::class),
             $this->paymentClient,
             $this->urlHelper,
             $this->renderer,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
             $this->cardPayments,
             $this->checkoutHelper,
             $this->metricsLogger,

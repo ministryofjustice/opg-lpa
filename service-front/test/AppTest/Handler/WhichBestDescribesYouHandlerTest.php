@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class WhichBestDescribesYouHandlerTest extends TestCase
+final class WhichBestDescribesYouHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -104,7 +104,11 @@ class WhichBestDescribesYouHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/which-best-describes-you.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>question</html>');
 
@@ -139,7 +143,10 @@ class WhichBestDescribesYouHandlerTest extends TestCase
      */
     public static function userTypeProvider(): array
     {
-        return ['lay' => ['lay'], 'professional' => ['professional']];
+        return [
+            'lay' => ['lay'],
+            'professional' => ['professional'],
+        ];
     }
 
     #[DataProvider('userTypeProvider')]

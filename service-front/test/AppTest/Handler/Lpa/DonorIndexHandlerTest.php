@@ -19,7 +19,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class DonorIndexHandlerTest extends TestCase
+final class DonorIndexHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private UrlHelper&MockObject $urlHelper;
@@ -84,9 +84,10 @@ class DonorIndexHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/donor/index.twig',
                 $this->callback(function (array $vars): bool {
-                    return $vars['addUrl'] === '/lpa/91333263035/donor/add'
-                        && $vars['editUrl'] === null
-                        && $vars['nextUrl'] === null;
+                    $this->assertSame('/lpa/91333263035/donor/add', $vars['addUrl']);
+                    $this->assertNull($vars['editUrl']);
+                    $this->assertNull($vars['nextUrl']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
@@ -94,7 +95,7 @@ class DonorIndexHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest($lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals('rendered-html', $response->getBody()->__toString());
+        $this->assertSame('rendered-html', $response->getBody()->__toString());
     }
 
     public function testIndexWithDonorRendersWithAllUrls(): void
@@ -116,9 +117,10 @@ class DonorIndexHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/donor/index.twig',
                 $this->callback(function (array $vars): bool {
-                    return $vars['addUrl'] === '/lpa/91333263035/donor/add'
-                        && $vars['editUrl'] === '/lpa/91333263035/donor/edit'
-                        && $vars['nextUrl'] === '/lpa/91333263035/when-lpa-starts';
+                    $this->assertSame('/lpa/91333263035/donor/add', $vars['addUrl']);
+                    $this->assertSame('/lpa/91333263035/donor/edit', $vars['editUrl']);
+                    $this->assertSame('/lpa/91333263035/when-lpa-starts', $vars['nextUrl']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');

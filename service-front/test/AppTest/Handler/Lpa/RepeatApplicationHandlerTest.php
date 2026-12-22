@@ -25,12 +25,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class RepeatApplicationHandlerTest extends TestCase
+final class RepeatApplicationHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private Metadata&MockObject $metadata;
@@ -40,19 +39,19 @@ class RepeatApplicationHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->metadata = $this->createMock(Metadata::class);
         $this->form = $this->createMock(RepeatApplicationForm::class);
 
-        $this->formElementManager
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
         $this->handler = new RepeatApplicationHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
             $this->metadata,
@@ -118,7 +117,7 @@ class RepeatApplicationHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testWithMetadataAndNoRepeatCaseBindsIsNew(): void
@@ -169,8 +168,11 @@ class RepeatApplicationHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/repeat-application/index.twig',
                 $this->callback(function (array $params): bool {
-                    return isset($params['form'])
-                        && isset($params['lpa']);
+                    $this->assertArrayHasKey('form', $params);
+                    $this->assertNotNull($params['form']);
+                    $this->assertArrayHasKey('lpa', $params);
+                    $this->assertNotNull($params['lpa']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
@@ -415,8 +417,8 @@ class RepeatApplicationHandlerTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->callback(function (Payment $payment): bool {
-                    // Repeat application fee = half of 92 = 46
-                    return $payment->amount == 46;
+                    $this->assertEquals(46, $payment->amount);
+                    return true;
                 })
             )
             ->willReturn(true);
@@ -473,8 +475,8 @@ class RepeatApplicationHandlerTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->callback(function (Payment $payment): bool {
-                    // Full fee = 92
-                    return $payment->amount == 92;
+                    $this->assertEquals(92, $payment->amount);
+                    return true;
                 })
             )
             ->willReturn(true);
@@ -509,7 +511,7 @@ class RepeatApplicationHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(false);
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
 
         $request = (new ServerRequest())
             ->withMethod('POST')

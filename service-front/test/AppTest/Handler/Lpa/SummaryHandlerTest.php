@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SummaryHandlerTest extends TestCase
+final class SummaryHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private SummaryHandler $handler;
@@ -64,9 +64,10 @@ class SummaryHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/summary/index.twig',
                 $this->callback(function (array $params): bool {
-                    return $params['returnRoute'] === 'lpa/applicant'
-                        && array_key_exists('fullFee', $params)
-                        && array_key_exists('lowIncomeFee', $params);
+                    $this->assertSame('lpa/applicant', $params['returnRoute']);
+                    $this->assertArrayHasKey('fullFee', $params);
+                    $this->assertArrayHasKey('lowIncomeFee', $params);
+                    return true;
                 })
             )
             ->willReturn('summary page');
@@ -74,8 +75,8 @@ class SummaryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest($lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
-        $this->assertEquals('summary page', (string) $response->getBody());
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('summary page', (string) $response->getBody());
     }
 
     public function testHandleUsesReturnRouteFromQueryParam(): void
@@ -88,7 +89,8 @@ class SummaryHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/summary/index.twig',
                 $this->callback(function (array $params): bool {
-                    return $params['returnRoute'] === 'lpa/donor';
+                    $this->assertSame('lpa/donor', $params['returnRoute']);
+                    return true;
                 })
             )
             ->willReturn('summary page');
@@ -115,8 +117,9 @@ class SummaryHandlerTest extends TestCase
                 'application/authenticated/lpa/summary/index.twig',
                 $this->callback(
                     function (array $params) use ($expectedFullFee, $expectedLowIncomeFee): bool {
-                        return $params['fullFee'] === $expectedFullFee
-                            && $params['lowIncomeFee'] === $expectedLowIncomeFee;
+                        $this->assertSame($expectedFullFee, $params['fullFee']);
+                        $this->assertSame($expectedLowIncomeFee, $params['lowIncomeFee']);
+                        return true;
                     }
                 )
             )
@@ -154,10 +157,11 @@ class SummaryHandlerTest extends TestCase
             ->with(
                 'application/authenticated/lpa/summary/index.twig',
                 $this->callback(function (array $params) use ($lpa, $user): bool {
-                    return $params['signedInUser'] === $user
-                        && $params['secondsUntilSessionExpires'] === 1800
-                        && $params['lpa'] === $lpa
-                        && $params['currentRouteName'] === 'lpa/summary';
+                    $this->assertSame($user, $params['signedInUser']);
+                    $this->assertSame(1800, $params['secondsUntilSessionExpires']);
+                    $this->assertSame($lpa, $params['lpa']);
+                    $this->assertSame('lpa/summary', $params['currentRouteName']);
+                    return true;
                 })
             )
             ->willReturn('summary page');

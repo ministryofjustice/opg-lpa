@@ -14,7 +14,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class CookiesHandlerTest extends TestCase
+final class CookiesHandlerTest extends TestCase
 {
     private const string SESSION_COOKIE_NAME = 'lpaTest';
 
@@ -56,7 +56,7 @@ class CookiesHandlerTest extends TestCase
         $response = $handler->handle(new ServerRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testSetsUsageCookiesRadioToYesFromCookiePolicy(): void

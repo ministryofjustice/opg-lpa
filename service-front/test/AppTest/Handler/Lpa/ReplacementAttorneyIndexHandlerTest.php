@@ -19,35 +19,33 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ReplacementAttorneyIndexHandlerTest extends TestCase
+final class ReplacementAttorneyIndexHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private UrlHelper&MockObject $urlHelper;
     private Metadata&MockObject $metadata;
     /** @var \App\Form\Lpa\BlankMainFlowForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private ReplacementAttorneyIndexHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
         $this->metadata = $this->createMock(Metadata::class);
         $this->form = $this->createMock(\App\Form\Lpa\BlankMainFlowForm::class);
 
-        $this->formElementManager->method('get')->willReturn($this->form);
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) => '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
+        $formElementManager->method('get')->willReturn($this->form);
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string => '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
         $this->handler = new ReplacementAttorneyIndexHandler(
             $this->renderer,
-            $this->formElementManager,
-            $this->urlHelper,
+            $formElementManager,
+            $urlHelper,
             $this->metadata,
         );
     }
@@ -86,7 +84,12 @@ class ReplacementAttorneyIndexHandlerTest extends TestCase
         $this->renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/index.twig',
-                $this->callback(fn(array $vars) => $vars['attorneys'] === [] && isset($vars['form']))
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame([], $vars['attorneys']);
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    return true;
+                })
             )
             ->willReturn('html');
 

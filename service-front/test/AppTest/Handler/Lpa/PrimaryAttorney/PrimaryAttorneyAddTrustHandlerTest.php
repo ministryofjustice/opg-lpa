@@ -26,33 +26,32 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class PrimaryAttorneyAddTrustHandlerTest extends TestCase
+final class PrimaryAttorneyAddTrustHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
     private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private ApplicantService&MockObject $applicantService;
     private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
     /** @var \App\Form\Lpa\TrustCorporationForm&MockObject */
-    private $form;
+    private \PHPUnit\Framework\MockObject\MockObject $form;
     private PrimaryAttorneyAddTrustHandler $handler;
 
     protected function setUp(): void
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $formElementManager = $this->createMock(FormElementManager::class);
         $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->applicantService = $this->createMock(ApplicantService::class);
         $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
         $this->form = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
 
-        $this->formElementManager->method('get')->willReturn($this->form);
+        $formElementManager->method('get')->willReturn($this->form);
 
         $this->handler = new PrimaryAttorneyAddTrustHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
             $this->applicantService,
@@ -142,7 +141,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testGetRedirectsToAddWhenHwLpa(): void

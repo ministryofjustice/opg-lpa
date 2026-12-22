@@ -11,7 +11,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class FeedbackThanksHandlerTest extends TestCase
+final class FeedbackThanksHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
 
@@ -37,7 +37,7 @@ class FeedbackThanksHandlerTest extends TestCase
         $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testDefaultsReturnTargetToHomeWhenMissing(): void

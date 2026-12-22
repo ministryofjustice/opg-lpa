@@ -24,13 +24,12 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class PeopleToNotifyHandlerTest extends TestCase
+final class PeopleToNotifyHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
     private TemplateRendererInterface&MockObject $renderer;
     private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
     private UrlHelper&MockObject $urlHelper;
     private Metadata&MockObject $metadata;
     private PeopleToNotifyHandler $handler;
@@ -39,14 +38,13 @@ class PeopleToNotifyHandlerTest extends TestCase
     {
         $this->renderer = $this->createMock(TemplateRendererInterface::class);
         $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
         $this->urlHelper = $this->createMock(UrlHelper::class);
         $this->metadata = $this->createMock(Metadata::class);
 
         $this->handler = new PeopleToNotifyHandler(
             $this->renderer,
             $this->formElementManager,
-            $this->lpaApplicationService,
+            $this->createStub(LpaApplicationService::class),
             $this->urlHelper,
             $this->metadata,
         );
@@ -96,7 +94,7 @@ class PeopleToNotifyHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(0);
 
-        $form = $this->createMock(\Laminas\Form\FormInterface::class);
+        $form = $this->createStub(\Laminas\Form\FormInterface::class);
         $this->formElementManager->method('get')->willReturn($form);
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/people-to-notify/add');
         $this->renderer->method('render')->willReturn('<html>index</html>');
@@ -111,7 +109,7 @@ class PeopleToNotifyHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(3);
 
-        $form = $this->createMock(\Laminas\Form\FormInterface::class);
+        $form = $this->createStub(\Laminas\Form\FormInterface::class);
         $this->formElementManager->method('get')->willReturn($form);
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('<html>index</html>');

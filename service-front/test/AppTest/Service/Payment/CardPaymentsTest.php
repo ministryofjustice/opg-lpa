@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class CardPaymentsTest extends TestCase
+final class CardPaymentsTest extends TestCase
 {
     private const string GATEWAY_REFERENCE = '9aphnjaet2k20e31ue3272m28i';
     private const int IF_MATCH_VERSION = 5;

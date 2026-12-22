@@ -29,7 +29,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class CheckoutHelperTest extends TestCase
+final class CheckoutHelperTest extends TestCase
 {
     private const int IF_MATCH_VERSION = 5;
 
@@ -108,21 +108,22 @@ class CheckoutHelperTest extends TestCase
         $this->lpaApplicationService->expects($twice)
             ->method('setPayment')
             ->willReturnCallback(
-                function (Lpa $_lpa, Payment $_payment, int $_version) use ($twice, $lpa) {
+                function (Lpa $_lpa, Payment $_payment, int $_version) use ($twice, $lpa): bool {
                     /** @psalm-suppress InternalMethod */
                     switch ($twice->numberOfInvocations()) {
                         case 1:
                             $this->assertEquals($lpa, $_lpa);
                             $this->assertNull($_payment->getGatewayReference());
-                            $this->assertEquals(self::IF_MATCH_VERSION, $_version);
+                            $this->assertSame(self::IF_MATCH_VERSION, $_version);
                             return true;
 
                         case 2:
                             $this->assertEquals($lpa, $_lpa);
                             $this->assertNull($_payment->getGatewayReference());
-                            $this->assertEquals(self::IF_MATCH_VERSION + 1, $_version);
+                            $this->assertSame(self::IF_MATCH_VERSION + 1, $_version);
                             return true;
                     }
+                    return false;
                 }
             );
 
@@ -453,7 +454,7 @@ class CheckoutHelperTest extends TestCase
         $response = $this->helper->confirmAndPayByCard($lpa, $this->createRequest($lpa), self::IF_MATCH_VERSION);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('https://pay.gov.uk/existing', $response->getHeaderLine('location'));
+        $this->assertSame('https://pay.gov.uk/existing', $response->getHeaderLine('location'));
     }
 
     public function testConfirmAndPayByCardFinishedUnsuccessfulPaymentCreatesNewPayment(): void
@@ -483,7 +484,7 @@ class CheckoutHelperTest extends TestCase
         $response = $this->helper->confirmAndPayByCard($lpa, $this->createRequest($lpa), self::IF_MATCH_VERSION);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('https://pay.gov.uk/new', $response->getHeaderLine('location'));
+        $this->assertSame('https://pay.gov.uk/new', $response->getHeaderLine('location'));
     }
 
     public function testConfirmAndPayNothingThrowsWhenAmountIsNonZero(): void

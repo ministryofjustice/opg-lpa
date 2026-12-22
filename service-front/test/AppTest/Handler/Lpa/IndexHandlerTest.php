@@ -18,24 +18,23 @@ use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class IndexHandlerTest extends TestCase
+final class IndexHandlerTest extends TestCase
 {
     private Metadata&MockObject $metadata;
-    private UrlHelper&MockObject $urlHelper;
     private IndexHandler $handler;
 
     protected function setUp(): void
     {
         $this->metadata = $this->createMock(Metadata::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $urlHelper = $this->createMock(UrlHelper::class);
 
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) => '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string => '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
         $this->handler = new IndexHandler(
             $this->metadata,
-            $this->urlHelper,
+            $urlHelper,
         );
     }
 
