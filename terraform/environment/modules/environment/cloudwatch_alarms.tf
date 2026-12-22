@@ -541,7 +541,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_readthroughput_anomaly" {
   }
 }
 
-resource "aws_cloudwatch_alarm_mute_rule" "rds_readthroughput_anomaly_10am_scheduled_jobs" {
+resource "aws_cloudwatch_alarm_mute_rule" "rds_throughput_anomaly_10am_scheduled_jobs" {
   count = var.environment.cloudwatch_alarms.rds_throughput_anomaly_alarms_enabled ? 1 : 0
   name  = "mute for account cleanup and deletion log cleanup"
   rule {
@@ -551,7 +551,10 @@ resource "aws_cloudwatch_alarm_mute_rule" "rds_readthroughput_anomaly_10am_sched
     }
   }
   mute_targets {
-    alarm_names = [aws_cloudwatch_metric_alarm.rds_readthroughput_anomaly[0].alarm_name]
+    alarm_names = [
+      aws_cloudwatch_metric_alarm.rds_readthroughput_anomaly[0].alarm_name,
+      aws_cloudwatch_metric_alarm.rds_writethroughput_anomaly[0].alarm_name,
+    ]
   }
 }
 
