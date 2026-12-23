@@ -1,0 +1,10 @@
+[project]
+name = "mlpa-lockdown"
+version = "0.1.0"
+requires-python = "==3.14.9"
+dependencies = [
+    "boto3[crt]==1.43.107",
+]
+
+[tool.uv]
+package = false
