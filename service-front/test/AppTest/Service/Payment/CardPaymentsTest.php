@@ -16,34 +16,43 @@ use MakeShared\GovPay\Response\Payment as GovPayPayment;
 use MakeSharedTest\DataModel\FixturesData;
 use MakeShared\Logging\MetricsLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class CardPaymentsTest extends TestCase
+final class CardPaymentsTest extends TestCase
 {
     private const string GATEWAY_REFERENCE = '9aphnjaet2k20e31ue3272m28i';
     private const int IF_MATCH_VERSION = 5;
 
-    private MockObject&GovPayClient $paymentClient;
-    private MockObject&LpaApplicationService $lpaApplicationService;
-    private MockObject&LoggerInterface $logger;
-    private MockObject&MetricsLogger $metricsLogger;
+    private Stub&GovPayClient $paymentClient;
+    private Stub&LpaApplicationService $lpaApplicationService;
+    private Stub&LoggerInterface $logger;
+    private Stub&MetricsLogger $metricsLogger;
     private CardPayments $cardPayments;
 
     protected function setUp(): void
     {
-        $this->paymentClient         = $this->createMock(GovPayClient::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->logger                = $this->createMock(LoggerInterface::class);
-        $this->metricsLogger         = $this->createMock(MetricsLogger::class);
+        $this->paymentClient         = $this->createStub(GovPayClient::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->logger                = $this->createStub(LoggerInterface::class);
+        $this->metricsLogger         = $this->createStub(MetricsLogger::class);
 
-        $this->cardPayments = new CardPayments(
-            $this->paymentClient,
-            $this->lpaApplicationService,
-            $this->logger,
-            $this->metricsLogger,
+        $this->cardPayments = $this->buildCardPayments();
+    }
+
+    private function buildCardPayments(
+        ?GovPayClient $paymentClient = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?LoggerInterface $logger = null,
+        ?MetricsLogger $metricsLogger = null
+    ): CardPayments {
+        return new CardPayments(
+            $paymentClient ?? $this->paymentClient,
+            $lpaApplicationService ?? $this->lpaApplicationService,
+            $logger ?? $this->logger,
+            $metricsLogger ?? $this->metricsLogger,
         );
     }
 
@@ -161,29 +170,36 @@ class CardPaymentsTest extends TestCase
 
     public function testNoGovPayCallIsMadeWhenTheLpaIsNotStranded(): void
     {
+        $paymentClient = $this->createMock(GovPayClient::class);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $cardPayments = $this->buildCardPayments(paymentClient: $paymentClient, lpaApplicationService: $lpaApplicationService);
         $lpa = $this->makeStrandedLpa();
         $lpa->getPayment()->setDate(new DateTime());
 
-        $this->paymentClient->expects($this->never())->method('getPayment');
-        $this->lpaApplicationService->expects($this->never())->method('updateApplication');
+        $paymentClient->expects($this->never())->method('getPayment');
+        $lpaApplicationService->expects($this->never())->method('updateApplication');
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertFalse($ok);
         $this->assertEquals(self::IF_MATCH_VERSION, $newVersion);
     }
 
     public function testSuccessfulPaymentIsRecordedAndReported(): void
     {
+        $paymentClient = $this->createMock(GovPayClient::class);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $cardPayments = $this->buildCardPayments(paymentClient: $paymentClient, lpaApplicationService: $lpaApplicationService, logger: $logger);
         $lpa = $this->makeStrandedLpa();
 
-        $this->paymentClient->expects($this->once())
+        $paymentClient->expects($this->once())
             ->method('getPayment')
             ->with(self::GATEWAY_REFERENCE)
             ->willReturn($this->makeSuccessfulGovPayPayment());
 
         $recorded = null;
 
-        $this->lpaApplicationService->expects($this->once())
+        $lpaApplicationService->expects($this->once())
             ->method('updateApplication')
             ->with(
                 $lpa->getId(),
@@ -194,11 +210,11 @@ class CardPaymentsTest extends TestCase
             )
             ->willReturn($lpa);
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with($this->stringContains('recorded a completed GOV.UK Pay payment'));
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertTrue($ok);
         $this->assertEquals(self::IF_MATCH_VERSION + 1, $newVersion);
 
@@ -214,14 +230,17 @@ class CardPaymentsTest extends TestCase
 
     public function testNothingIsRecordedWhenGovPayHasNoRecordOfThePayment(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $cardPayments = $this->buildCardPayments(lpaApplicationService: $lpaApplicationService, logger: $logger);
         $lpa = $this->makeStrandedLpa();
 
         $this->paymentClient->method('getPayment')->willReturn(null);
 
-        $this->lpaApplicationService->expects($this->never())->method('updateApplication');
-        $this->logger->expects($this->never())->method('warning');
+        $lpaApplicationService->expects($this->never())->method('updateApplication');
+        $logger->expects($this->never())->method('warning');
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertFalse($ok);
         $this->assertEquals(self::IF_MATCH_VERSION, $newVersion);
         $this->assertNull($lpa->getPayment()->getDate());
@@ -244,6 +263,9 @@ class CardPaymentsTest extends TestCase
     #[DataProvider('unsuccessfulStatusProvider')]
     public function testNothingIsRecordedWhenThePaymentDidNotSucceed(string $status, bool $finished): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $cardPayments = $this->buildCardPayments(lpaApplicationService: $lpaApplicationService, logger: $logger);
         $lpa = $this->makeStrandedLpa();
 
         $this->paymentClient->method('getPayment')->willReturn($this->makeGovPayPayment([
@@ -251,10 +273,10 @@ class CardPaymentsTest extends TestCase
             'state'      => ['status' => $status, 'finished' => $finished],
         ]));
 
-        $this->lpaApplicationService->expects($this->never())->method('updateApplication');
-        $this->logger->expects($this->never())->method('warning');
+        $lpaApplicationService->expects($this->never())->method('updateApplication');
+        $logger->expects($this->never())->method('warning');
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertFalse($ok);
         $this->assertEquals(self::IF_MATCH_VERSION, $newVersion);
         $this->assertNull($lpa->getPayment()->getMethod());
@@ -263,6 +285,9 @@ class CardPaymentsTest extends TestCase
 
     public function testAPaymentWithNoReferenceIsNotRecorded(): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $cardPayments = $this->buildCardPayments(lpaApplicationService: $lpaApplicationService, logger: $logger);
         $lpa = $this->makeStrandedLpa();
 
         $this->paymentClient->method('getPayment')->willReturn($this->makeGovPayPayment([
@@ -271,13 +296,13 @@ class CardPaymentsTest extends TestCase
             'state'      => ['status' => 'success', 'finished' => true],
         ]));
 
-        $this->lpaApplicationService->expects($this->never())->method('updateApplication');
+        $lpaApplicationService->expects($this->never())->method('updateApplication');
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with($this->stringContains('carries no reference'));
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertFalse($ok);
         $this->assertEquals(self::IF_MATCH_VERSION, $newVersion);
         $this->assertNull($lpa->getPayment()->getMethod());
@@ -298,17 +323,20 @@ class CardPaymentsTest extends TestCase
     #[DataProvider('govPayFailureProvider')]
     public function testAGovPayFailureLeavesTheLpaUntouched(\Throwable $thrown): void
     {
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $cardPayments = $this->buildCardPayments(lpaApplicationService: $lpaApplicationService, logger: $logger);
         $lpa = $this->makeStrandedLpa();
 
         $this->paymentClient->method('getPayment')->willThrowException($thrown);
 
-        $this->lpaApplicationService->expects($this->never())->method('updateApplication');
+        $lpaApplicationService->expects($this->never())->method('updateApplication');
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('warning')
             ->with($this->stringContains('Payment recovery'));
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertEquals(self::IF_MATCH_VERSION, $newVersion);
         $this->assertFalse($ok);
         $this->assertNull($lpa->getPayment()->getDate());
@@ -316,31 +344,35 @@ class CardPaymentsTest extends TestCase
 
     public function testAFailedApiUpdateIsReportedAsCriticalAndDoesNotCompleteCheckout(): void
     {
+        $logger = $this->createMock(LoggerInterface::class);
+        $cardPayments = $this->buildCardPayments(logger: $logger);
         $lpa = $this->makeStrandedLpa();
 
         $this->paymentClient->method('getPayment')->willReturn($this->makeSuccessfulGovPayPayment());
         $this->lpaApplicationService->method('updateApplication')->willReturn(false);
 
-        $this->logger->expects($this->once())
+        $logger->expects($this->once())
             ->method('critical')
             ->with($this->stringContains('PAYMENT RECORDING FAILED'));
 
-        $this->logger->expects($this->never())->method('warning');
+        $logger->expects($this->never())->method('warning');
 
-        [$newVersion, $ok] = $this->cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
+        [$newVersion, $ok] = $cardPayments->recoverCompletedPayment($lpa, self::IF_MATCH_VERSION);
         $this->assertEquals(self::IF_MATCH_VERSION, $newVersion);
         $this->assertFalse($ok);
     }
 
     public function testRecordSuccessfulPayment(): void
     {
+        $metricsLogger = $this->createMock(MetricsLogger::class);
+        $cardPayments = $this->buildCardPayments(metricsLogger: $metricsLogger);
         $lpa = $this->makeStrandedLpa();
 
-        $this->metricsLogger->expects($this->never())->method('paymentMismatchAmount');
+        $metricsLogger->expects($this->never())->method('paymentMismatchAmount');
 
         $this->lpaApplicationService->method('updateApplication')->willReturn($lpa);
 
-        $this->assertTrue($this->cardPayments->recordSuccessfulPayment(
+        $this->assertTrue($cardPayments->recordSuccessfulPayment(
             $lpa,
             $this->makeSuccessfulGovPayPayment(),
             self::IF_MATCH_VERSION,
@@ -353,15 +385,17 @@ class CardPaymentsTest extends TestCase
 
     public function testRecordSuccessfulPaymentWhenChanged(): void
     {
+        $metricsLogger = $this->createMock(MetricsLogger::class);
+        $cardPayments = $this->buildCardPayments(metricsLogger: $metricsLogger);
         $lpa = $this->makeStrandedLpa();
 
-        $this->metricsLogger->expects($this->once())
+        $metricsLogger->expects($this->once())
             ->method('paymentMismatchAmount')
             ->with($lpa->getId());
 
         $this->lpaApplicationService->method('updateApplication')->willReturn($lpa);
 
-        $this->assertTrue($this->cardPayments->recordSuccessfulPayment(
+        $this->assertTrue($cardPayments->recordSuccessfulPayment(
             $lpa,
             $this->makeSuccessfulGovPayPayment(amount: 4600),
             self::IF_MATCH_VERSION,

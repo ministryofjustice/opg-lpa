@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class HomeHandlerTest extends TestCase
+final class HomeHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
 
@@ -42,8 +42,11 @@ class HomeHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/general/home/index.twig',
-                $this->callback(fn($params) => $params['isTimeout'] === $isTimeout
-                    && $params['isInternalSystemError'] === $isInternalSystemError)
+                $this->callback(function ($params) use ($isTimeout, $isInternalSystemError): bool {
+                    $this->assertSame($isTimeout, $params['isTimeout']);
+                    $this->assertSame($isInternalSystemError, $params['isInternalSystemError']);
+                    return true;
+                })
             )
             ->willReturn('<html>home</html>');
 

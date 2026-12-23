@@ -9,19 +9,29 @@ use App\Authentication\AuthenticationService;
 use App\Storage\MezzioSessionStorage;
 use App\Model\Service\Authentication\Identity\User;
 use Laminas\Authentication\Result;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class AuthenticationServiceTest extends TestCase
 {
-    private LpaAuthAdapter&MockObject $adapter;
-    private MezzioSessionStorage&MockObject $storage;
+    private LpaAuthAdapter&Stub $adapter;
+    private MezzioSessionStorage&Stub $storage;
     private AuthenticationService $service;
 
     protected function setUp(): void
     {
-        $this->adapter = $this->createMock(LpaAuthAdapter::class);
-        $this->storage = $this->createMock(MezzioSessionStorage::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->adapter = in_array('adapter', $mocks, true)
+            ? $this->createMock(LpaAuthAdapter::class)
+            : $this->createStub(LpaAuthAdapter::class);
+        $this->storage = in_array('storage', $mocks, true)
+            ? $this->createMock(MezzioSessionStorage::class)
+            : $this->createStub(MezzioSessionStorage::class);
 
         $this->service = new AuthenticationService($this->adapter);
         $this->service->setStorage($this->storage);
@@ -29,6 +39,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testSetEmailDelegatesToAdapter(): void
     {
+        $this->buildFixtures(['adapter']);
         $this->adapter->expects($this->once())
             ->method('setEmail')
             ->with('test@example.com');
@@ -40,6 +51,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testSetPasswordDelegatesToAdapter(): void
     {
+        $this->buildFixtures(['adapter']);
         $this->adapter->expects($this->once())
             ->method('setPassword')
             ->with('secret');
@@ -51,7 +63,8 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testAuthenticateWritesIdentityToStorageOnSuccess(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['storage']);
+        $identity = $this->createStub(User::class);
         $authResult = new Result(Result::SUCCESS, $identity);
 
         $this->adapter->method('authenticate')->willReturn($authResult);
@@ -68,6 +81,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testAuthenticateDoesNotWriteStorageOnFailure(): void
     {
+        $this->buildFixtures(['storage']);
         $authResult = new Result(Result::FAILURE_CREDENTIAL_INVALID, null);
 
         $this->adapter->method('authenticate')->willReturn($authResult);
@@ -81,7 +95,8 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testVerifyReturnsTrueAndPersistsIdentityOnSuccess(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['adapter', 'storage']);
+        $identity = $this->createStub(User::class);
         $authResult = new Result(Result::SUCCESS, $identity);
 
         $this->adapter->expects($this->once())
@@ -97,6 +112,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testVerifyReturnsFalseAndDoesNotWriteStorageOnFailure(): void
     {
+        $this->buildFixtures(['adapter', 'storage']);
         $authResult = new Result(Result::FAILURE_CREDENTIAL_INVALID, null);
 
         $this->adapter->expects($this->once())
@@ -110,7 +126,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testGetIdentityReadsFromStorage(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
 
         $this->storage->method('read')->willReturn($identity);
 
@@ -134,7 +150,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testHasIdentityReturnsTrueWhenIdentityPresent(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $this->storage->method('read')->willReturn($identity);
 
         $this->assertTrue($this->service->hasIdentity());
@@ -149,6 +165,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testClearIdentityDelegatesToStorage(): void
     {
+        $this->buildFixtures(['storage']);
         $this->storage->expects($this->once())->method('clear');
 
         $this->service->clearIdentity();
@@ -156,7 +173,8 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testGetSessionExpiryReturnsRemainingSeconds(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['adapter']);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('abc123');
 
         $this->storage->method('read')->willReturn($identity);
@@ -178,7 +196,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testGetSessionExpiryReturnsNullWhenTokenEmpty(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('');
 
         $this->storage->method('read')->willReturn($identity);
@@ -188,7 +206,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testGetSessionExpiryReturnsNullWhenAdapterReturnsInvalid(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('abc123');
 
         $this->storage->method('read')->willReturn($identity);
@@ -199,7 +217,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testGetSessionExpiryReturnsNullWhenAdapterReturnsUnexpected(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('abc123');
 
         $this->storage->method('read')->willReturn($identity);
@@ -210,7 +228,8 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testSetSessionExpiryReturnsRemainingSeconds(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['adapter']);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('abc123');
 
         $this->storage->method('read')->willReturn($identity);
@@ -225,7 +244,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testSetSessionExpiryReturnsNullWhenNoToken(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('');
 
         $this->storage->method('read')->willReturn($identity);
@@ -235,7 +254,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testSetSessionExpiryReturnsNullWhenAdapterFails(): void
     {
-        $identity = $this->createMock(User::class);
+        $identity = $this->createStub(User::class);
         $identity->method('token')->willReturn('abc123');
 
         $this->storage->method('read')->willReturn($identity);
@@ -246,6 +265,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testRefreshSharedSpaceIdUpdatesIdentityAndPersistsToStorage(): void
     {
+        $this->buildFixtures(['storage']);
         $identity = $this->createMock(User::class);
 
         $this->storage->method('read')->willReturn($identity);
@@ -263,6 +283,7 @@ final class AuthenticationServiceTest extends TestCase
 
     public function testRefreshSharedSpaceIdDoesNothingWhenNoIdentity(): void
     {
+        $this->buildFixtures(['storage']);
         $this->storage->method('read')->willReturn(null);
 
         $this->storage->expects($this->never())->method('write');

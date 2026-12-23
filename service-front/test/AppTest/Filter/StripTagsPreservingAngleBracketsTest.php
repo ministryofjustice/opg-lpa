@@ -61,16 +61,16 @@ final class StripTagsPreservingAngleBracketsTest extends TestCase
     public function testScriptTagsAreStripped(): void
     {
         $result = $this->filter->filter('<script>alert("xss")</script>text');
-        $this->assertStringNotContainsString('<script>', $result);
-        $this->assertStringNotContainsString('alert(', $result);
-        $this->assertStringContainsString('text', $result);
+        $this->assertStringNotContainsString('<script>', (string) $result);
+        $this->assertStringNotContainsString('alert(', (string) $result);
+        $this->assertStringContainsString('text', (string) $result);
     }
 
     public function testXssOnEventHandlerIsRemoved(): void
     {
         $result = $this->filter->filter('<img src="x" onerror="alert(1)">');
-        $this->assertStringNotContainsString('onerror', $result);
-        $this->assertStringNotContainsString('alert', $result);
+        $this->assertStringNotContainsString('onerror', (string) $result);
+        $this->assertStringNotContainsString('alert', (string) $result);
     }
 
     public function testLoneOpenAngleBracketIsPreserved(): void
@@ -119,8 +119,8 @@ final class StripTagsPreservingAngleBracketsTest extends TestCase
     {
         // Ampersand should survive (it won't be decoded to &amp; since it's plain text)
         $result = $this->filter->filter('Tom & Jerry');
-        $this->assertStringContainsString('Tom', $result);
-        $this->assertStringContainsString('Jerry', $result);
+        $this->assertStringContainsString('Tom', (string) $result);
+        $this->assertStringContainsString('Jerry', (string) $result);
     }
 
     public function testMixedHtmlAndTextContent(): void
@@ -132,8 +132,8 @@ final class StripTagsPreservingAngleBracketsTest extends TestCase
     public function testCommentTagsAreStripped(): void
     {
         $result = $this->filter->filter('text<!-- comment -->more');
-        $this->assertStringNotContainsString('<!--', $result);
-        $this->assertStringContainsString('text', $result);
-        $this->assertStringContainsString('more', $result);
+        $this->assertStringNotContainsString('<!--', (string) $result);
+        $this->assertStringContainsString('text', (string) $result);
+        $this->assertStringContainsString('more', (string) $result);
     }
 }

@@ -9,18 +9,18 @@ use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\ServerRequest;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class DateCheckValidHandlerTest extends TestCase
+final class DateCheckValidHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
+    private TemplateRendererInterface&Stub $renderer;
     private DateCheckValidHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->handler = new DateCheckValidHandler($this->renderer);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->handler  = new DateCheckValidHandler($this->renderer);
     }
 
     private function createRequest(array $queryParams = []): ServerRequest
@@ -36,7 +36,7 @@ class DateCheckValidHandlerTest extends TestCase
     public static function returnRouteProvider(): array
     {
         return [
-            'with return-route query param' => [
+            'with return-route query param'              => [
                 ['return-route' => 'lpa/complete'],
                 'lpa/complete',
             ],
@@ -52,18 +52,20 @@ class DateCheckValidHandlerTest extends TestCase
         array $queryParams,
         string $expectedReturnRoute,
     ): void {
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/date-check/valid.twig',
-                $this->callback(function (array $vars) use ($expectedReturnRoute) {
-                    return $vars['returnRoute'] === $expectedReturnRoute;
+                $this->callback(function (array $vars) use ($expectedReturnRoute): bool {
+                    $this->assertSame($expectedReturnRoute, $vars['returnRoute']);
+                    return true;
                 })
             )
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest($queryParams));
+        $response = (new DateCheckValidHandler($renderer))->handle($this->createRequest($queryParams));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

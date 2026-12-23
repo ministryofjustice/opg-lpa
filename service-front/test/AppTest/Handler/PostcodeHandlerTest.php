@@ -9,20 +9,21 @@ use App\Service\AddressLookup\OrdnanceSurvey;
 use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class PostcodeHandlerTest extends TestCase
+final class PostcodeHandlerTest extends TestCase
 {
     private OrdnanceSurvey&MockObject $addressLookup;
-    private LoggerInterface&MockObject $logger;
+    private LoggerInterface&Stub $logger;
     private PostcodeHandler $handler;
 
     protected function setUp(): void
     {
         $this->addressLookup = $this->createMock(OrdnanceSurvey::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->logger = $this->createStub(LoggerInterface::class);
 
         $this->handler = new PostcodeHandler($this->addressLookup, $this->logger);
     }
@@ -98,12 +99,14 @@ class PostcodeHandlerTest extends TestCase
             ->with('SW1A 1AA')
             ->willThrowException($exception);
 
-        $this->logger
+        $logger = $this->createMock(LoggerInterface::class);
+        $handler = new PostcodeHandler($this->addressLookup, $logger);
+        $logger
             ->expects($this->once())
             ->method('warning')
             ->with('Exception from postcode lookup', ['exception' => $exception]);
 
-        $response = $this->handler->handle($this->createRequest('SW1A 1AA'));
+        $response = $handler->handle($this->createRequest('SW1A 1AA'));
 
         $this->assertEquals([
             'isPostcodeValid' => true,

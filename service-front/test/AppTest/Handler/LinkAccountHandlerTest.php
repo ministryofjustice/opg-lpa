@@ -27,39 +27,84 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class LinkAccountHandlerTest extends TestCase
+final class LinkAccountHandlerTest extends TestCase
 {
     private const string PENDING_SUB = 'urn:fdc:gov.uk:2022:newuser';
     private const string PENDING_ID_TOKEN = 'pending.id.token';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private OneLoginService&MockObject $oneLoginService;
-    private LoggerInterface&MockObject $logger;
-    private SessionInterface&MockObject $session;
+    private TemplateRendererInterface $renderer;
+    private OneLoginService $oneLoginService;
+    private LoggerInterface $logger;
+    private SessionInterface $session;
+    private FormElementManager $formElementManager;
     private LinkAccountForm $form;
     private LinkAccountHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer           = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->oneLoginService    = $this->createMock(OneLoginService::class);
-        $this->logger             = $this->createMock(LoggerInterface::class);
-        $this->session            = $this->createMock(SessionInterface::class);
+        $this->renderer           = $this->createStub(TemplateRendererInterface::class);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $this->oneLoginService    = $this->createStub(OneLoginService::class);
+        $this->logger             = $this->createStub(LoggerInterface::class);
+        $this->session            = $this->createStub(SessionInterface::class);
 
         $this->form = new LinkAccountForm();
         $this->form->init();
 
-        $this->formElementManager->method('get')->with(LinkAccountForm::class)->willReturn($this->form);
+        $formElementManager->method('get')->willReturnCallback(function (string $name): LinkAccountForm {
+            $this->assertSame(LinkAccountForm::class, $name);
 
-        $this->handler = new LinkAccountHandler(
+            return $this->form;
+        });
+
+        $this->formElementManager = $formElementManager;
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): LinkAccountHandler
+    {
+        return new LinkAccountHandler(
             $this->renderer,
             $this->formElementManager,
             $this->oneLoginService,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
             $this->logger,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockOneLoginService(): MockObject&OneLoginService
+    {
+        $mock = $this->createMock(OneLoginService::class);
+        $this->oneLoginService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockLogger(): MockObject&LoggerInterface
+    {
+        $mock = $this->createMock(LoggerInterface::class);
+        $this->logger = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockSession(): MockObject&SessionInterface
+    {
+        $mock = $this->createMock(SessionInterface::class);
+        $this->session = $mock;
+
+        return $mock;
     }
 
     private function createRequest(
@@ -107,11 +152,16 @@ class LinkAccountHandlerTest extends TestCase
 
     public function testGetRendersForm(): void
     {
-        $this->renderer->expects($this->once())
+        $this->mockRenderer()->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/link-account.twig',
-                $this->callback(fn(array $vars) => isset($vars['form']) && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>form</html>');
 
@@ -122,24 +172,24 @@ class LinkAccountHandlerTest extends TestCase
 
     public function testMissingPendingSubRedirectsToLogin(): void
     {
-        $this->logger->expects($this->once())
+        $this->mockLogger()->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.onboarding_missing_pending_link');
 
         $response = $this->handler->handle($this->createRequest('GET', [], null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/home', $response->getHeaderLine('Location'));
+        $this->assertSame('/home', $response->getHeaderLine('Location'));
     }
 
     public function testUserWhoHasNotSaidWhichBestDescribesThemIsAskedFirst(): void
     {
-        $this->oneLoginService->expects($this->never())->method('linkExistingAccount');
+        $this->mockOneLoginService()->expects($this->never())->method('linkExistingAccount');
 
         $response = $this->handler->handle($this->createRequest('GET', [], self::PENDING_SUB, null, null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/which-best-describes-you', $response->getHeaderLine('Location'));
+        $this->assertSame('/which-best-describes-you', $response->getHeaderLine('Location'));
     }
 
     /**
@@ -147,25 +197,28 @@ class LinkAccountHandlerTest extends TestCase
      */
     public static function notKeepingProvider(): array
     {
-        return ['not answered' => [null], 'chose not to keep' => [false]];
+        return [
+            'not answered' => [null],
+            'chose not to keep' => [false],
+        ];
     }
 
     #[DataProvider('notKeepingProvider')]
     public function testOnlyAUserKeepingTheirAccountIsAskedToSignInToIt(?bool $keepExistingAccount): void
     {
-        $this->oneLoginService->expects($this->never())->method('linkExistingAccount');
+        $this->mockOneLoginService()->expects($this->never())->method('linkExistingAccount');
 
         $response = $this->handler->handle(
             $this->createRequest('GET', [], self::PENDING_SUB, null, 'lay', $keepExistingAccount)
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/keep-your-lpas', $response->getHeaderLine('Location'));
+        $this->assertSame('/keep-your-lpas', $response->getHeaderLine('Location'));
     }
 
     public function testPostWithInvalidFormRendersForm(): void
     {
-        $this->oneLoginService->expects($this->never())->method('linkExistingAccount');
+        $this->mockOneLoginService()->expects($this->never())->method('linkExistingAccount');
         $this->renderer->method('render')->willReturn('<html>form with errors</html>');
 
         $response = $this->handler->handle(
@@ -188,15 +241,16 @@ class LinkAccountHandlerTest extends TestCase
             'sharedSpaceId'  => null,
         ];
 
-        $this->oneLoginService->expects($this->once())
+        $this->mockOneLoginService()->expects($this->once())
             ->method('linkExistingAccount')
             ->with($email, $word, self::PENDING_SUB, 'newuser@example.com', UserType::Lay)
             ->willReturn(['linked' => true, 'identity' => $identity]);
 
-        $this->session->expects($this->once())->method('regenerate');
-        $this->session->expects($this->once())->method('clear');
+        $session = $this->mockSession();
+        $session->expects($this->once())->method('regenerate');
+        $session->expects($this->once())->method('clear');
         $written = [];
-        $this->session->method('set')
+        $session->method('set')
             ->willReturnCallback(function (string $key, mixed $value) use (&$written): void {
                 $written[$key] = $value;
             });
@@ -208,7 +262,7 @@ class LinkAccountHandlerTest extends TestCase
         $this->assertSame(['identity' => $identity, 'onelogin_id_token' => self::PENDING_ID_TOKEN], $written);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLinkReturnsUserToTheirDeepLink(): void
@@ -216,7 +270,7 @@ class LinkAccountHandlerTest extends TestCase
         $response = $this->handleSuccessfulLink('/lpa/12345678/checkout');
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/12345678/checkout', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/12345678/checkout', $response->getHeaderLine('Location'));
     }
 
     public function testSuccessfulLinkIgnoresAnOffSitePreAuthUrl(): void
@@ -224,7 +278,7 @@ class LinkAccountHandlerTest extends TestCase
         $response = $this->handleSuccessfulLink('//evil.example/');
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard?account=linked', $response->getHeaderLine('Location'));
     }
 
     private function handleSuccessfulLink(?string $preAuthUrl): ResponseInterface
@@ -252,7 +306,7 @@ class LinkAccountHandlerTest extends TestCase
     {
         $word = 'guessable';
 
-        $this->oneLoginService->expects($this->once())
+        $this->mockOneLoginService()->expects($this->once())
             ->method('linkExistingAccount')
             ->with('my.email@example.com', $word, self::PENDING_SUB, 'newuser@example.com', UserType::Lay)
             ->willReturn(['linked' => false, 'reason' => LinkReason::ALREADY_LINKED]);
@@ -267,26 +321,27 @@ class LinkAccountHandlerTest extends TestCase
         $email = 'my.email@example.com';
         $word  = 'guessable';
 
-        $this->oneLoginService->expects($this->once())
+        $this->mockOneLoginService()->expects($this->once())
             ->method('linkExistingAccount')
             ->with($email, $word, self::PENDING_SUB, 'newuser@example.com')
             ->willReturn(['linked' => false, 'reason' => LinkReason::ALREADY_LINKED]);
 
         // A rejected link must not sign the user in.
-        $this->session->expects($this->never())->method('set');
+        $session = $this->mockSession();
+        $session->expects($this->never())->method('set');
 
         $response = $this->handler->handle(
             $this->createRequest('POST', ['email' => $email, 'password' => $word])
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/cannot-link-account', $response->getHeaderLine('Location'));
+        $this->assertSame('/cannot-link-account', $response->getHeaderLine('Location'));
     }
 
     public function testPostWithAnEmailAddressInTheWrongFormatRendersTheFormWithoutTryingToLink(): void
     {
-        $this->oneLoginService->expects($this->never())->method('linkExistingAccount');
-        $this->renderer->expects($this->once())->method('render')->willReturn('<html>form with errors</html>');
+        $this->mockOneLoginService()->expects($this->never())->method('linkExistingAccount');
+        $this->mockRenderer()->expects($this->once())->method('render')->willReturn('<html>form with errors</html>');
 
         $response = $this->handler->handle(
             $this->createRequest('POST', ['email' => 'not-an-email', 'password' => 'guessable']) // pragma: allowlist secret
@@ -314,28 +369,30 @@ class LinkAccountHandlerTest extends TestCase
     public function testAnyOtherFailureGoesToTheCannotLinkPage(string $reason): void
     {
         $this->oneLoginService->method('linkExistingAccount')->willReturn(['linked' => false, 'reason' => $reason]);
-        $this->session->expects($this->never())->method('set');
-        $this->renderer->expects($this->never())->method('render');
+        $session = $this->mockSession();
+        $session->expects($this->never())->method('set');
+        $this->mockRenderer()->expects($this->never())->method('render');
 
         $response = $this->handler->handle(
             $this->createRequest('POST', ['email' => 'my.email@example.com', 'password' => 'guessable']) // pragma: allowlist secret
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/cannot-link-account', $response->getHeaderLine('Location'));
+        $this->assertSame('/cannot-link-account', $response->getHeaderLine('Location'));
     }
 
     public function testAnApiFailureGoesToTheCannotLinkPage(): void
     {
         $this->oneLoginService->method('linkExistingAccount')->willThrowException(new \RuntimeException('api down'));
-        $this->logger->expects($this->once())->method('error')->with('auth.onelogin.link_error');
-        $this->session->expects($this->never())->method('set');
+        $this->mockLogger()->expects($this->once())->method('error')->with('auth.onelogin.link_error');
+        $session = $this->mockSession();
+        $session->expects($this->never())->method('set');
 
         $response = $this->handler->handle(
             $this->createRequest('POST', ['email' => 'my.email@example.com', 'password' => 'guessable']) // pragma: allowlist secret
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/cannot-link-account', $response->getHeaderLine('Location'));
+        $this->assertSame('/cannot-link-account', $response->getHeaderLine('Location'));
     }
 }

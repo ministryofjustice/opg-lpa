@@ -23,34 +23,40 @@ use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class PrimaryAttorneyAddTrustHandlerTest extends TestCase
+final class PrimaryAttorneyAddTrustHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private ApplicantService&MockObject $applicantService;
-    private ReplacementAttorneyCleanup&MockObject $replacementAttorneyCleanup;
-    /** @var \App\Form\Lpa\TrustCorporationForm&MockObject */
-    private $form;
+    private FormElementManager $formElementManager;
+    private TemplateRendererInterface $renderer;
+    private LpaApplicationService $lpaApplicationService;
+    private UrlHelper $urlHelper;
+    private ApplicantService $applicantService;
+    private ReplacementAttorneyCleanup $replacementAttorneyCleanup;
+    private \App\Form\Lpa\TrustCorporationForm $form;
     private PrimaryAttorneyAddTrustHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->applicantService = $this->createMock(ApplicantService::class);
-        $this->replacementAttorneyCleanup = $this->createMock(ReplacementAttorneyCleanup::class);
-        $this->form = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->applicantService = $this->createStub(ApplicantService::class);
+        $this->replacementAttorneyCleanup = $this->createStub(ReplacementAttorneyCleanup::class);
+        $this->form = $this->createStub(\App\Form\Lpa\TrustCorporationForm::class);
 
-        $this->formElementManager->method('get')->willReturn($this->form);
+        $formElementManager->method('get')->willReturnCallback(fn () => $this->form);
+        $this->formElementManager = $formElementManager;
 
-        $this->handler = new PrimaryAttorneyAddTrustHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): PrimaryAttorneyAddTrustHandler
+    {
+        return new PrimaryAttorneyAddTrustHandler(
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
@@ -58,6 +64,50 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
             $this->applicantService,
             $this->replacementAttorneyCleanup,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockLpaApplicationService(): MockObject&LpaApplicationService
+    {
+        $mock = $this->createMock(LpaApplicationService::class);
+        $this->lpaApplicationService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockReplacementAttorneyCleanup(): MockObject&ReplacementAttorneyCleanup
+    {
+        $mock = $this->createMock(ReplacementAttorneyCleanup::class);
+        $this->replacementAttorneyCleanup = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockApplicantService(): MockObject&ApplicantService
+    {
+        $mock = $this->createMock(ApplicantService::class);
+        $this->applicantService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockForm(): MockObject&\App\Form\Lpa\TrustCorporationForm
+    {
+        $mock = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
+        $this->form = $mock;
+
+        return $mock;
     }
 
     private function makeAddress(): array
@@ -90,12 +140,15 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         return $lpa;
     }
 
-    private function createSession(?array $cloneData = null): SessionInterface&MockObject
+    private function createSession(?array $cloneData = null): SessionInterface&Stub
     {
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
         $session->method('get')
-            ->with('clone_data')
-            ->willReturn($cloneData);
+            ->willReturnCallback(function (string $key) use ($cloneData) {
+                $this->assertSame('clone_data', $key);
+
+                return $cloneData;
+            });
         return $session;
     }
 
@@ -109,11 +162,11 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/how-primary-attorneys-make-decision');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
-        $session = $session ?? $this->createMock(SessionInterface::class);
+        $session = $session ?? $this->createStub(SessionInterface::class);
 
         $request = (new ServerRequest())
             ->withMethod($method)
@@ -142,7 +195,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testGetRedirectsToAddWhenHwLpa(): void
@@ -214,9 +267,9 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
             'number' => '12345678',
         ]);
 
-        $this->lpaApplicationService->expects($this->once())->method('addPrimaryAttorney')->willReturn(true);
-        $this->replacementAttorneyCleanup->expects($this->once())->method('cleanUp');
-        $this->applicantService->expects($this->once())->method('cleanUp');
+        $this->mockLpaApplicationService()->expects($this->once())->method('addPrimaryAttorney')->willReturn(true);
+        $this->mockReplacementAttorneyCleanup()->expects($this->once())->method('cleanUp');
+        $this->mockApplicantService()->expects($this->once())->method('cleanUp');
 
         $this->urlHelper->method('generate')->willReturn('/next-route');
 
@@ -279,7 +332,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         ];
         $session = $this->createSession($cloneData);
 
-        $this->form->expects($this->once())->method('bind');
+        $this->mockForm()->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('rendered-html');
 
@@ -295,10 +348,10 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         $lpa = $this->createLpaWithSeed();
 
         $session = $this->createMock(SessionInterface::class);
-        $session->method('get')->with('clone_data')->willReturn(null);
+        $session->expects($this->atLeastOnce())->method('get')->with('clone_data')->willReturn(null);
         $session->expects($this->once())->method('set');
 
-        $this->lpaApplicationService
+        $this->mockLpaApplicationService()
             ->expects($this->once())
             ->method('getSeedDetails')
             ->with($lpa->id)
@@ -311,7 +364,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
                 ]],
             ]);
 
-        $this->form->expects($this->once())->method('bind');
+        $this->mockForm()->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('rendered-html');
 
@@ -329,7 +382,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         // Clone data exists but has no trust attorney for index 't'
         $session = $this->createSession(['88888' => []]);
 
-        $this->form->expects($this->never())->method('bind');
+        $this->mockForm()->expects($this->never())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('rendered-html');
 
@@ -344,7 +397,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $this->form->expects($this->never())->method('bind');
+        $this->mockForm()->expects($this->never())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('rendered-html');
 
@@ -359,7 +412,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
     {
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -380,7 +433,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
     {
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with(
@@ -411,7 +464,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         ];
         $session = $this->createSession($cloneData);
 
-        $this->form->expects($this->once())->method('bind');
+        $this->mockForm()->expects($this->once())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('rendered-html');
 
@@ -437,7 +490,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
         ];
         $session = $this->createSession($cloneData);
 
-        $this->form->expects($this->never())->method('bind');
+        $this->mockForm()->expects($this->never())->method('bind');
         $this->urlHelper->method('generate')->willReturn('/some-url');
         $this->renderer->method('render')->willReturn('rendered-html');
 
@@ -452,7 +505,7 @@ class PrimaryAttorneyAddTrustHandlerTest extends TestCase
     {
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->with(

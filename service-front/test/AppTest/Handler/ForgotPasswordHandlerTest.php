@@ -14,34 +14,39 @@ use Laminas\Diactoros\ServerRequest;
 use Laminas\Form\FormElementManager;
 use Laminas\Form\FormInterface;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class ForgotPasswordHandlerTest extends TestCase
+final class ForgotPasswordHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private UserService&MockObject $userService;
-    private FormInterface&MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private UserService&Stub $userService;
+    private FormInterface&Stub $form;
     private ForgotPasswordHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->userService = $this->createMock(UserService::class);
-        $this->form = $this->createMock(FormInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->userService = $this->createStub(UserService::class);
+        $this->form = $this->createStub(FormInterface::class);
 
-        $this->formElementManager
+        $this->handler = $this->createHandler($this->renderer, $this->form, $this->userService);
+    }
+
+    private function createHandler(
+        TemplateRendererInterface $renderer,
+        FormInterface $form,
+        UserService $userService,
+    ): ForgotPasswordHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager
             ->method('get')
-            ->with(ConfirmEmail::class)
-            ->willReturn($this->form);
+            ->willReturnCallback(function (string $name) use ($form): FormInterface {
+                $this->assertSame(ConfirmEmail::class, $name);
+                return $form;
+            });
 
-        $this->handler = new ForgotPasswordHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->userService,
-        );
+        return new ForgotPasswordHandler($renderer, $formElementManager, $userService);
     }
 
     public function testAuthenticatedUserIsRedirectedToDashboard(): void
@@ -52,33 +57,44 @@ class ForgotPasswordHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testGetRequestDisplaysForm(): void
     {
+        $form = $this->createMock(FormInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->createHandler($renderer, $form, $this->userService);
         $request = (new ServerRequest([], [], '/forgot-password', 'GET'))
             ->withAttribute(RequestAttribute::IDENTITY, null);
 
-        $this->form->expects($this->once())
+        $form->expects($this->once())
             ->method('setAttribute')
             ->with('action', '/forgot-password');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/index.twig', $this->callback(
-                fn($data) => isset($data['form']) && $data['error'] === null
+                function ($data): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    $this->assertNull($data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>form</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testValidPostSendsResetEmailAndDisplaysConfirmation(): void
     {
+        $userService = $this->createMock(UserService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->createHandler($renderer, $this->form, $userService);
         $request = (new ServerRequest([], [], '/forgot-password', 'POST'))
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => 'test@example.com', 'email_confirm' => 'test@example.com']);
@@ -86,27 +102,33 @@ class ForgotPasswordHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['email' => 'test@example.com']);
 
-        $this->userService
+        $userService
             ->expects($this->once())
             ->method('requestPasswordResetEmail')
             ->with('test@example.com')
             ->willReturn(true);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/email-sent.twig', $this->callback(
-                fn($data) => $data['email'] === 'test@example.com' && $data['accountNotActivated'] === false
+                function ($data): bool {
+                    $this->assertSame('test@example.com', $data['email']);
+                    $this->assertFalse($data['accountNotActivated']);
+                    return true;
+                }
             ))
             ->willReturn('<html>email sent</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testAccountNotActivatedFlagIsPassedToTemplate(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->createHandler($renderer, $this->form, $this->userService);
         $request = (new ServerRequest([], [], '/forgot-password', 'POST'))
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => 'test@example.com', 'email_confirm' => 'test@example.com']);
@@ -116,42 +138,54 @@ class ForgotPasswordHandlerTest extends TestCase
 
         $this->userService->method('requestPasswordResetEmail')->willReturn('account-not-activated');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/email-sent.twig', $this->callback(
-                fn($data) => $data['accountNotActivated'] === true
+                function ($data): bool {
+                    $this->assertTrue($data['accountNotActivated']);
+                    return true;
+                }
             ))
             ->willReturn('<html>email sent</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testInvalidFormRedisplaysForm(): void
     {
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->createHandler($renderer, $this->form, $this->userService);
         $request = (new ServerRequest([], [], '/forgot-password', 'POST'))
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => '']);
 
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/forgot-password/index.twig', $this->callback(
-                fn($data) => isset($data['form'])
+                function ($data): bool {
+                    $this->assertArrayHasKey('form', $data);
+                    $this->assertNotNull($data['form']);
+                    return true;
+                }
             ))
             ->willReturn('<html>form with errors</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostNonExistentEmailStillShowsEmailSentPage(): void
     {
+        $userService = $this->createMock(UserService::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->createHandler($renderer, $this->form, $userService);
         $request = (new ServerRequest([], [], '/forgot-password', 'POST'))
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(['email' => 'nonexistent@example.com', 'email_confirm' => 'nonexistent@example.com']);
@@ -159,44 +193,50 @@ class ForgotPasswordHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['email' => 'nonexistent@example.com']);
 
-        $this->userService
+        $userService
             ->expects($this->once())
             ->method('requestPasswordResetEmail')
             ->with('nonexistent@example.com')
             ->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/general/forgot-password/email-sent.twig',
-                $this->callback(fn($data) => $data['email'] === 'nonexistent@example.com'
-                    && $data['accountNotActivated'] === false)
+                $this->callback(function ($data): bool {
+                    $this->assertSame('nonexistent@example.com', $data['email']);
+                    $this->assertFalse($data['accountNotActivated']);
+                    return true;
+                })
             )
             ->willReturn('<html>email sent</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostWithEmptyBodyHandledSafely(): void
     {
+        $form = $this->createMock(FormInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $handler = $this->createHandler($renderer, $form, $this->userService);
         $request = (new ServerRequest([], [], '/forgot-password', 'POST'))
             ->withAttribute(RequestAttribute::IDENTITY, null)
             ->withParsedBody(null);
 
-        $this->form->expects($this->once())
+        $form->expects($this->once())
             ->method('setData')
             ->with([]);
 
-        $this->form->method('isValid')->willReturn(false);
+        $form->method('isValid')->willReturn(false);
 
-        $this->renderer->expects($this->once())
+        $renderer->expects($this->once())
             ->method('render')
             ->willReturn('<html>form</html>');
 
-        $response = $this->handler->handle($request);
+        $response = $handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

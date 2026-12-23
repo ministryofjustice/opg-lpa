@@ -10,7 +10,7 @@ use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
+final class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
 {
     private string $originalSessionName;
     private string $originalCookieSecure;
@@ -49,14 +49,14 @@ class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
 
     private function makeHandler(): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn(new EmptyResponse());
         return $handler;
     }
 
     public function testAppliesAllSessionSettings(): void
     {
-        $saveHandler = $this->createMock(\SessionHandlerInterface::class);
+        $saveHandler = $this->createStub(\SessionHandlerInterface::class);
         $middleware = new RegisterSessionSaveHandlerMiddleware($saveHandler, [
             'name'            => 'lpa3-test',
             'cookie_secure'   => true,
@@ -77,7 +77,7 @@ class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
     {
         ini_set('session.cookie_samesite', '');
 
-        $saveHandler = $this->createMock(\SessionHandlerInterface::class);
+        $saveHandler = $this->createStub(\SessionHandlerInterface::class);
         $middleware = new RegisterSessionSaveHandlerMiddleware($saveHandler, []);
 
         $middleware->process(new ServerRequest(), $this->makeHandler());
@@ -89,7 +89,7 @@ class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
     {
         ini_set('session.cookie_samesite', 'Strict');
 
-        $saveHandler = $this->createMock(\SessionHandlerInterface::class);
+        $saveHandler = $this->createStub(\SessionHandlerInterface::class);
         $middleware = new RegisterSessionSaveHandlerMiddleware($saveHandler, []);
 
         $middleware->process(new ServerRequest(), $this->makeHandler());
@@ -102,7 +102,7 @@ class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
         ini_set('session.cookie_secure', '0');
         ini_set('session.cookie_httponly', '0');
 
-        $saveHandler = $this->createMock(\SessionHandlerInterface::class);
+        $saveHandler = $this->createStub(\SessionHandlerInterface::class);
         $middleware = new RegisterSessionSaveHandlerMiddleware($saveHandler, []);
 
         $middleware->process(new ServerRequest(), $this->makeHandler());
@@ -113,7 +113,7 @@ class RegisterSessionSaveHandlerMiddlewareTest extends TestCase
 
     public function testDelegatesRequestToInnerHandler(): void
     {
-        $saveHandler = $this->createMock(\SessionHandlerInterface::class);
+        $saveHandler = $this->createStub(\SessionHandlerInterface::class);
         $middleware = new RegisterSessionSaveHandlerMiddleware($saveHandler, []);
 
         $request = new ServerRequest();

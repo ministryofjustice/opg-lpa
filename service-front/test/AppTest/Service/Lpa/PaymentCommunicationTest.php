@@ -20,18 +20,16 @@ use MakeShared\DataModel\Lpa\Payment\Payment;
 use MakeShared\DataModel\User\User;
 use Mezzio\Helper\UrlHelper;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Rule\InvokedCount;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class PaymentCommunicationTest extends TestCase
 {
     private PaymentCommunication $service;
-    private MockObject&MailTransportInterface $mailTransport;
-    private MockObject&UrlHelper $urlHelper;
-    private MockObject&LoggerInterface $logger;
-    private UserDetailsHolder $userDetailsHolder;
+    private Stub&MailTransportInterface $mailTransport;
+    private Stub&LoggerInterface $logger;
     private ?string $originalHttps;
     private ?string $originalHost;
 
@@ -40,28 +38,38 @@ final class PaymentCommunicationTest extends TestCase
 
     public function setUp(): void
     {
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
         $this->originalHttps = $_SERVER['HTTPS'] ?? null;
         $this->originalHost = $_SERVER['HTTP_HOST'] ?? null;
         $_SERVER['HTTPS'] = 'on';
         $_SERVER['HTTP_HOST'] = 'front.example';
 
-        $this->mailTransport = $this->createMock(MailTransportInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->userDetailsHolder = new UserDetailsHolder();
+        $this->mailTransport = in_array('mailTransport', $mocks, true)
+            ? $this->createMock(MailTransportInterface::class)
+            : $this->createStub(MailTransportInterface::class);
+        $urlHelper = $this->createStub(UrlHelper::class);
+        $this->logger = in_array('logger', $mocks, true)
+            ? $this->createMock(LoggerInterface::class)
+            : $this->createStub(LoggerInterface::class);
+        $userDetailsHolder = new UserDetailsHolder();
 
         $this->service = new PaymentCommunication(
             $this->mailTransport,
-            $this->urlHelper,
-            $this->userDetailsHolder,
+            $urlHelper,
+            $userDetailsHolder,
             $this->logger,
         );
 
         $user = new User(['email' => ['address' => 'test@email.com']]);
-        $this->userDetailsHolder->set($user);
+        $userDetailsHolder->set($user);
 
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
     }
@@ -173,6 +181,7 @@ final class PaymentCommunicationTest extends TestCase
 
     public function testSendRegistrationCompleteEmailSendFails(): void
     {
+        $this->buildFixtures(['logger']);
         $lpa = new Lpa([
             'id' => 123,
             'document' => new Document([
@@ -200,6 +209,7 @@ final class PaymentCommunicationTest extends TestCase
 
     private function setupEmailParamsExpectations(?InvokedCount $count = null): void
     {
+        $this->buildFixtures(['mailTransport']);
         $this->capturedParams = [];
         $this->mailTransport
             ->expects($count ?? $this->once())

@@ -18,22 +18,23 @@ use Mezzio\Router\RouteCollector;
 use Mezzio\Router\RouteResult;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use ReflectionProperty;
 
-class OneLoginBackChannelLogoutRouteTest extends TestCase
+final class OneLoginBackChannelLogoutRouteTest extends TestCase
 {
     private const string PATH = 'http://localhost/auth/onelogin/backchannel-logout';
 
     private function router(): FastRouteRouter
     {
         $router    = new FastRouteRouter();
-        $container = $this->createMock(ContainerInterface::class);
+        $container = $this->createStub(ContainerInterface::class);
         $factory   = new MiddlewareFactory(new MiddlewareContainer($container));
 
         $app = new Application(
             $factory,
             new MiddlewarePipe(),
             new RouteCollector($router),
-            $this->createMock(RequestHandlerRunnerInterface::class),
+            $this->createStub(RequestHandlerRunnerInterface::class),
         );
 
         (require __DIR__ . '/../../../config/routes.php')($app, $factory, $container);
@@ -59,7 +60,7 @@ class OneLoginBackChannelLogoutRouteTest extends TestCase
         $this->assertInstanceOf(Route::class, $route);
 
         $middleware = $route->getMiddleware();
-        $name = (new \ReflectionProperty($middleware, 'middlewareName'))->getValue($middleware);
+        $name       = (new ReflectionProperty($middleware, 'middlewareName'))->getValue($middleware);
 
         $this->assertSame(OneLoginBackChannelLogoutHandler::class, $name);
     }
@@ -71,7 +72,7 @@ class OneLoginBackChannelLogoutRouteTest extends TestCase
         $route = $result->getMatchedRoute();
         $this->assertInstanceOf(Route::class, $route);
         $this->assertTrue(
-            ($route->getOptions()['unauthenticated_route'] ?? false) === true,
+            $route->getOptions()['unauthenticated_route'] ?? false,
             'Route must be marked unauthenticated or CSRF validation will reject One Login',
         );
     }

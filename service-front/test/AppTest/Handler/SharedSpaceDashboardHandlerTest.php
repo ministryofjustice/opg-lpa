@@ -15,29 +15,37 @@ use Laminas\Diactoros\ServerRequest;
 use MakeShared\DataModel\User\User as UserDetails;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class SharedSpaceDashboardHandlerTest extends TestCase
+final class SharedSpaceDashboardHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private LoggerInterface&MockObject $logger;
-    private FormFlowChecker&MockObject $flowChecker;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private FormFlowChecker&\PHPUnit\Framework\MockObject\Stub $flowChecker;
     private SharedSpaceDashboardHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->flowChecker = $this->createMock(FormFlowChecker::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->flowChecker = $this->createStub(FormFlowChecker::class);
 
         $this->handler = new SharedSpaceDashboardHandler(
             $this->renderer,
             $this->lpaApplicationService,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
             $this->flowChecker,
         );
     }
@@ -47,10 +55,10 @@ class SharedSpaceDashboardHandlerTest extends TestCase
         ?string $search = null,
         ?User $identity = null,
     ): ServerRequest {
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['page' => $page]);
 
-        $identity ??= $this->createMock(User::class);
+        $identity ??= $this->createStub(User::class);
 
         $request = (new ServerRequest())
             ->withMethod('GET')
@@ -67,6 +75,7 @@ class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testRendersDashboardCreateWhenNoLpas(): void
     {
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
         $this->lpaApplicationService
             ->expects($this->once())
             ->method('getSharedSpaceLpaSummaries')
@@ -86,11 +95,12 @@ class SharedSpaceDashboardHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testRendersDashboardWhenLpasExist(): void
     {
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
         $lastLogin = new DateTime('2026-06-01 10:00:00');
         $identity = $this->createMock(User::class);
         $identity->expects($this->once())->method('lastLogin')->willReturn($lastLogin);
@@ -117,17 +127,18 @@ class SharedSpaceDashboardHandlerTest extends TestCase
             ->with(
                 'application/authenticated/shared-space/dashboard.twig',
                 $this->callback(function (array $params) use ($lpas, $lastLogin): bool {
-                    return $params['lpas'] === $lpas
-                        && $params['lpaTotalCount'] === 2
-                        && $params['freeText'] === null
-                        && $params['isSearch'] === false
-                        && $params['trackingEnabled'] === true
-                        && $params['user']['lastLogin'] === $lastLogin
-                        && $params['paginationControlData']['page'] === 1
-                        && $params['paginationControlData']['pageCount'] === 1
-                        && $params['paginationControlData']['pagesInRange'] === [1]
-                        && $params['sharedSpaceName'] == 'My space'
-                        && $params['flowChecker'] === $this->flowChecker;
+                    $this->assertSame($lpas, $params['lpas']);
+                    $this->assertSame(2, $params['lpaTotalCount']);
+                    $this->assertNull($params['freeText']);
+                    $this->assertFalse($params['isSearch']);
+                    $this->assertTrue($params['trackingEnabled']);
+                    $this->assertSame($lastLogin, $params['user']['lastLogin']);
+                    $this->assertSame(1, $params['paginationControlData']['page']);
+                    $this->assertSame(1, $params['paginationControlData']['pageCount']);
+                    $this->assertSame([1], $params['paginationControlData']['pagesInRange']);
+                    $this->assertEquals('My space', $params['sharedSpaceName']);
+                    $this->assertSame($this->flowChecker, $params['flowChecker']);
+                    return true;
                 })
             )
             ->willReturn('<html>dashboard</html>');
@@ -135,12 +146,13 @@ class SharedSpaceDashboardHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest(identity: $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testRendersDashboardWhenSearchHasNoResults(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
         $this->lpaApplicationService
@@ -159,9 +171,12 @@ class SharedSpaceDashboardHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/dashboard.twig',
-                $this->callback(fn(array $params): bool => $params['freeText'] === 'smith'
-                    && $params['isSearch'] === true
-                    && $params['lpas'] === [])
+                $this->callback(function (array $params): bool {
+                    $this->assertSame('smith', $params['freeText']);
+                    $this->assertTrue($params['isSearch']);
+                    $this->assertSame([], $params['lpas']);
+                    return true;
+                })
             )
             ->willReturn('<html>search results</html>');
 
@@ -172,7 +187,8 @@ class SharedSpaceDashboardHandlerTest extends TestCase
 
     public function testRendersInsteadOfFailingWhenTheLpasCannotBeFetched(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
         $this->lpaApplicationService
@@ -189,9 +205,12 @@ class SharedSpaceDashboardHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/dashboard.twig',
-                $this->callback(fn(array $params): bool => $params['sharedSpaceName'] === 'Professional Team'
-                    && $params['lpas'] === []
-                    && $params['lpaTotalCount'] === 0)
+                $this->callback(function (array $params): bool {
+                    $this->assertSame('Professional Team', $params['sharedSpaceName']);
+                    $this->assertSame([], $params['lpas']);
+                    $this->assertSame(0, $params['lpaTotalCount']);
+                    return true;
+                })
             )
             ->willReturn('<html>dashboard</html>');
 
@@ -204,12 +223,13 @@ class SharedSpaceDashboardHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testCalculatesPaginationCorrectly(): void
     {
-        $identity = $this->createMock(User::class);
+        $this->buildFixtures(['renderer', 'lpaApplicationService']);
+        $identity = $this->createStub(User::class);
         $identity->method('lastLogin')->willReturn(new DateTime('2026-06-01 10:00:00'));
 
         $this->lpaApplicationService
@@ -232,13 +252,13 @@ class SharedSpaceDashboardHandlerTest extends TestCase
                 'application/authenticated/shared-space/dashboard.twig',
                 $this->callback(function (array $params): bool {
                     $pagination = $params['paginationControlData'];
-
-                    return $pagination['page'] === 2
-                        && $pagination['pageCount'] === 3
-                        && array_values($pagination['pagesInRange']) === [1, 2, 3]
-                        && $pagination['firstItemNumber'] === 51
-                        && $pagination['lastItemNumber'] === 100
-                        && $pagination['totalItemCount'] === 120;
+                    $this->assertSame(2, $pagination['page']);
+                    $this->assertSame(3, $pagination['pageCount']);
+                    $this->assertSame([1, 2, 3], array_values($pagination['pagesInRange']));
+                    $this->assertSame(51, $pagination['firstItemNumber']);
+                    $this->assertSame(100, $pagination['lastItemNumber']);
+                    $this->assertSame(120, $pagination['totalItemCount']);
+                    return true;
                 })
             )
             ->willReturn('<html>page 2</html>');

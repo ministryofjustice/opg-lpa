@@ -14,21 +14,33 @@ use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class CreateLpaHandlerTest extends TestCase
+final class CreateLpaHandlerTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private SessionInterface&MockObject $session;
-    private FlashMessagesInterface&MockObject $flash;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private SessionInterface&Stub $session;
+    private FlashMessagesInterface&Stub $flash;
     private CreateLpaHandler $handler;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->session = $this->createMock(SessionInterface::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->session = in_array('session', $mocks, true)
+            ? $this->createMock(SessionInterface::class)
+            : $this->createStub(SessionInterface::class);
+        $this->flash = in_array('flash', $mocks, true)
+            ? $this->createMock(FlashMessagesInterface::class)
+            : $this->createStub(FlashMessagesInterface::class);
 
         $this->handler = new CreateLpaHandler($this->lpaApplicationService);
     }
@@ -49,16 +61,18 @@ class CreateLpaHandlerTest extends TestCase
 
     public function testRedirectsToTypeWhenNoSeedId(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $this->lpaApplicationService->expects($this->never())->method('createApplication');
 
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/type', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/type', $response->getHeaderLine('Location'));
     }
 
     public function testCreatesLpaFromSeedClearsCloneDataAndRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService', 'session', 'flash']);
         $lpa = new Lpa(['id' => 123, 'version' => 1]);
 
         $this->lpaApplicationService
@@ -84,11 +98,12 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('seed-1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/123/type', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/123/type', $response->getHeaderLine('Location'));
     }
 
     public function testFlashesErrorAndRedirectsToDashboardWhenCreateFails(): void
     {
+        $this->buildFixtures(['lpaApplicationService', 'session', 'flash']);
         $this->lpaApplicationService
             ->expects($this->once())
             ->method('createApplication')
@@ -105,11 +120,12 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('seed-1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/user/dashboard', $response->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
     public function testFlashesWarningWhenSetSeedFailsButStillRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService', 'session', 'flash']);
         $lpa = new Lpa(['id' => 456, 'version' => 1]);
 
         $this->lpaApplicationService->method('createApplication')->willReturn($lpa);
@@ -132,6 +148,6 @@ class CreateLpaHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest('seed-1'));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/lpa/456/type', $response->getHeaderLine('Location'));
+        $this->assertSame('/lpa/456/type', $response->getHeaderLine('Location'));
     }
 }

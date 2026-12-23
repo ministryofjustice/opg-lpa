@@ -18,38 +18,45 @@ use MakeShared\DataModel\Lpa\Document\Document;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class LifeSustainingHandlerTest extends TestCase
+final class LifeSustainingHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    /** @var \App\Form\Lpa\LifeSustainingForm&MockObject */
-    private $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    /** @var \App\Form\Lpa\LifeSustainingForm&Stub */
+    private Stub $form;
     private LifeSustainingHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\LifeSustainingForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->form = $this->createStub(\App\Form\Lpa\LifeSustainingForm::class);
 
-        $this->formElementManager
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?\App\Form\Lpa\LifeSustainingForm $form = null
+    ): LifeSustainingHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturn($form ?? $this->form);
 
-        $this->handler = new LifeSustainingHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->lpaApplicationService,
+        return new LifeSustainingHandler(
+            $renderer ?? $this->renderer,
+            $formElementManager,
+            $lpaApplicationService ?? $this->lpaApplicationService,
             $this->urlHelper,
         );
     }
@@ -78,7 +85,7 @@ class LifeSustainingHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa(true);
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/primary-attorney');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -100,13 +107,14 @@ class LifeSustainingHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(true);
 
-        $this->form
+        $form = $this->createMock(\App\Form\Lpa\LifeSustainingForm::class);
+        $form
             ->expects($this->once())
             ->method('bind');
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->buildHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -115,13 +123,14 @@ class LifeSustainingHandlerTest extends TestCase
     {
         $lpa = $this->createLpa(null, false);
 
-        $this->form
+        $form = $this->createMock(\App\Form\Lpa\LifeSustainingForm::class);
+        $form
             ->expects($this->never())
             ->method('bind');
 
         $this->renderer->method('render')->willReturn('rendered-html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa));
+        $response = $this->buildHandler(form: $form)->handle($this->createRequest('GET', [], $lpa));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -130,12 +139,13 @@ class LifeSustainingHandlerTest extends TestCase
     {
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler($renderer)->handle(
             $this->createRequest('POST', ['canSustainLife' => '1', 'version' => self::IF_MATCH_VALUE])
         );
 
@@ -149,13 +159,14 @@ class LifeSustainingHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['canSustainLife' => '1']);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setPrimaryAttorneyDecisions');
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/primary-attorney');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler(lpaApplicationService: $lpaApplicationService)->handle(
             $this->createRequest('POST', ['canSustainLife' => '1', 'version' => self::IF_MATCH_VALUE], $lpa)
         );
 
@@ -170,14 +181,15 @@ class LifeSustainingHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['canSustainLife' => '1']);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->willReturn(true);
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/primary-attorney');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler(lpaApplicationService: $lpaApplicationService)->handle(
             $this->createRequest('POST', ['canSustainLife' => '1', 'version' => self::IF_MATCH_VALUE], $lpa)
         );
 
@@ -191,14 +203,15 @@ class LifeSustainingHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['canSustainLife' => '1']);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setPrimaryAttorneyDecisions')
             ->willReturn(true);
 
         $this->urlHelper->method('generate')->willReturn('/lpa/91333263035/primary-attorney');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler(lpaApplicationService: $lpaApplicationService)->handle(
             $this->createRequest('POST', ['canSustainLife' => '1', 'version' => self::IF_MATCH_VALUE], $lpa)
         );
 

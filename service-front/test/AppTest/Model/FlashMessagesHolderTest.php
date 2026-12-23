@@ -8,7 +8,7 @@ use App\Model\FlashMessagesHolder;
 use Mezzio\Flash\FlashMessagesInterface;
 use PHPUnit\Framework\TestCase;
 
-class FlashMessagesHolderTest extends TestCase
+final class FlashMessagesHolderTest extends TestCase
 {
     public function testGetReturnsNullByDefault(): void
     {
@@ -17,7 +17,7 @@ class FlashMessagesHolderTest extends TestCase
 
     public function testSetStoresFlashMessages(): void
     {
-        $flashMessages = $this->createMock(FlashMessagesInterface::class);
+        $flashMessages = $this->createStub(FlashMessagesInterface::class);
         $holder = new FlashMessagesHolder();
 
         $holder->set($flashMessages);

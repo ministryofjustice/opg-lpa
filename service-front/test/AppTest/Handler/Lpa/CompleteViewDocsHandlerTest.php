@@ -15,59 +15,77 @@ use MakeShared\DataModel\Lpa\Lpa;
 use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class CompleteViewDocsHandlerTest extends TestCase
+final class CompleteViewDocsHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private CompleteViewParamsHelper&MockObject $completeViewParamsHelper;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
     private CompleteViewDocsHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->completeViewParamsHelper = $this->createMock(CompleteViewParamsHelper::class);
-
-        $this->completeViewParamsHelper->method('build')->willReturn([]);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
         $this->renderer->method('render')->willReturn('html');
 
-        $this->handler = new CompleteViewDocsHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): CompleteViewDocsHandler
+    {
+        $completeViewParamsHelper = $this->createStub(CompleteViewParamsHelper::class);
+        $completeViewParamsHelper->method('build')->willReturn([]);
+
+        return new CompleteViewDocsHandler(
             $this->renderer,
             $this->lpaApplicationService,
-            $this->completeViewParamsHelper,
+            $completeViewParamsHelper,
         );
     }
 
     private function createRequest(?Lpa $lpa = null): ServerRequest
     {
         $lpa = $lpa ?? FixturesData::getPfLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
 
         return (new ServerRequest())
             ->withMethod('GET')
             ->withAttribute(RequestAttribute::LPA, $lpa)
-            ->withAttribute(RequestAttribute::FLOW_CHECKER, $flowChecker)
+            ->withAttribute(RequestAttribute::FLOW_CHECKER, $this->createStub(FormFlowChecker::class))
             ->withAttribute(RequestAttribute::CURRENT_ROUTE_NAME, 'lpa/view-docs');
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
     }
 
     public function testLocksLpaWhenNotAlreadyLocked(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $lpa->locked = false;
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
+        $lpa->locked           = false;
 
-        $this->lpaApplicationService->expects($this->once())->method('lockLpa')->with($lpa);
+        $lpaApplicationService->expects($this->once())->method('lockLpa')->with($lpa);
 
         $this->handler->handle($this->createRequest($lpa));
     }
 
     public function testDoesNotLockLpaWhenAlreadyLocked(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $lpa->locked = true;
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = FixturesData::getPfLpa();
+        $lpa->locked           = true;
 
-        $this->lpaApplicationService->expects($this->never())->method('lockLpa');
+        $lpaApplicationService->expects($this->never())->method('lockLpa');
 
         $this->handler->handle($this->createRequest($lpa));
     }
@@ -81,7 +99,8 @@ class CompleteViewDocsHandlerTest extends TestCase
 
     public function testRendersCorrectTemplate(): void
     {
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/complete/view-docs.twig', $this->anything())
             ->willReturn('html');
 
@@ -90,22 +109,26 @@ class CompleteViewDocsHandlerTest extends TestCase
 
     public function testViewParamsFromHelperPassedToRenderer(): void
     {
-        $lpa = FixturesData::getPfLpa();
-        $params = ['lp1Url' => '/lpa/download/123', 'cloneUrl' => '/clone/123'];
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
+        $lpa      = FixturesData::getPfLpa();
+        $params   = ['lp1Url' => '/lpa/download/123', 'cloneUrl' => '/clone/123'];
 
-        $completeViewParamsHelper = $this->createMock(CompleteViewParamsHelper::class);
+        $completeViewParamsHelper = $this->createStub(CompleteViewParamsHelper::class);
         $completeViewParamsHelper->method('build')->willReturn($params);
 
         $handler = new CompleteViewDocsHandler(
-            $this->renderer,
+            $renderer,
             $this->lpaApplicationService,
             $completeViewParamsHelper,
         );
 
-        $this->renderer->expects($this->once())->method('render')
+        $renderer->expects($this->once())->method('render')
             ->with($this->anything(), $this->callback(
-                fn(array $vars) => $vars['lp1Url'] === '/lpa/download/123'
-                    && $vars['cloneUrl'] === '/clone/123'
+                function (array $vars): bool {
+                    $this->assertSame('/lpa/download/123', $vars['lp1Url']);
+                    $this->assertSame('/clone/123', $vars['cloneUrl']);
+                    return true;
+                }
             ))
             ->willReturn('html');
 

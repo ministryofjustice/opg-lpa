@@ -12,7 +12,7 @@ use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class GuidanceHandlerTest extends TestCase
+final class GuidanceHandlerTest extends TestCase
 {
     private TemplateRendererInterface&MockObject $renderer;
     private GuidanceService&MockObject $guidanceService;
@@ -42,7 +42,7 @@ class GuidanceHandlerTest extends TestCase
         $response = $handler->handle(new ServerRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testRendersGuidanceContentTemplateForAjaxRequest(): void

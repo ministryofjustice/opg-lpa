@@ -8,37 +8,40 @@ use App\Service\OneLogin\OneLoginService;
 use App\Service\OneLogin\OneLoginSignOut;
 use Exception;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
 
-class OneLoginSignOutTest extends TestCase
+final class OneLoginSignOutTest extends TestCase
 {
     private const string ID_TOKEN = 'header.payload.sig';
     private const string DONE_URL = 'https://www.gov.uk/done/lasting-power-of-attorney';
     private const string MOCK_REDIRECT_URI = 'https://front-ssl/auth/redirect';
     private const string ONE_LOGIN_LOGOUT_URL = 'https://oidc.example.com/logout?id_token_hint=header.payload.sig';
 
-    private OneLoginService&MockObject $oneLoginService;
-    private LoggerInterface&MockObject $logger;
+    private OneLoginService&Stub $oneLoginService;
+    private LoggerInterface&Stub $logger;
 
     protected function setUp(): void
     {
-        $this->oneLoginService = $this->createMock(OneLoginService::class);
-        $this->logger          = $this->createMock(LoggerInterface::class);
+        $this->oneLoginService = $this->createStub(OneLoginService::class);
+        $this->logger          = $this->createStub(LoggerInterface::class);
     }
 
-    private function signOut(): OneLoginSignOut
-    {
-        return new OneLoginSignOut($this->oneLoginService, $this->logger);
+    private function signOut(
+        ?OneLoginService $oneLoginService = null,
+        ?LoggerInterface $logger = null,
+    ): OneLoginSignOut {
+        return new OneLoginSignOut($oneLoginService ?? $this->oneLoginService, $logger ?? $this->logger);
     }
 
     public function testReturnsOneLoginLogoutUrl(): void
     {
-        $this->oneLoginService
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService
             ->expects($this->once())
             ->method('logoutUrl')
             ->with(self::ID_TOKEN, self::DONE_URL, self::MOCK_REDIRECT_URI)
@@ -46,15 +49,16 @@ class OneLoginSignOutTest extends TestCase
 
         $this->assertSame(
             self::ONE_LOGIN_LOGOUT_URL,
-            $this->signOut()->url(self::ID_TOKEN, self::DONE_URL, self::MOCK_REDIRECT_URI),
+            $this->signOut($oneLoginService)->url(self::ID_TOKEN, self::DONE_URL, self::MOCK_REDIRECT_URI),
         );
     }
 
     public function testReturnsNullWithoutCallingTheApiWhenThereIsNoIdToken(): void
     {
-        $this->oneLoginService->expects($this->never())->method('logoutUrl');
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService->expects($this->never())->method('logoutUrl');
 
-        $this->assertNull($this->signOut()->url(null, self::DONE_URL));
+        $this->assertNull($this->signOut($oneLoginService)->url(null, self::DONE_URL));
     }
 
     /**
@@ -74,11 +78,12 @@ class OneLoginSignOutTest extends TestCase
     {
         $this->oneLoginService->method('logoutUrl')->willThrowException($failure);
 
-        $this->logger
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
             ->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.logout_url_failed', ['message' => 'API unavailable']);
 
-        $this->assertNull($this->signOut()->url(self::ID_TOKEN, self::DONE_URL));
+        $this->assertNull($this->signOut(null, $logger)->url(self::ID_TOKEN, self::DONE_URL));
     }
 }

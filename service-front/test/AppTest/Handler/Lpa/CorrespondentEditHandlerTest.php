@@ -24,47 +24,52 @@ use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\User\User;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class CorrespondentEditHandlerTest extends TestCase
+final class CorrespondentEditHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
-    private CorrespondenceSetService&MockObject $correspondenceSetService;
-    private MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private ActorReuseDetailsService&Stub $actorReuseDetailsService;
+    private CorrespondenceSetService&Stub $correspondenceSetService;
+    /** @var Stub&\App\Form\Lpa\CorrespondentForm */
+    private Stub $form;
     private CorrespondentEditHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
-        $this->correspondenceSetService = $this->createMock(CorrespondenceSetService::class);
-        $this->form = $this->createMock(\App\Form\Lpa\CorrespondentForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->actorReuseDetailsService = $this->createStub(ActorReuseDetailsService::class);
+        $this->correspondenceSetService = $this->createStub(CorrespondenceSetService::class);
+        $this->form = $this->createStub(\App\Form\Lpa\CorrespondentForm::class);
 
-        $this->formElementManager
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?CorrespondenceSetService $correspondenceSetService = null,
+        ?\App\Form\Lpa\CorrespondentForm $form = null
+    ): CorrespondentEditHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturn($form ?? $this->form);
 
-        $this->urlHelper
+        $urlHelper = $this->createStub(UrlHelper::class);
+        $urlHelper
             ->method('generate')
             ->willReturn('/lpa/123/correspondent/edit');
 
-        $this->handler = new CorrespondentEditHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->lpaApplicationService,
-            $this->urlHelper,
+        return new CorrespondentEditHandler(
+            $renderer ?? $this->renderer,
+            $formElementManager,
+            $this->createStub(LpaApplicationService::class),
+            $urlHelper,
             $this->actorReuseDetailsService,
-            $this->correspondenceSetService,
+            $correspondenceSetService ?? $this->correspondenceSetService,
         );
     }
 
@@ -119,7 +124,7 @@ class CorrespondentEditHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa($this->createCorrespondence());
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -171,7 +176,8 @@ class CorrespondentEditHandlerTest extends TestCase
     {
         $lpa = $this->createLpa($this->createCorrespondence());
 
-        $this->form
+        $form = $this->createMock(\App\Form\Lpa\CorrespondentForm::class);
+        $form
             ->expects($this->once())
             ->method('bind');
 
@@ -181,7 +187,7 @@ class CorrespondentEditHandlerTest extends TestCase
 
         $this->renderer->method('render')->willReturn('<html></html>');
 
-        $response = $this->handler->handle(
+        $response = $this->buildHandler(form: $form)->handle(
             $this->createRequest('GET', [], $lpa, ['reuse-details' => 'existing-correspondent'])
         );
 
@@ -218,12 +224,13 @@ class CorrespondentEditHandlerTest extends TestCase
             'address' => ['address1' => '2 Test Road'],
         ]);
 
-        $this->correspondenceSetService
+        $correspondenceSetService = $this->createMock(CorrespondenceSetService::class);
+        $correspondenceSetService
             ->expects($this->once())
             ->method('setCorrespondent')
             ->willReturn($redirect);
 
-        $response = $this->handler->handle($this->createRequest('POST', [
+        $response = $this->buildHandler(correspondenceSetService: $correspondenceSetService)->handle($this->createRequest('POST', [
             'who' => 'other',
             'name-title' => 'Mrs',
             'name-first' => 'Jane',
@@ -242,12 +249,15 @@ class CorrespondentEditHandlerTest extends TestCase
             ->method('getCorrespondentReuseDetails')
             ->willReturn([]);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('<html></html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', ['name-first' => '', 'version' => self::IF_MATCH_VALUE]));
+        $response = $this->buildHandler($renderer)->handle(
+            $this->createRequest('POST', ['name-first' => '', 'version' => self::IF_MATCH_VALUE])
+        );
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -268,7 +278,7 @@ class CorrespondentEditHandlerTest extends TestCase
 
         $lpa = $this->createLpa($this->createCorrespondence());
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 

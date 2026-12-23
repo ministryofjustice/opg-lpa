@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\InstructionsAndPreferencesForm;
 use App\Handler\Lpa\InstructionsAndPreferencesHandler;
 use App\Middleware\RequestAttribute;
 use App\Model\FormFlowChecker;
@@ -22,17 +23,16 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class InstructionsAndPreferencesHandlerTest extends TestCase
+final class InstructionsAndPreferencesHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private Metadata&MockObject $metadata;
-    private UrlHelper&MockObject $urlHelper;
-    /** @var \App\Form\Lpa\InstructionsAndPreferencesForm&MockObject */
-    private $form;
+    private TemplateRendererInterface $renderer;
+    private LpaApplicationService $lpaApplicationService;
+    private Metadata $metadata;
+    private UrlHelper $urlHelper;
+    private InstructionsAndPreferencesForm $form;
+    private FormElementManager $formElementManager;
     private InstructionsAndPreferencesHandler $handler;
 
     private array $postData = [
@@ -43,24 +43,64 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->metadata = $this->createMock(Metadata::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\InstructionsAndPreferencesForm::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->metadata = $this->createStub(Metadata::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
+        $this->form = $this->createStub(InstructionsAndPreferencesForm::class);
 
         $this->formElementManager
             ->method('get')
-            ->willReturn($this->form);
+            ->willReturnCallback(fn(): InstructionsAndPreferencesForm => $this->form);
 
-        $this->handler = new InstructionsAndPreferencesHandler(
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): InstructionsAndPreferencesHandler
+    {
+        return new InstructionsAndPreferencesHandler(
             $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
             $this->metadata,
             $this->urlHelper,
         );
+    }
+
+    private function mockRenderer(): MockObject&TemplateRendererInterface
+    {
+        $mock = $this->createMock(TemplateRendererInterface::class);
+        $this->renderer = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockLpaApplicationService(): MockObject&LpaApplicationService
+    {
+        $mock = $this->createMock(LpaApplicationService::class);
+        $this->lpaApplicationService = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockMetadata(): MockObject&Metadata
+    {
+        $mock = $this->createMock(Metadata::class);
+        $this->metadata = $mock;
+        $this->handler = $this->buildHandler();
+
+        return $mock;
+    }
+
+    private function mockForm(): MockObject&InstructionsAndPreferencesForm
+    {
+        $mock = $this->createMock(InstructionsAndPreferencesForm::class);
+        $this->form = $mock;
+
+        return $mock;
     }
 
     private function createLpa(
@@ -85,7 +125,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/applicant');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -106,7 +146,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
     {
         $lpa = $this->createLpa('existing instruction', 'existing preference');
 
-        $this->form
+        $this->mockForm()
             ->expects($this->once())
             ->method('bind');
 
@@ -121,7 +161,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
     {
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $this->mockRenderer()
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
@@ -154,7 +194,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($this->postData);
 
-        $this->lpaApplicationService
+        $this->mockLpaApplicationService()
             ->expects($this->once())
             ->method('setInstructionsPreferences')
             ->willReturn(true);
@@ -179,7 +219,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($this->postData);
 
-        $this->lpaApplicationService
+        $this->mockLpaApplicationService()
             ->expects($this->never())
             ->method('setInstructionsPreferences');
 
@@ -214,7 +254,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
 
         $this->lpaApplicationService->method('setInstructionsPreferences')->willReturn(true);
 
-        $this->metadata
+        $this->mockMetadata()
             ->expects($this->once())
             ->method('setInstructionConfirmed')
             ->with($lpa);
@@ -237,7 +277,7 @@ class InstructionsAndPreferencesHandlerTest extends TestCase
 
         $this->lpaApplicationService->method('setInstructionsPreferences')->willReturn(true);
 
-        $this->metadata
+        $this->mockMetadata()
             ->expects($this->never())
             ->method('setInstructionConfirmed');
 

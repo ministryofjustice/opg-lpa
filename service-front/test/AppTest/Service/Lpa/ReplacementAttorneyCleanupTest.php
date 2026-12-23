@@ -45,7 +45,7 @@ final class ReplacementAttorneyCleanupTest extends TestCase
             );
 
         $newVersion = $this->service->cleanUp($lpa, 5);
-        $this->assertEquals(6, $newVersion);
+        $this->assertSame(6, $newVersion);
     }
 
     public function testCleanUpHowDecisionsInvalid(): void
@@ -64,6 +64,6 @@ final class ReplacementAttorneyCleanupTest extends TestCase
             );
 
         $newVersion = $this->service->cleanUp($lpa, 6);
-        $this->assertEquals(7, $newVersion);
+        $this->assertSame(7, $newVersion);
     }
 }

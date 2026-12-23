@@ -23,7 +23,7 @@ final class ConfirmEmailTest extends TestCase
     {
         $this->assertInstanceOf(ConfirmEmail::class, $this->form);
         $this->assertInstanceOf(AbstractForm::class, $this->form);
-        $this->assertEquals('confirm-email', $this->form->getName());
+        $this->assertSame('confirm-email', $this->form->getName());
     }
 
     public function testElements(): void

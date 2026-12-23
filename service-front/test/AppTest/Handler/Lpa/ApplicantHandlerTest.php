@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppTest\Handler\Lpa;
 
+use App\Form\Lpa\ApplicantForm;
 use App\Handler\Lpa\ApplicantHandler;
 use App\Middleware\CsrfValidationMiddleware;
 use App\Middleware\RequestAttribute;
@@ -22,35 +23,41 @@ use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use stdClass;
 
-class ApplicantHandlerTest extends TestCase
+final class ApplicantHandlerTest extends TestCase
 {
     private const string IF_MATCH_VALUE = '5';
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private FormInterface&MockObject $form;
+    private TemplateRendererInterface&Stub $renderer;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private UrlHelper&Stub $urlHelper;
+    private FormInterface&Stub $form;
     private ApplicantHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->form = $this->createMock(\App\Form\Lpa\ApplicantForm::class);
+        $this->renderer              = $this->createStub(TemplateRendererInterface::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper             = $this->createStub(UrlHelper::class);
+        $this->form                  = $this->createStub(ApplicantForm::class);
 
-        $this->formElementManager
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(): ApplicantHandler
+    {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager
             ->method('get')
             ->willReturn($this->form);
 
-        $this->handler = new ApplicantHandler(
+        return new ApplicantHandler(
             $this->renderer,
-            $this->formElementManager,
+            $formElementManager,
             $this->lpaApplicationService,
             $this->urlHelper,
         );
@@ -58,7 +65,6 @@ class ApplicantHandlerTest extends TestCase
 
     /**
      * @param int[]|null|string $whoIsRegistering
-     *
      * @psalm-param 'donor'|list{0: 1, 1?: 2}|null $whoIsRegistering
      */
     private function createLpa(
@@ -66,18 +72,18 @@ class ApplicantHandlerTest extends TestCase
         int $primaryAttorneyCount = 1,
         string $howDecision = AbstractDecisions::LPA_DECISION_HOW_JOINTLY
     ): Lpa {
-        $lpa = new Lpa();
-        $lpa->id = 91333263035;
-        $lpa->document = new Document();
+        $lpa                             = new Lpa();
+        $lpa->id                         = 91333263035;
+        $lpa->document                   = new Document();
         $lpa->document->whoIsRegistering = $whoIsRegistering;
 
-        $lpa->document->primaryAttorneyDecisions = new PrimaryAttorneyDecisions();
+        $lpa->document->primaryAttorneyDecisions      = new PrimaryAttorneyDecisions();
         $lpa->document->primaryAttorneyDecisions->how = $howDecision;
 
         $lpa->document->primaryAttorneys = [];
         for ($i = 1; $i <= $primaryAttorneyCount; $i++) {
-            $attorney = new \stdClass();
-            $attorney->id = $i;
+            $attorney                          = new stdClass();
+            $attorney->id                      = $i;
             $lpa->document->primaryAttorneys[] = $attorney;
         }
 
@@ -91,7 +97,7 @@ class ApplicantHandlerTest extends TestCase
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa(Correspondence::WHO_DONOR);
 
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/correspondent');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -109,11 +115,24 @@ class ApplicantHandlerTest extends TestCase
         return $request;
     }
 
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+        $this->handler     = $this->buildHandler();
+
+        return $mock;
+    }
+
     public function testGetRequestRendersFormAndBindsStringApplicant(): void
     {
-        $lpa = $this->createLpa(Correspondence::WHO_DONOR);
+        $form = $this->mockProperty('form', ApplicantForm::class);
+        $lpa  = $this->createLpa(Correspondence::WHO_DONOR);
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('setData')
             ->with(['whoIsRegistering' => Correspondence::WHO_DONOR]);
@@ -127,13 +146,14 @@ class ApplicantHandlerTest extends TestCase
 
     public function testGetBindsMultiplePrimaryAttorneysJointly(): void
     {
-        $lpa = $this->createLpa(
+        $form = $this->mockProperty('form', ApplicantForm::class);
+        $lpa  = $this->createLpa(
             [1, 2],
             3,
             AbstractDecisions::LPA_DECISION_HOW_JOINTLY
         );
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('setData')
             ->with(['whoIsRegistering' => '1,2']);
@@ -147,18 +167,19 @@ class ApplicantHandlerTest extends TestCase
 
     public function testGetBindsMultiplePrimaryAttorneysJointlyAndSeverally(): void
     {
-        $lpa = $this->createLpa(
+        $form = $this->mockProperty('form', ApplicantForm::class);
+        $lpa  = $this->createLpa(
             [1, 2],
             3,
             AbstractDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY
         );
 
-        $this->form
+        $form
             ->expects($this->once())
             ->method('setData')
             ->with([
                 'whoIsRegistering' => '1,2,3',
-                'attorneyList' => [1, 2],
+                'attorneyList'     => [1, 2],
             ]);
 
         $this->renderer->method('render')->willReturn('rendered-html');
@@ -170,9 +191,10 @@ class ApplicantHandlerTest extends TestCase
 
     public function testPostWithInvalidFormRendersForm(): void
     {
+        $renderer = $this->mockProperty('renderer', TemplateRendererInterface::class);
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->willReturn('rendered-html');
@@ -186,14 +208,15 @@ class ApplicantHandlerTest extends TestCase
 
     public function testPostDonorRegisteringValueUnchangedSkipsSaveAndRedirects(): void
     {
-        $lpa = $this->createLpa(Correspondence::WHO_DONOR);
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(Correspondence::WHO_DONOR);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'whoIsRegistering' => Correspondence::WHO_DONOR,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->never())
             ->method('setWhoIsRegistering');
 
@@ -202,7 +225,7 @@ class ApplicantHandlerTest extends TestCase
         $response = $this->handler->handle(
             $this->createRequest('POST', [
                 'whoIsRegistering' => Correspondence::WHO_DONOR,
-                'version' => self::IF_MATCH_VALUE,
+                'version'          => self::IF_MATCH_VALUE,
             ], $lpa)
         );
 
@@ -212,14 +235,15 @@ class ApplicantHandlerTest extends TestCase
 
     public function testPostDonorRegisteringValueChangedSaves(): void
     {
-        $lpa = $this->createLpa([1]);
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa([1]);
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn([
             'whoIsRegistering' => Correspondence::WHO_DONOR,
         ]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setWhoIsRegistering')
             ->with($this->isInstanceOf(Lpa::class), Correspondence::WHO_DONOR)
@@ -230,7 +254,7 @@ class ApplicantHandlerTest extends TestCase
         $response = $this->handler->handle(
             $this->createRequest('POST', [
                 'whoIsRegistering' => Correspondence::WHO_DONOR,
-                'version' => self::IF_MATCH_VALUE,
+                'version'          => self::IF_MATCH_VALUE,
             ], $lpa)
         );
 
@@ -256,14 +280,15 @@ class ApplicantHandlerTest extends TestCase
         $this->handler->handle(
             $this->createRequest('POST', [
                 'whoIsRegistering' => Correspondence::WHO_DONOR,
-                'version' => self::IF_MATCH_VALUE,
+                'version'          => self::IF_MATCH_VALUE,
             ], $lpa)
         );
     }
 
     public function testPostAttorneyRegisteringJointlyChangedSuccessful(): void
     {
-        $lpa = $this->createLpa(
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(
             Correspondence::WHO_DONOR,
             3,
             AbstractDecisions::LPA_DECISION_HOW_JOINTLY
@@ -271,14 +296,14 @@ class ApplicantHandlerTest extends TestCase
 
         $postData = [
             'whoIsRegistering' => '1',
-            'attorneyList' => '1,2,3',
-            'version' => self::IF_MATCH_VALUE,
+            'attorneyList'     => '1,2,3',
+            'version'          => self::IF_MATCH_VALUE,
         ];
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setWhoIsRegistering')
             ->with($this->isInstanceOf(Lpa::class), ['1'])
@@ -296,7 +321,8 @@ class ApplicantHandlerTest extends TestCase
 
     public function testPostAttorneyRegisteringJointlyAndSeverallyChangedSuccessful(): void
     {
-        $lpa = $this->createLpa(
+        $lpaApplicationService = $this->mockProperty('lpaApplicationService', LpaApplicationService::class);
+        $lpa                   = $this->createLpa(
             Correspondence::WHO_DONOR,
             3,
             AbstractDecisions::LPA_DECISION_HOW_JOINTLY_AND_SEVERALLY
@@ -304,14 +330,14 @@ class ApplicantHandlerTest extends TestCase
 
         $postData = [
             'whoIsRegistering' => '1',
-            'attorneyList' => '1,2,3',
-            'version' => self::IF_MATCH_VALUE,
+            'attorneyList'     => '1,2,3',
+            'version'          => self::IF_MATCH_VALUE,
         ];
 
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn($postData);
 
-        $this->lpaApplicationService
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setWhoIsRegistering')
             ->with($this->isInstanceOf(Lpa::class), '1,2,3')

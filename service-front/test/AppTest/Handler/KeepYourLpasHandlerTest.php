@@ -18,12 +18,12 @@ use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class KeepYourLpasHandlerTest extends TestCase
+final class KeepYourLpasHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -33,29 +33,41 @@ class KeepYourLpasHandlerTest extends TestCase
 
     private const array HAS_AN_ACCOUNT = ['userType' => 'lay', 'hasExistingAccount' => true];
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LoggerInterface&MockObject $logger;
-    private SessionInterface&MockObject $session;
+    private TemplateRendererInterface&Stub $renderer;
+    private LoggerInterface&Stub $logger;
+    private SessionInterface&Stub $session;
+    private FormElementManager&Stub $formElementManager;
     private KeepYourLpasForm $form;
     private KeepYourLpasHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->logger   = $this->createMock(LoggerInterface::class);
-        $this->session  = $this->createMock(SessionInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->logger   = $this->createStub(LoggerInterface::class);
+        $this->session  = $this->createStub(SessionInterface::class);
 
         $this->form = new KeepYourLpasForm();
         $this->form->init();
 
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $formElementManager->method('get')->with(KeepYourLpasForm::class)->willReturn($this->form);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturnCallback(function (string $name) {
+            $this->assertSame(KeepYourLpasForm::class, $name);
+            return $this->form;
+        });
+        $this->formElementManager = $formElementManager;
 
-        $this->handler = new KeepYourLpasHandler(
-            $this->renderer,
-            $formElementManager,
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LoggerInterface $logger = null
+    ): KeepYourLpasHandler {
+        return new KeepYourLpasHandler(
+            $renderer ?? $this->renderer,
+            $this->formElementManager,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->logger,
+            $logger ?? $this->logger,
         );
     }
 
@@ -68,8 +80,10 @@ class KeepYourLpasHandlerTest extends TestCase
         array $postData = [],
         ?array $pendingLink = self::PENDING_LINK,
         ?array $onboarding = self::HAS_AN_ACCOUNT,
+        ?SessionInterface $session = null,
     ): ServerRequest {
-        $this->session
+        $session ??= $this->session;
+        $session
             ->method('get')
             ->willReturnCallback(fn (string $key) => match ($key) {
                 'onelogin_pending_link' => $pendingLink === null ? null : $pendingLink + ['signedInAt' => time()],
@@ -81,19 +95,21 @@ class KeepYourLpasHandlerTest extends TestCase
             ->withMethod($method)
             ->withUri(new Uri('/keep-your-lpas'))
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token')
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
         return $method === 'POST' ? $request->withParsedBody($postData) : $request;
     }
 
     public function testWithoutAPendingOneLoginLinkTheUserIsSentToSignIn(): void
     {
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $logger->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.onboarding_missing_pending_link');
-        $this->renderer->expects($this->never())->method('render');
+        $renderer->expects($this->never())->method('render');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], null));
+        $response = $this->buildHandler($renderer, $logger)->handle($this->createRequest('GET', [], null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/home', $response->getHeaderLine('Location'));
@@ -117,9 +133,12 @@ class KeepYourLpasHandlerTest extends TestCase
     #[DataProvider('earlierQuestionProvider')]
     public function testOnlyAUserWithAnExistingAccountIsAsked(?array $onboarding, string $expected): void
     {
-        $this->renderer->expects($this->never())->method('render');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->never())->method('render');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], self::PENDING_LINK, $onboarding));
+        $response = $this->buildHandler($renderer)->handle(
+            $this->createRequest('GET', [], self::PENDING_LINK, $onboarding)
+        );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame($expected, $response->getHeaderLine('Location'));
@@ -127,15 +146,20 @@ class KeepYourLpasHandlerTest extends TestCase
 
     public function testGetShowsTheQuestionWithNothingSelected(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/keep-your-lpas.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>question</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->buildHandler($renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertNull($this->form->get('keepExistingAccount')->getValue());
@@ -164,10 +188,14 @@ class KeepYourLpasHandlerTest extends TestCase
 
     public function testPostWithoutAnAnswerShowsTheQuestionAgainWithAnError(): void
     {
-        $this->session->expects($this->never())->method('set');
-        $this->renderer->expects($this->once())->method('render')->willReturn('<html>error</html>');
+        $session = $this->createMock(SessionInterface::class);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $session->expects($this->never())->method('set');
+        $renderer->expects($this->once())->method('render')->willReturn('<html>error</html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', ['keepExistingAccount' => '']));
+        $response = $this->buildHandler($renderer)->handle(
+            $this->createRequest('POST', ['keepExistingAccount' => ''], session: $session)
+        );
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertArrayHasKey('isEmpty', $this->form->get('keepExistingAccount')->getMessages());
@@ -176,11 +204,14 @@ class KeepYourLpasHandlerTest extends TestCase
     #[DataProvider('answerProvider')]
     public function testPostKeepsTheAnswerInTheSessionAndContinuesOnboarding(bool $keep, string $answer, string $next): void
     {
-        $this->session->expects($this->once())
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->once())
             ->method('set')
             ->with('onelogin_onboarding', ['userType' => 'lay', 'hasExistingAccount' => true, 'keepExistingAccount' => $keep]);
 
-        $response = $this->handler->handle($this->createRequest('POST', ['keepExistingAccount' => $answer]));
+        $response = $this->handler->handle(
+            $this->createRequest('POST', ['keepExistingAccount' => $answer], session: $session)
+        );
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame($next, $response->getHeaderLine('Location'));

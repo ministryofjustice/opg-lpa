@@ -20,48 +20,58 @@ use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class LpaTypeHandlerTest extends TestCase
+final class LpaTypeHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private FormInterface&MockObject $form;
-    private SessionInterface&MockObject $session;
-    private FlashMessagesInterface&MockObject $flash;
+    private TemplateRendererInterface&Stub $renderer;
+    private FormElementManager&Stub $formElementManager;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private FormInterface&Stub $form;
+    private SessionInterface&Stub $session;
+    private FlashMessagesInterface&Stub $flash;
     private LpaTypeHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->session = $this->createMock(SessionInterface::class);
-        $this->form = $this->createMock(FormInterface::class);
-        $this->flash = $this->createMock(FlashMessagesInterface::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->session = $this->createStub(SessionInterface::class);
+        $this->form = $this->createStub(FormInterface::class);
+        $this->flash = $this->createStub(FlashMessagesInterface::class);
 
         $this->formElementManager
             ->method('get')
-            ->with('App\Form\Lpa\TypeForm')
-            ->willReturn($this->form);
+            ->willReturnMap([['App\Form\Lpa\TypeForm', null, $this->form]]);
 
-        $this->handler = new LpaTypeHandler(
-            $this->renderer,
+        $this->handler = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?LpaApplicationService $lpaApplicationService = null,
+        ?\Mezzio\Helper\UrlHelper $urlHelper = null,
+    ): LpaTypeHandler {
+        return new LpaTypeHandler(
+            $renderer ?? $this->renderer,
             $this->formElementManager,
-            $this->lpaApplicationService,
-            $this->createMock(\Mezzio\Helper\UrlHelper::class),
+            $lpaApplicationService ?? $this->lpaApplicationService,
+            $urlHelper ?? $this->createStub(\Mezzio\Helper\UrlHelper::class),
         );
     }
 
-    private function createRequest(string $method = 'GET', array $body = []): ServerRequest
-    {
+    private function createRequest(
+        string $method = 'GET',
+        array $body = [],
+        ?FlashMessagesInterface $flash = null,
+    ): ServerRequest {
         $request = (new ServerRequest())
             ->withMethod($method)
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session)
-            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->flash)
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flash ?? $this->flash)
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token')
             ->withAttribute('secondsUntilSessionExpires', 3600);
 
@@ -74,36 +84,41 @@ class LpaTypeHandlerTest extends TestCase
 
     public function testGetRequestRendersForm(): void
     {
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/lpa/type/index.twig',
                 $this->callback(
-                    fn($p) => $p['form'] === $this->form
-                        && $p['isChangeAllowed'] === true
-                        && $p['currentRouteName'] === 'lpa-type-no-id'
+                    function ($p): bool {
+                        $this->assertSame($this->form, $p['form']);
+                        $this->assertTrue($p['isChangeAllowed']);
+                        $this->assertSame('lpa-type-no-id', $p['currentRouteName']);
+                        return true;
+                    }
                 )
             )
             ->willReturn('<html lang="en">type form</html>');
 
-        $response = $this->handler->handle($this->createRequest('GET'));
+        $response = $this->createHandler($renderer)->handle($this->createRequest('GET'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function testPostInvalidFormRendersForm(): void
     {
         $this->form->method('isValid')->willReturn(false);
 
-        $this->renderer
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/authenticated/lpa/type/index.twig', $this->anything())
             ->willReturn('<html lang="en">form with errors</html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', ['type' => '']));
+        $response = $this->createHandler($renderer)->handle($this->createRequest('POST', ['type' => '']));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -113,20 +128,23 @@ class LpaTypeHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['type' => Document::LPA_TYPE_HW]);
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('createApplication')
             ->willReturn(false);
 
-        $this->flash
+        $flash = $this->createMock(FlashMessagesInterface::class);
+        $flash
             ->expects($this->once())
             ->method('flash')
             ->with(FlashMessenger::ERROR, ['Error creating a new LPA. Please try again.']);
 
-        $response = $this->handler->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_HW]));
+        $response = $this->createHandler(null, $lpaApplicationService)
+            ->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_HW], $flash));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
+        $this->assertSame(302, $response->getStatusCode());
         $this->assertStringContainsString('/user/dashboard', $response->getHeaderLine('Location'));
     }
 
@@ -137,13 +155,15 @@ class LpaTypeHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['type' => Document::LPA_TYPE_HW]);
 
-        $this->lpaApplicationService->expects($this->once())->method('createApplication')->willReturn($lpa);
-        $this->lpaApplicationService->expects($this->once())->method('setType')->willReturn(false);
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('createApplication')->willReturn($lpa);
+        $lpaApplicationService->expects($this->once())->method('setType')->willReturn(false);
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('API client failed to set LPA type for id: ' . $lpa->id);
 
-        $this->handler->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_HW]));
+        $this->createHandler(null, $lpaApplicationService)
+            ->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_HW]));
     }
 
     public function testPostValidFormSuccessfullyCreatesLpaAndRedirects(): void
@@ -153,27 +173,23 @@ class LpaTypeHandlerTest extends TestCase
         $this->form->method('isValid')->willReturn(true);
         $this->form->method('getData')->willReturn(['type' => Document::LPA_TYPE_PF]);
 
-        $this->lpaApplicationService->expects($this->once())->method('createApplication')->willReturn($lpa);
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService->expects($this->once())->method('createApplication')->willReturn($lpa);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setType')
             ->with($lpa, Document::LPA_TYPE_PF)
             ->willReturn(true);
 
-        $urlHelper = $this->createMock(\Mezzio\Helper\UrlHelper::class);
+        $urlHelper = $this->createStub(\Mezzio\Helper\UrlHelper::class);
         $urlHelper->method('generate')->willReturn('/lpa/123/donor');
 
-        $handler = new LpaTypeHandler(
-            $this->renderer,
-            $this->formElementManager,
-            $this->lpaApplicationService,
-            $urlHelper,
-        );
+        $handler = $this->createHandler(null, $lpaApplicationService, $urlHelper);
 
         $response = $handler->handle($this->createRequest('POST', ['type' => Document::LPA_TYPE_PF]));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(302, $response->getStatusCode());
-        $this->assertEquals('/lpa/123/donor', $response->getHeaderLine('Location'));
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('/lpa/123/donor', $response->getHeaderLine('Location'));
     }
 }

@@ -24,7 +24,7 @@ final class SetPasswordTest extends TestCase
     {
         $this->assertInstanceOf(SetPassword::class, $this->form);
         $this->assertInstanceOf(AbstractForm::class, $this->form);
-        $this->assertEquals('set-password', $this->form->getName());
+        $this->assertSame('set-password', $this->form->getName());
     }
 
     public function testElements(): void

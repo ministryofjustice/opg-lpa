@@ -17,19 +17,29 @@ use Mezzio\Flash\FlashMessagesInterface;
 use MakeShared\DataModel\User\User as SharedUser;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class SharedSpaceHandlerTest extends TestCase
+final class SharedSpaceHandlerTest extends TestCase
 {
-    private MockObject&TemplateRendererInterface $renderer;
-    private MockObject&SharedSpaceService $sharedSpaceService;
+    private Stub&TemplateRendererInterface $renderer;
+    private Stub&SharedSpaceService $sharedSpaceService;
     private SharedSpaceHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->sharedSpaceService = in_array('sharedSpaceService', $mocks, true)
+            ? $this->createMock(SharedSpaceService::class)
+            : $this->createStub(SharedSpaceService::class);
 
         $this->handler = new SharedSpaceHandler(
             $this->renderer,
@@ -44,6 +54,7 @@ class SharedSpaceHandlerTest extends TestCase
 
     public function testGetShowsAboutWhenNotInSpace(): void
     {
+        $this->buildFixtures(['renderer', 'sharedSpaceService']);
         $userDetails = $this->userDetails(null);
 
         $this->sharedSpaceService
@@ -51,7 +62,7 @@ class SharedSpaceHandlerTest extends TestCase
             ->method('getMembersAndInvites')
             ->willReturn(null);
 
-        $this->renderer->method('render')
+        $this->renderer->expects($this->atLeastOnce())->method('render')
             ->with('application/authenticated/shared-space/about.twig', [
                 'signedInUser' => $userDetails,
                 'secondsUntilSessionExpires' => null,
@@ -81,6 +92,7 @@ class SharedSpaceHandlerTest extends TestCase
     #[DataProvider('getShowsMembersAndInvitesProvider')]
     public function testGetShowsMembersAndInvites(array $query, bool $isAdmin, bool $memberUpdated, ?string $updatedMemberName): void
     {
+        $this->buildFixtures(['renderer', 'sharedSpaceService']);
         $userDetails = $this->userDetails('shared-space-id');
 
         $response = [
@@ -98,7 +110,7 @@ class SharedSpaceHandlerTest extends TestCase
             ->method('getMembersAndInvites')
             ->willReturn($response);
 
-        $this->renderer->method('render')
+        $this->renderer->expects($this->atLeastOnce())->method('render')
             ->with('application/authenticated/shared-space/manage.twig', [
                 'members' => $response['members'],
                 'invites' => $response['invites'],
@@ -127,6 +139,7 @@ class SharedSpaceHandlerTest extends TestCase
 
     public function testPostResendsInvite(): void
     {
+        $this->buildFixtures(['sharedSpaceService']);
         $user = $this->userDetails('shared-space-id');
 
         $this->sharedSpaceService
@@ -149,11 +162,12 @@ class SharedSpaceHandlerTest extends TestCase
         $response = $this->handler->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals('/shared-space', $response->getHeaderLine('location'));
+        $this->assertSame('/shared-space', $response->getHeaderLine('location'));
     }
 
     public function testPostShowsErrorWhenResentInviteEmailFails(): void
     {
+        $this->buildFixtures(['renderer']);
         $user = $this->userDetails('shared-space-id');
 
         $this->sharedSpaceService->method('resendInvite')->willReturn(null);
@@ -167,7 +181,10 @@ class SharedSpaceHandlerTest extends TestCase
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/manage.twig',
-                $this->callback(fn (array $vars) => $vars['error'] === 'An error occurred while sending the invitation. Please try again later.'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame('An error occurred while sending the invitation. Please try again later.', $vars['error']);
+                    return true;
+                }),
             )
             ->willReturn('<html>manage shared space</html>');
 
@@ -191,6 +208,7 @@ class SharedSpaceHandlerTest extends TestCase
     #[DataProvider('postWhenResendErrorsProvider')]
     public function testPostWhenResendErrors(string $errorCode, string $expectedError): void
     {
+        $this->buildFixtures(['renderer', 'sharedSpaceService']);
         $user = $this->userDetails('shared-space-id');
 
         $response = [
@@ -213,7 +231,7 @@ class SharedSpaceHandlerTest extends TestCase
             ->method('getMembersAndInvites')
             ->willReturn($response);
 
-        $this->renderer->method('render')
+        $this->renderer->expects($this->atLeastOnce())->method('render')
             ->with('application/authenticated/shared-space/manage.twig', [
                 'members' => $response['members'],
                 'invites' => $response['invites'],

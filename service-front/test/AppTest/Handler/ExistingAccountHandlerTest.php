@@ -18,12 +18,12 @@ use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
-class ExistingAccountHandlerTest extends TestCase
+final class ExistingAccountHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -33,23 +33,39 @@ class ExistingAccountHandlerTest extends TestCase
 
     private const array ANSWERED_USER_TYPE = ['userType' => 'lay'];
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private LoggerInterface&MockObject $logger;
-    private SessionInterface&MockObject $session;
+    private TemplateRendererInterface&Stub $renderer;
+    private LoggerInterface&Stub $logger;
+    private SessionInterface&Stub $session;
     private ExistingAccountForm $form;
     private ExistingAccountHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->logger   = $this->createMock(LoggerInterface::class);
-        $this->session  = $this->createMock(SessionInterface::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->logger = in_array('logger', $mocks, true)
+            ? $this->createMock(LoggerInterface::class)
+            : $this->createStub(LoggerInterface::class);
+        $this->session = in_array('session', $mocks, true)
+            ? $this->createMock(SessionInterface::class)
+            : $this->createStub(SessionInterface::class);
 
         $this->form = new ExistingAccountForm();
         $this->form->init();
 
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $formElementManager->method('get')->with(ExistingAccountForm::class)->willReturn($this->form);
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturnCallback(function (string $name): ExistingAccountForm {
+            $this->assertSame(ExistingAccountForm::class, $name);
+
+            return $this->form;
+        });
 
         $this->handler = new ExistingAccountHandler(
             $this->renderer,
@@ -89,6 +105,7 @@ class ExistingAccountHandlerTest extends TestCase
 
     public function testWithoutAPendingOneLoginLinkTheUserIsSentToSignIn(): void
     {
+        $this->buildFixtures(['renderer', 'logger']);
         $this->logger->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.onboarding_missing_pending_link');
@@ -102,6 +119,7 @@ class ExistingAccountHandlerTest extends TestCase
 
     public function testTheUserIsSentBackIfTheyHaveNotSaidWhichBestDescribesThem(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->renderer->expects($this->never())->method('render');
 
         $response = $this->handler->handle($this->createRequest('GET', [], self::PENDING_LINK, null));
@@ -112,11 +130,16 @@ class ExistingAccountHandlerTest extends TestCase
 
     public function testGetShowsTheQuestionWithNothingSelected(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/existing-account.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['csrfToken'] === 'test-token'),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertSame('test-token', $vars['csrfToken']);
+                    return true;
+                }),
             )
             ->willReturn('<html>question</html>');
 
@@ -154,6 +177,7 @@ class ExistingAccountHandlerTest extends TestCase
 
     public function testPostWithoutAnAnswerShowsTheQuestionAgainWithAnError(): void
     {
+        $this->buildFixtures(['renderer', 'session']);
         $this->session->expects($this->never())->method('set');
         $this->renderer->expects($this->once())->method('render')->willReturn('<html>error</html>');
 
@@ -169,6 +193,7 @@ class ExistingAccountHandlerTest extends TestCase
         string $answer,
         string $next,
     ): void {
+        $this->buildFixtures(['session']);
         $this->session->expects($this->once())
             ->method('set')
             ->with('onelogin_onboarding', [

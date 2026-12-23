@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
-class PasswordResetRouteTest extends TestCase
+final class PasswordResetRouteTest extends TestCase
 {
     private const string RESET_PATH = 'http://localhost/forgot-password/reset/';
     private const string ROUTE_NAME = 'forgot-password/callback';
@@ -30,14 +30,14 @@ class PasswordResetRouteTest extends TestCase
     {
         $this->router = new FastRouteRouter();
 
-        $container = $this->createMock(ContainerInterface::class);
+        $container = $this->createStub(ContainerInterface::class);
         $factory   = new MiddlewareFactory(new MiddlewareContainer($container));
 
         $app = new Application(
             $factory,
             new MiddlewarePipe(),
             new RouteCollector($this->router),
-            $this->createMock(RequestHandlerRunnerInterface::class),
+            $this->createStub(RequestHandlerRunnerInterface::class),
         );
 
         (require __DIR__ . '/../../../config/routes.php')($app, $factory, $container);
@@ -134,7 +134,7 @@ class PasswordResetRouteTest extends TestCase
 
         $this->assertNotFalse($route);
         $this->assertTrue(
-            ($route->getOptions()['unauthenticated_route'] ?? false) === true,
+            $route->getOptions()['unauthenticated_route'] ?? false,
             'Expected the password reset route to be flagged as an unauthenticated route',
         );
     }

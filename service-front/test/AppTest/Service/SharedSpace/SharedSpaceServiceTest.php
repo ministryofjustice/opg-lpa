@@ -10,29 +10,34 @@ use App\Service\Mail\Transport\MailTransportInterface;
 use App\Service\SharedSpace\SharedSpaceService;
 use MakeShared\DataModel\SharedSpace\SharedSpaceMember;
 use MakeShared\DataModel\User\User;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class SharedSpaceServiceTest extends TestCase
 {
-    private MockObject&Client $client;
-    private MockObject&LoggerInterface $logger;
-    private MockObject&MailTransportInterface $mailTransport;
-    private SharedSpaceService $service;
+    private Stub&Client $client;
+    private Stub&MailTransportInterface $mailTransport;
 
     protected function setUp(): void
     {
-        $this->client = $this->createMock(Client::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->mailTransport = $this->createMock(MailTransportInterface::class);
+        $this->client = $this->createStub(Client::class);
+        $this->mailTransport = $this->createStub(MailTransportInterface::class);
+    }
 
-        $this->service = new SharedSpaceService($this->client, $this->mailTransport, $this->logger);
+    private function createService(?Client $client = null, ?MailTransportInterface $mailTransport = null): SharedSpaceService
+    {
+        return new SharedSpaceService(
+            $client ?? $this->client,
+            $mailTransport ?? $this->mailTransport,
+            $this->createStub(LoggerInterface::class),
+        );
     }
 
     public function testCreateReturnsSharedSpaceIdOnSuccess(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/shared-space/create', ['name' => 'My family'])
             ->willReturn([
@@ -41,7 +46,7 @@ final class SharedSpaceServiceTest extends TestCase
                 'lpasMoved'     => 2,
             ]);
 
-        $result = $this->service->create('My family');
+        $result = $this->createService($client)->create('My family');
 
         $this->assertSame('shared-space-1', $result);
     }
@@ -50,7 +55,7 @@ final class SharedSpaceServiceTest extends TestCase
     {
         $this->client->method('httpPost')->willThrowException(new \RuntimeException('api-error'));
 
-        $result = $this->service->create('My family');
+        $result = $this->createService()->create('My family');
 
         $this->assertNull($result);
     }
@@ -59,18 +64,20 @@ final class SharedSpaceServiceTest extends TestCase
     {
         $this->client->method('httpPost')->willReturn(['name' => 'My family']);
 
-        $result = $this->service->create('My family');
+        $result = $this->createService()->create('My family');
 
         $this->assertNull($result);
     }
 
     public function testGet(): void
     {
-        $this->client->method('httpGet')
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
+            ->method('httpGet')
             ->with('/v2/shared-space')
             ->willReturn(['a' => 'b']);
 
-        $result = $this->service->get();
+        $result = $this->createService($client)->get();
 
         $this->assertEquals(['a' => 'b'], $result);
     }
@@ -80,19 +87,20 @@ final class SharedSpaceServiceTest extends TestCase
         $this->client->method('httpGet')
             ->willThrowException(new \RuntimeException('err'));
 
-        $result = $this->service->get();
+        $result = $this->createService()->get();
 
         $this->assertNull($result);
     }
 
     public function testAddMemberReturnsTrueOnSuccess(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/shared-space/members', ['sharedSpaceId' => 'shared-space-1', 'userIdToAdd' => 'user-1'])
             ->willReturn(['success' => true]);
 
-        $result = $this->service->addMember('shared-space-1', 'user-1');
+        $result = $this->createService($client)->addMember('shared-space-1', 'user-1');
 
         $this->assertTrue($result);
     }
@@ -101,14 +109,15 @@ final class SharedSpaceServiceTest extends TestCase
     {
         $this->client->method('httpPost')->willThrowException(new \RuntimeException('api-error'));
 
-        $result = $this->service->addMember('shared-space-1', 'user-1');
+        $result = $this->createService()->addMember('shared-space-1', 'user-1');
 
         $this->assertFalse($result);
     }
 
     public function testGetMemberReturnsMemberOnSuccess(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpGet')
             ->with('/v2/shared-space/members/user-1')
             ->willReturn(['member' =>
@@ -122,7 +131,7 @@ final class SharedSpaceServiceTest extends TestCase
                 ]
             ]);
 
-        $result = $this->service->getMember('user-1');
+        $result = $this->createService($client)->getMember('user-1');
 
         $this->assertEquals(
             new SharedSpaceMember()
@@ -140,7 +149,7 @@ final class SharedSpaceServiceTest extends TestCase
     {
         $this->client->method('httpGet')->willReturn(['success' => true]);
 
-        $result = $this->service->getMember('user-1');
+        $result = $this->createService()->getMember('user-1');
 
         $this->assertNull($result);
     }
@@ -149,19 +158,20 @@ final class SharedSpaceServiceTest extends TestCase
     {
         $this->client->method('httpGet')->willThrowException(new \RuntimeException('api-error'));
 
-        $result = $this->service->getMember('user-1');
+        $result = $this->createService()->getMember('user-1');
 
         $this->assertNull($result);
     }
 
     public function testUpdateMemberIsAdminReturnsTrueOnSuccess(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpPatch')
             ->with('/v2/shared-space/members/user-1', ['isAdmin' => true, 'isActive' => true])
             ->willReturn(['success' => true]);
 
-        $result = $this->service->updateMember(new SharedSpaceMember(['userId' => 'user-1']), true, true);
+        $result = $this->createService($client)->updateMember(new SharedSpaceMember(['userId' => 'user-1']), true, true);
 
         $this->assertTrue($result);
     }
@@ -170,40 +180,42 @@ final class SharedSpaceServiceTest extends TestCase
     {
         $this->client->method('httpPatch')->willThrowException(new \RuntimeException('api-error'));
 
-        $result = $this->service->updateMember(new SharedSpaceMember(['userId' => 'user-1']), true, true);
+        $result = $this->createService()->updateMember(new SharedSpaceMember(['userId' => 'user-1']), true, true);
 
         $this->assertFalse($result);
     }
 
     public function testGetInviteReturnsInviteOnSuccess(): void
     {
+        $client = $this->createMock(Client::class);
         $invite = ['id' => 5, 'fullName' => 'John Smith', 'email' => 'john@example.com', 'isExpired' => false];
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('httpGet')
             ->with('/v2/shared-space/invites/5')
             ->willReturn(['invite' => $invite]);
 
-        $this->assertSame($invite, $this->service->getInvite('5'));
+        $this->assertSame($invite, $this->createService($client)->getInvite('5'));
     }
 
     public function testGetInviteReturnsNullWhenResponseMissingInviteKey(): void
     {
         $this->client->method('httpGet')->willReturn(['success' => true]);
 
-        $this->assertNull($this->service->getInvite('5'));
+        $this->assertNull($this->createService()->getInvite('5'));
     }
 
     public function testGetInviteReturnsNullOnAnyException(): void
     {
         $this->client->method('httpGet')->willThrowException(new \RuntimeException('api-error'));
 
-        $this->assertNull($this->service->getInvite('5'));
+        $this->assertNull($this->createService()->getInvite('5'));
     }
 
     public function testGetMembersAndInvites(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpGet')
             ->with('/v2/shared-space/members-and-invites')
             ->willReturn([
@@ -212,7 +224,7 @@ final class SharedSpaceServiceTest extends TestCase
                 'name' => 'Example Shared Space',
             ]);
 
-        $result = $this->service->getMembersAndInvites();
+        $result = $this->createService($client)->getMembersAndInvites();
 
         $this->assertEquals([
             'members' => [new SharedSpaceMember(['userId' => 'member-1']), new SharedSpaceMember(['userId' => 'member-2'])],
@@ -223,17 +235,19 @@ final class SharedSpaceServiceTest extends TestCase
 
     public function testDeleteMember(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
+        $client->expects($this->once())
             ->method('httpDelete')
             ->with('/v2/shared-space/members/member-id');
 
-        $this->mailTransport->expects($this->once())
+        $mailTransport->expects($this->once())
             ->method('send')
             ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_DELETE_MEMBER, [
                 'sharedSpaceName' => 'Blah',
             ]));
 
-        $result = $this->service->deleteMember(new SharedSpaceMember([
+        $result = $this->createService($client, $mailTransport)->deleteMember(new SharedSpaceMember([
             'userId' => 'member-id',
             'email' => 'you@example.com',
             'sharedSpaceName' => 'Blah',
@@ -243,23 +257,26 @@ final class SharedSpaceServiceTest extends TestCase
 
     public function testDeleteMemberWhenError(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpDelete')
             ->willThrowException(new \RuntimeException('oops'));
 
-        $result = $this->service->deleteMember(new SharedSpaceMember(['userId' => 'member-id']));
+        $result = $this->createService($client)->deleteMember(new SharedSpaceMember(['userId' => 'member-id']));
         $this->assertFalse($result);
     }
 
     public function testInvite(): void
     {
+        $client = $this->createMock(Client::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
         $user = new User([
             'id' => 1,
             'name' => ['first' => 'Inv', 'last' => 'Ite'],
             'email' => ['address' => 'inv@example.com'],
         ]);
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/shared-space/invite', [
                 'firstNames' => 'a',
@@ -269,7 +286,7 @@ final class SharedSpaceServiceTest extends TestCase
             ])
             ->willReturn(['sharedSpaceName' => 'my space', 'inviteCode' => '12341234', 'expires' => '2024-12-11T12:11:10']);
 
-        $this->mailTransport->expects($this->once())
+        $mailTransport->expects($this->once())
             ->method('send')
             ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_INVITE_MEMBER, [
                 'inviteeFirstName' => 'a',
@@ -281,20 +298,22 @@ final class SharedSpaceServiceTest extends TestCase
                 'expiryDate' => '11 December 2024',
             ]));
 
-        $result = $this->service->invite($user, 'a', 'b', 'you@example.com', true);
+        $result = $this->createService($client, $mailTransport)->invite($user, 'a', 'b', 'you@example.com', true);
 
         $this->assertTrue($result);
     }
 
     public function testInviteWhenInviteeIsInAnotherSharedSpace(): void
     {
+        $client = $this->createMock(Client::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
         $user = new User([
             'id' => 1,
             'name' => ['first' => 'Inv', 'last' => 'Ite'],
             'email' => ['address' => 'inv@example.com'],
         ]);
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('httpPost')
             ->willReturn([
                 'sharedSpaceName' => 'my space',
@@ -303,7 +322,7 @@ final class SharedSpaceServiceTest extends TestCase
                 'existingSharedSpaceName' => 'other space',
             ]);
 
-        $this->mailTransport->expects($this->once())
+        $mailTransport->expects($this->once())
             ->method('send')
             ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE, [
                 'inviteeFirstName' => 'a',
@@ -316,14 +335,15 @@ final class SharedSpaceServiceTest extends TestCase
                 'expiryDate' => '11 December 2024',
             ]));
 
-        $result = $this->service->invite($user, 'a', 'b', 'you@example.com', true);
+        $result = $this->createService($client, $mailTransport)->invite($user, 'a', 'b', 'you@example.com', true);
 
         $this->assertTrue($result);
     }
 
     public function testJoin(): void
     {
-        $this->client->expects($this->once())
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/shared-space/join', [
                 'sharedSpaceName' => 'My Space',
@@ -332,20 +352,22 @@ final class SharedSpaceServiceTest extends TestCase
             ])
             ->willReturn(['sharedSpaceId' => 'my space']);
 
-        $result = $this->service->join('My Space', '1234', 'a@example.com');
+        $result = $this->createService($client)->join('My Space', '1234', 'a@example.com');
 
-        $this->assertEquals('my space', $result);
+        $this->assertSame('my space', $result);
     }
 
     public function testResendInvite(): void
     {
+        $client = $this->createMock(Client::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
         $user = new User([
             'id' => 1,
             'name' => ['first' => 'Inv', 'last' => 'Ite'],
             'email' => ['address' => 'inv@example.com'],
         ]);
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('httpPost')
             ->with('/v2/shared-space/resend-invite/987')
             ->willReturn([
@@ -357,7 +379,7 @@ final class SharedSpaceServiceTest extends TestCase
                 'email' => 'you@example.com',
             ]);
 
-        $this->mailTransport->expects($this->once())
+        $mailTransport->expects($this->once())
             ->method('send')
             ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_INVITE_MEMBER, [
                 'inviteeFirstName' => 'a',
@@ -369,20 +391,22 @@ final class SharedSpaceServiceTest extends TestCase
                 'expiryDate' => '11 December 2024',
             ]));
 
-        $result = $this->service->resendInvite($user, '987');
+        $result = $this->createService($client, $mailTransport)->resendInvite($user, '987');
 
-        $this->assertEquals('a b', $result);
+        $this->assertSame('a b', $result);
     }
 
     public function testResendInviteWhenInviteeIsInAnotherSharedSpace(): void
     {
+        $client = $this->createMock(Client::class);
+        $mailTransport = $this->createMock(MailTransportInterface::class);
         $user = new User([
             'id' => 1,
             'name' => ['first' => 'Inv', 'last' => 'Ite'],
             'email' => ['address' => 'inv@example.com'],
         ]);
 
-        $this->client->expects($this->once())
+        $client->expects($this->once())
             ->method('httpPost')
             ->willReturn([
                 'sharedSpaceName' => 'my space',
@@ -394,7 +418,7 @@ final class SharedSpaceServiceTest extends TestCase
                 'existingSharedSpaceName' => 'other space',
             ]);
 
-        $this->mailTransport->expects($this->once())
+        $mailTransport->expects($this->once())
             ->method('send')
             ->with(new MailParameters('you@example.com', SharedSpaceService::EMAIL_INVITE_MEMBER_SECOND_SHARED_SPACE, [
                 'inviteeFirstName' => 'a',
@@ -407,8 +431,8 @@ final class SharedSpaceServiceTest extends TestCase
                 'expiryDate' => '11 December 2024',
             ]));
 
-        $result = $this->service->resendInvite($user, '987');
+        $result = $this->createService($client, $mailTransport)->resendInvite($user, '987');
 
-        $this->assertEquals('a b', $result);
+        $this->assertSame('a b', $result);
     }
 }

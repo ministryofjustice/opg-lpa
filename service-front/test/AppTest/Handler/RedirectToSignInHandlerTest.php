@@ -9,7 +9,7 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class RedirectToSignInHandlerTest extends TestCase
+final class RedirectToSignInHandlerTest extends TestCase
 {
     public function testRedirectsToTheOneLoginSignInPage(): void
     {

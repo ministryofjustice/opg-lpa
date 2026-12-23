@@ -13,19 +13,29 @@ use Mezzio\Router\Middleware\ImplicitHeadMiddleware;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class ConfirmRegistrationHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private UserService&MockObject $userService;
+    private TemplateRendererInterface&Stub $renderer;
+    private UserService&Stub $userService;
     private ConfirmRegistrationHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->userService = $this->createMock(UserService::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->userService = in_array('userService', $mocks, true)
+            ? $this->createMock(UserService::class)
+            : $this->createStub(UserService::class);
 
         $this->handler = new ConfirmRegistrationHandler(
             $this->renderer,
@@ -35,7 +45,7 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
     private function createRequest(string $token = ''): ServerRequest
     {
-        $session = $this->createMock(SessionInterface::class);
+        $session = $this->createStub(SessionInterface::class);
         $session->method('clear');
         $session->method('regenerate');
 
@@ -47,6 +57,7 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
     public function testForwardedHeadRequestsDoNotActivateTheAccount(): void
     {
+        $this->buildFixtures(['renderer', 'userService']);
         $request = $this->createRequest('valid-activation-token-123')
             ->withMethod('GET')
             ->withAttribute(ImplicitHeadMiddleware::FORWARDED_HTTP_METHOD_ATTRIBUTE, 'HEAD');
@@ -56,12 +67,13 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertEquals(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
-        self::assertEmpty($response->getBody()->getContents());
+        $this->assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
+        $this->assertEmpty($response->getBody()->getContents());
     }
 
     public function testOrdinaryGetRequestsStillActivateTheAccount(): void
     {
+        $this->buildFixtures(['userService']);
         $token = 'valid-activation-token-123';
 
         $this->userService->expects($this->once())->method('activateAccount')->with($token)
@@ -73,23 +85,31 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
     public function testAlreadyActivatedAccountIsReportedAsItsOwnOutcome(): void
     {
+        $this->buildFixtures(['renderer', 'userService']);
         $token = 'already-used-token';
 
-        $this->userService->method('activateAccount')->with($token)->willReturn('already-activated');
+        $this->userService->expects($this->atLeastOnce())
+            ->method('activateAccount')
+            ->with($token)
+            ->willReturn('already-activated');
 
         $this->renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => ($data['error'] ?? null) === 'already-activated'
+                function ($data): bool {
+                    $this->assertSame('already-activated', $data['error'] ?? null);
+                    return true;
+                }
             ))
             ->willReturn('<html>Already active</html>');
 
-        self::assertInstanceOf(HtmlResponse::class, $this->handler->handle($this->createRequest($token)));
+        $this->assertInstanceOf(HtmlResponse::class, $this->handler->handle($this->createRequest($token)));
     }
 
     public function testMissingTokenDisplaysError(): void
     {
+        $this->buildFixtures(['renderer']);
         $request = (new ServerRequest([], [], '/signup/confirm/'))
             ->withAttribute('token', null);
 
@@ -97,34 +117,46 @@ final class ConfirmRegistrationHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => isset($data['error']) && $data['error'] === 'invalid-token'
+                function ($data): bool {
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('invalid-token', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Invalid Token</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testEmptyTokenDisplaysError(): void
     {
+        $this->buildFixtures(['renderer']);
         $request = $this->createRequest('');
 
         $this->renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => isset($data['error']) && $data['error'] === 'invalid-token'
+                function ($data): bool {
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('invalid-token', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Invalid Token</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSuccessfulAccountActivation(): void
     {
+        $this->buildFixtures(['renderer', 'userService']);
         $token = 'valid-activation-token-123';
         $request = $this->createRequest($token);
 
@@ -144,11 +176,12 @@ final class ConfirmRegistrationHandlerTest extends TestCase
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testFailedAccountActivation(): void
     {
+        $this->buildFixtures(['renderer', 'userService']);
         $token = 'invalid-token-123';
         $request = $this->createRequest($token);
 
@@ -162,13 +195,18 @@ final class ConfirmRegistrationHandlerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with('application/general/register/confirm.twig', $this->callback(
-                fn($data) => isset($data['error']) && $data['error'] === 'account-missing'
+                function ($data): bool {
+                    $this->assertArrayHasKey('error', $data);
+                    $this->assertNotNull($data['error']);
+                    $this->assertSame('account-missing', $data['error']);
+                    return true;
+                }
             ))
             ->willReturn('<html>Account Not Found</html>');
 
         $response = $this->handler->handle($request);
 
-        self::assertInstanceOf(HtmlResponse::class, $response);
+        $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testSessionIsClearedAndRegeneratedOnValidToken(): void

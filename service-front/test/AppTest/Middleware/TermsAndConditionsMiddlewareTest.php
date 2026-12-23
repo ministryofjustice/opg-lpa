@@ -16,26 +16,25 @@ use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class TermsAndConditionsMiddlewareTest extends TestCase
+final class TermsAndConditionsMiddlewareTest extends TestCase
 {
-    private array $config;
-    private AuthenticationService&MockObject $authenticationService;
-    private UrlHelper&MockObject $urlHelper;
+    private AuthenticationService&Stub $authenticationService;
+    private UrlHelper&Stub $urlHelper;
     private TermsAndConditionsMiddleware $middleware;
 
     protected function setUp(): void
     {
-        $this->config = ['terms' => ['lastUpdated' => '2000-01-01']];
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $config = ['terms' => ['lastUpdated' => '2000-01-01']];
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
 
         $this->middleware = new TermsAndConditionsMiddleware(
-            $this->config,
+            $config,
             $this->authenticationService,
             $this->urlHelper,
         );
@@ -61,7 +60,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
 
     private function makeHandler(PSR7Response $response): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn($response);
         return $handler;
     }
@@ -79,9 +78,16 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->once())->method('handle')->with($request)->willReturn($expectedResponse);
 
-        $this->authenticationService->expects($this->never())->method('getIdentity');
+        $authenticationService = $this->createMock(AuthenticationService::class);
+        $authenticationService->expects($this->never())->method('getIdentity');
 
-        $result = $this->middleware->process($request, $handler);
+        $middleware = new TermsAndConditionsMiddleware(
+            ['terms' => ['lastUpdated' => '2000-01-01']],
+            $authenticationService,
+            $this->urlHelper,
+        );
+
+        $result = $middleware->process($request, $handler);
 
         $this->assertSame($expectedResponse, $result);
     }
@@ -133,7 +139,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $this->authenticationService->method('getIdentity')->willReturn($identity);
 
         $session = $this->createMock(SessionInterface::class);
-        $session->method('has')->with('termsAndConditionsCheckSeen')->willReturn(true);
+        $session->method('has')->willReturnMap([['termsAndConditionsCheckSeen', true]]);
         $session->expects($this->never())->method('set');
 
         $request = (new ServerRequest())->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
@@ -157,12 +163,11 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $this->authenticationService->method('getIdentity')->willReturn($identity);
 
         $session = $this->createMock(SessionInterface::class);
-        $session->method('has')->with('termsAndConditionsCheckSeen')->willReturn(false);
+        $session->method('has')->willReturnMap([['termsAndConditionsCheckSeen', false]]);
         $session->expects($this->once())->method('set')->with('termsAndConditionsCheckSeen', true);
 
         $this->urlHelper->method('generate')
-            ->with('user/dashboard/terms-changed')
-            ->willReturn('/user/dashboard/new-terms');
+            ->willReturnMap([['user/dashboard/terms-changed', [], [], '/user/dashboard/new-terms']]);
 
         $request = (new ServerRequest())->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
@@ -172,7 +177,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
     }
 
     /**
@@ -185,8 +190,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $this->authenticationService->method('getIdentity')->willReturn($identity);
 
         $this->urlHelper->method('generate')
-            ->with('user/dashboard/terms-changed')
-            ->willReturn('/user/dashboard/new-terms');
+            ->willReturnMap([['user/dashboard/terms-changed', [], [], '/user/dashboard/new-terms']]);
 
         // No session attribute set on request
         $request = new ServerRequest();
@@ -197,7 +201,7 @@ class TermsAndConditionsMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
+        $this->assertSame('/user/dashboard/new-terms', $result->getHeaderLine('Location'));
     }
 
     /**

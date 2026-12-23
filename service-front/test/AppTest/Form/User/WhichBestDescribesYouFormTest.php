@@ -32,7 +32,10 @@ final class WhichBestDescribesYouFormTest extends TestCase
      */
     public static function userTypeProvider(): array
     {
-        return ['lay' => ['lay'], 'professional' => ['professional']];
+        return [
+            'lay' => ['lay'],
+            'professional' => ['professional'],
+        ];
     }
 
     #[DataProvider('userTypeProvider')]

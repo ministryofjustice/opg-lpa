@@ -13,7 +13,7 @@ use App\Service\UserDetails;
 use App\Model\Service\Authentication\Identity\User as Identity;
 use MakeShared\DataModel\User\User;
 use Mezzio\Helper\UrlHelper;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
@@ -21,27 +21,42 @@ use Psr\Log\LoggerInterface;
 
 final class UserDetailsTest extends TestCase
 {
-    private AuthenticationService&MockObject $authService;
-    private ApiClient&MockObject $apiClient;
-    private MailTransportInterface&MockObject $mailTransport;
-    private UrlHelper&MockObject $urlHelper;
-    private LoggerInterface&MockObject $logger;
-    private Identity&MockObject $identity;
+    private AuthenticationService&Stub $authService;
+    private ApiClient&Stub $apiClient;
+    private MailTransportInterface&Stub $mailTransport;
+    private UrlHelper&Stub $urlHelper;
+    private LoggerInterface&Stub $logger;
     private UserDetails $service;
 
     protected function setUp(): void
     {
-        $this->authService    = $this->createMock(AuthenticationService::class);
-        $this->apiClient      = $this->createMock(ApiClient::class);
-        $this->mailTransport  = $this->createMock(MailTransportInterface::class);
-        $this->urlHelper      = $this->createMock(UrlHelper::class);
-        $this->logger         = $this->createMock(LoggerInterface::class);
-        $this->identity       = $this->createMock(Identity::class);
+        $this->buildFixtures();
+    }
 
-        $this->identity->method('id')->willReturn('user-123');
-        $this->identity->method('token')->willReturn('valid-token');
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->authService = in_array('authService', $mocks, true)
+            ? $this->createMock(AuthenticationService::class)
+            : $this->createStub(AuthenticationService::class);
+        $this->apiClient = in_array('apiClient', $mocks, true)
+            ? $this->createMock(ApiClient::class)
+            : $this->createStub(ApiClient::class);
+        $this->mailTransport = in_array('mailTransport', $mocks, true)
+            ? $this->createMock(MailTransportInterface::class)
+            : $this->createStub(MailTransportInterface::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
+        $this->logger = in_array('logger', $mocks, true)
+            ? $this->createMock(LoggerInterface::class)
+            : $this->createStub(LoggerInterface::class);
+        $identity       = $this->createStub(Identity::class);
 
-        $this->authService->method('getIdentity')->willReturn($this->identity);
+        $identity->method('id')->willReturn('user-123');
+        $identity->method('token')->willReturn('valid-token');
+
+        $this->authService->method('getIdentity')->willReturn($identity);
 
         $this->service = new UserDetails($this->authService, [], $this->mailTransport, $this->logger);
         $this->service->setApiClient($this->apiClient);
@@ -54,6 +69,7 @@ final class UserDetailsTest extends TestCase
 
     public function testGetUserDetailsReturnsUserOnSuccess(): void
     {
+        $this->buildFixtures(['apiClient']);
         $this->apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/v2/user/user-123')
@@ -94,6 +110,7 @@ final class UserDetailsTest extends TestCase
 
     public function testDeleteReturnsTrueOnSuccess(): void
     {
+        $this->buildFixtures(['apiClient']);
         $this->apiClient->expects($this->once())
             ->method('httpDelete')
             ->with('/v2/users/user-123')
@@ -124,6 +141,7 @@ final class UserDetailsTest extends TestCase
 
     public function testActivateAccountReturnsTrueOnSuccess(): void
     {
+        $this->buildFixtures(['apiClient']);
         $this->apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/users', ['activationToken' => 'tok'])
@@ -134,6 +152,7 @@ final class UserDetailsTest extends TestCase
 
     public function testRequestPasswordResetEmailTellsAOneLoginAccountWhereToSignIn(): void
     {
+        $this->buildFixtures(['mailTransport', 'urlHelper']);
         $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(403));
         $this->urlHelper->expects($this->once())
             ->method('generate')
@@ -162,6 +181,7 @@ final class UserDetailsTest extends TestCase
 
     public function testActivateAccountLogsAnExpiredLinkAtInfo(): void
     {
+        $this->buildFixtures(['logger']);
         $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(400));
 
         $this->logger->expects($this->never())->method('error');
@@ -174,6 +194,7 @@ final class UserDetailsTest extends TestCase
 
     public function testActivateAccountLogsAServerFailureAtWarning(): void
     {
+        $this->buildFixtures(['logger']);
         $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(503));
 
         $this->logger->expects($this->never())->method('error');
@@ -186,6 +207,7 @@ final class UserDetailsTest extends TestCase
 
     public function testSetNewPasswordLogsARejectedTokenAtInfo(): void
     {
+        $this->buildFixtures(['logger']);
         $this->apiClient->method('httpPost')
             ->willThrowException($this->makeApiException(400, 'Invalid passwordToken'));
 
@@ -210,6 +232,7 @@ final class UserDetailsTest extends TestCase
 
     public function testSetNewPasswordLogsAServerFailureAtWarning(): void
     {
+        $this->buildFixtures(['logger']);
         $this->apiClient->method('httpPost')->willThrowException($this->makeApiException(503));
 
         $this->logger->expects($this->never())->method('error');
@@ -222,6 +245,7 @@ final class UserDetailsTest extends TestCase
 
     public function testActivateAccountReportsAnAlreadyActivatedAccount(): void
     {
+        $this->buildFixtures(['logger']);
         $this->apiClient->method('httpPost')
             ->willThrowException($this->makeApiException(400, 'account-already-activated'));
 
@@ -231,8 +255,10 @@ final class UserDetailsTest extends TestCase
             ->with(
                 'Account already activated',
                 $this->callback(
-                    static fn(array $context): bool
-                    => $context['event'] === 'auth.account.already_activated'
+                    function (array $context): bool {
+                        $this->assertSame('auth.account.already_activated', $context['event']);
+                        return true;
+                    }
                 )
             );
 
@@ -245,6 +271,7 @@ final class UserDetailsTest extends TestCase
 
     public function testSetNewPasswordReturnsTrueOnSuccess(): void
     {
+        $this->buildFixtures(['apiClient']);
         $this->apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/users/password', [
@@ -278,10 +305,10 @@ final class UserDetailsTest extends TestCase
 
     private function makeApiException(int $statusCode, string $message = 'error'): ApiException
     {
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('__toString')->willReturn('{"detail":"' . $message . '"}');
 
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn($statusCode);
         $response->method('getBody')->willReturn($stream);
 
@@ -307,6 +334,7 @@ final class UserDetailsTest extends TestCase
 
     public function testUpdateAllDetailsReturnsApiResponseAfterNormalisingAddressAndDob(): void
     {
+        $this->buildFixtures(['apiClient']);
         $user = json_decode(
             (string) file_get_contents(dirname(__DIR__, 4) . '/shared/module/MakeShared/tests/fixtures/user.json'),
             true
@@ -322,10 +350,11 @@ final class UserDetailsTest extends TestCase
             ->with(
                 '/v2/user/user-123',
                 $this->callback(static function (array $payload): bool {
-                    return $payload['name']['first'] === 'Alex'
-                        && $payload['address'] === null
-                        && $payload['dob'] === null
-                        && $payload['email']['address'] === 'opgcasper+1498828259628334011473@gmail.com';
+                    self::assertSame('Alex', $payload['name']['first']);
+                    self::assertNull($payload['address']);
+                    self::assertNull($payload['dob']);
+                    self::assertSame('opgcasper+1498828259628334011473@gmail.com', $payload['email']['address']);
+                    return true;
                 })
             )
             ->willReturn(['updated' => true]);
@@ -342,6 +371,7 @@ final class UserDetailsTest extends TestCase
 
     public function testUpdateAllDetailsThrowsRuntimeExceptionWhenValidationFails(): void
     {
+        $this->buildFixtures(['apiClient']);
         $user = json_decode(
             (string) file_get_contents(dirname(__DIR__, 4) . '/shared/module/MakeShared/tests/fixtures/user.json'),
             true
@@ -380,6 +410,7 @@ final class UserDetailsTest extends TestCase
 
     public function testGetTokenInfoReturnsSuccessPayloadWhenAuthenticationSucceeds(): void
     {
+        $this->buildFixtures(['apiClient']);
         $this->apiClient->expects($this->once())
             ->method('httpPost')
             ->with('/v2/authenticate', ['authToken' => 'token-123'])
@@ -418,6 +449,7 @@ final class UserDetailsTest extends TestCase
 
     public function testRequestPasswordResetEmailSendsActivationEmailWhenActivationTokenReturned(): void
     {
+        $this->buildFixtures(['apiClient', 'mailTransport', 'urlHelper']);
         $originalHttps = $_SERVER['HTTPS'] ?? null;
         $originalHost = $_SERVER['HTTP_HOST'] ?? null;
         $_SERVER['HTTPS'] = 'on';
@@ -436,13 +468,13 @@ final class UserDetailsTest extends TestCase
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_ACTIVATE
-                        && $mailParameters->getData() === [
-                            'activateAccountUrl' => 'https://front.example/register/confirm/activate-token',
-                        ];
-                }));
+                ->willReturnCallback(static function (MailParameters $mailParameters): void {
+                    self::assertSame(['person@example.com'], $mailParameters->getToAddresses());
+                    self::assertSame(UserDetails::EMAIL_ACCOUNT_ACTIVATE, $mailParameters->getTemplateRef());
+                    self::assertSame([
+                        'activateAccountUrl' => 'https://front.example/register/confirm/activate-token',
+                    ], $mailParameters->getData());
+                });
 
             $this->assertSame(
                 'account-not-activated',
@@ -465,6 +497,7 @@ final class UserDetailsTest extends TestCase
 
     public function testRequestPasswordResetEmailSendsResetEmailWhenTokenReturned(): void
     {
+        $this->buildFixtures(['mailTransport', 'urlHelper']);
         $originalHttps = $_SERVER['HTTPS'] ?? null;
         $originalHost = $_SERVER['HTTP_HOST'] ?? null;
         $_SERVER['HTTPS'] = 'on';
@@ -481,13 +514,13 @@ final class UserDetailsTest extends TestCase
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_PASSWORD_RESET
-                        && $mailParameters->getData() === [
-                            'forgotPasswordUrl' => 'https://front.example/forgot-password/callback/reset-token', // pragma: allowlist secret
-                        ];
-                }));
+                ->willReturnCallback(static function (MailParameters $mailParameters): void {
+                    self::assertSame(['person@example.com'], $mailParameters->getToAddresses());
+                    self::assertSame(UserDetails::EMAIL_PASSWORD_RESET, $mailParameters->getTemplateRef());
+                    self::assertSame([
+                        'forgotPasswordUrl' => 'https://front.example/forgot-password/callback/reset-token', // pragma: allowlist secret
+                    ], $mailParameters->getData());
+                });
 
             $this->assertTrue($this->service->requestPasswordResetEmail('person@example.com'));
         } finally {
@@ -521,6 +554,7 @@ final class UserDetailsTest extends TestCase
 
     public function testRequestPasswordResetEmailReturnsTrueWhenNoAccountMailIsSent(): void
     {
+        $this->buildFixtures(['mailTransport', 'urlHelper']);
         $originalHttps = $_SERVER['HTTPS'] ?? null;
         $originalHost = $_SERVER['HTTP_HOST'] ?? null;
         $_SERVER['HTTPS'] = 'on';
@@ -537,13 +571,13 @@ final class UserDetailsTest extends TestCase
 
             $this->mailTransport->expects($this->once())
                 ->method('send')
-                ->with($this->callback(static function (MailParameters $mailParameters): bool {
-                    return $mailParameters->getToAddresses() === ['person@example.com']
-                        && $mailParameters->getTemplateRef() === UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT
-                        && $mailParameters->getData() === [
-                            'signUpUrl' => 'https://front.example/register',
-                        ];
-                }));
+                ->willReturnCallback(static function (MailParameters $mailParameters): void {
+                    self::assertSame(['person@example.com'], $mailParameters->getToAddresses());
+                    self::assertSame(UserDetails::EMAIL_PASSWORD_RESET_NO_ACCOUNT, $mailParameters->getTemplateRef());
+                    self::assertSame([
+                        'signUpUrl' => 'https://front.example/register',
+                    ], $mailParameters->getData());
+                });
 
             $this->assertTrue($this->service->requestPasswordResetEmail('person@example.com'));
         } finally {
@@ -618,6 +652,7 @@ final class UserDetailsTest extends TestCase
 
     public function testRegisterAccountDoesNotSendActivationEmail(): void
     {
+        $this->buildFixtures(['mailTransport']);
         $this->apiClient->method('httpPost')->willReturn(['activation_token' => 'act-token-123']);
 
         $this->mailTransport->expects($this->never())->method('send');
@@ -627,6 +662,7 @@ final class UserDetailsTest extends TestCase
 
     public function testRegisterAccountDoesNotSendDuplicationWarning(): void
     {
+        $this->buildFixtures(['mailTransport']);
         $this->apiClient->method('httpPost')
             ->willThrowException($this->makeApiException(409, 'username-already-exists'));
 
@@ -640,6 +676,7 @@ final class UserDetailsTest extends TestCase
 
     public function testResendActivateEmailDoesNotSend(): void
     {
+        $this->buildFixtures(['mailTransport']);
         $this->apiClient->method('httpPost')->willReturn(['activation_token' => 'activate-token']);
 
         $this->mailTransport->expects($this->never())->method('send');
@@ -649,13 +686,15 @@ final class UserDetailsTest extends TestCase
 
     public function testRequestPasswordResetEmailStillSendsActivationEmail(): void
     {
+        $this->buildFixtures(['mailTransport']);
         // The One Login link-account journey relies on this email for unactivated accounts
         $this->apiClient->method('httpPost')->willReturn(['activation_token' => 'activate-token']);
 
         $this->mailTransport->expects($this->once())
             ->method('send')
-            ->with($this->callback(static fn (MailParameters $mailParameters): bool
-                => $mailParameters->getTemplateRef() === UserDetails::EMAIL_ACCOUNT_ACTIVATE));
+            ->willReturnCallback(function (MailParameters $mailParameters): void {
+                $this->assertSame(UserDetails::EMAIL_ACCOUNT_ACTIVATE, $mailParameters->getTemplateRef());
+            });
 
         $this->assertSame('account-not-activated', $this->service->requestPasswordResetEmail('person@example.com'));
     }

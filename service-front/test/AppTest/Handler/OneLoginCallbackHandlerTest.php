@@ -16,20 +16,20 @@ use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use MakeShared\Logging\MetricsLogger;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 
-class OneLoginCallbackHandlerTest extends TestCase
+final class OneLoginCallbackHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private OneLoginService&MockObject $oneLoginService;
-    private LoggerInterface&MockObject $logger;
-    private MetricsLogger&MockObject $metrics;
-    private SessionInterface&MockObject $session;
+    private TemplateRendererInterface&Stub $renderer;
+    private OneLoginService&Stub $oneLoginService;
+    private LoggerInterface&Stub $logger;
+    private MetricsLogger&Stub $metrics;
+    private SessionInterface&Stub $session;
     private OneLoginCallbackHandler $handler;
 
     private const array VALID_SESSION = [
@@ -64,17 +64,26 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer        = $this->createMock(TemplateRendererInterface::class);
-        $this->oneLoginService = $this->createMock(OneLoginService::class);
-        $this->logger          = $this->createMock(LoggerInterface::class);
-        $this->metrics         = $this->createMock(MetricsLogger::class);
-        $this->session         = $this->createMock(SessionInterface::class);
-        $this->handler         = new OneLoginCallbackHandler(
-            $this->renderer,
-            $this->oneLoginService,
+        $this->renderer        = $this->createStub(TemplateRendererInterface::class);
+        $this->oneLoginService = $this->createStub(OneLoginService::class);
+        $this->logger          = $this->createStub(LoggerInterface::class);
+        $this->metrics         = $this->createStub(MetricsLogger::class);
+        $this->session         = $this->createStub(SessionInterface::class);
+        $this->handler         = $this->createHandler();
+    }
+
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?OneLoginService $oneLoginService = null,
+        ?LoggerInterface $logger = null,
+        ?MetricsLogger $metrics = null,
+    ): OneLoginCallbackHandler {
+        return new OneLoginCallbackHandler(
+            $renderer ?? $this->renderer,
+            $oneLoginService ?? $this->oneLoginService,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->logger,
-            $this->metrics,
+            $logger ?? $this->logger,
+            $metrics ?? $this->metrics,
         );
     }
 
@@ -88,7 +97,7 @@ class OneLoginCallbackHandlerTest extends TestCase
         $this->session
             ->method('has')
             ->willReturnCallback(
-                fn(string $key) => ($sessionData !== null && array_key_exists($key, $sessionData))
+                fn(string $key): bool => ($sessionData !== null && array_key_exists($key, $sessionData))
             );
 
         $this->session
@@ -107,9 +116,11 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testProviderErrorParameterLogsAndRendersError(): void
     {
-        $this->metrics->expects($this->once())->method('userFailedToLogin')->with('provider_error', ['error' => 'access_denied', 'error_description' => 'User denied']);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->once())->method('userFailedToLogin')->with('provider_error', ['error' => 'access_denied', 'error_description' => 'User denied']);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/auth/onelogin-error.twig', $this->arrayHasKey('errorType'))
@@ -120,7 +131,7 @@ class OneLoginCallbackHandlerTest extends TestCase
             ->withQueryParams(['error' => 'access_denied', 'error_description' => 'User denied'])
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler(renderer: $renderer, metrics: $metrics)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(400, $response->getStatusCode());
@@ -142,9 +153,11 @@ class OneLoginCallbackHandlerTest extends TestCase
     #[DataProvider('providerErrors')]
     public function testProviderErrorIsPassedToTheErrorPageWithoutCallingTheApi(string $error): void
     {
-        $this->oneLoginService->expects($this->never())->method('callback');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService->expects($this->never())->method('callback');
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with('application/general/auth/onelogin-error.twig', ['errorType' => $error])
@@ -154,17 +167,18 @@ class OneLoginCallbackHandlerTest extends TestCase
             ->withQueryParams(['error' => $error])
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
 
-        $this->assertSame(400, $this->handler->handle($request)->getStatusCode());
+        $this->assertSame(400, $this->createHandler(renderer: $renderer, oneLoginService: $oneLoginService)->handle($request)->getStatusCode());
     }
 
     // ─── Missing code / state ──────────────────────────────────────────────
 
     public function testMissingCodeReturnsErrorPage(): void
     {
-        $this->metrics->expects($this->once())->method('userFailedToLogin')->with('incomplete_request');
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->once())->method('userFailedToLogin')->with('incomplete_request');
         $this->renderer->method('render')->willReturn('<html>error</html>');
 
-        $response = $this->handler->handle($this->buildRequest('state=valid-state-abc'));
+        $response = $this->createHandler(metrics: $metrics)->handle($this->buildRequest('state=valid-state-abc'));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(400, $response->getStatusCode());
@@ -184,11 +198,12 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testMissingSessionDataLogsAndRendersError(): void
     {
-        $this->metrics->expects($this->once())->method('userFailedToLogin')->with('session_missing');
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->once())->method('userFailedToLogin')->with('session_missing');
 
         $this->renderer->method('render')->willReturn('<html>error</html>');
 
-        $response = $this->handler->handle($this->buildRequest('code=c&state=s', []));
+        $response = $this->createHandler(metrics: $metrics)->handle($this->buildRequest('code=c&state=s', []));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertSame(400, $response->getStatusCode());
@@ -196,15 +211,17 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testSessionWithoutCodeVerifierLogsAndRendersError(): void
     {
-        $this->metrics->expects($this->once())->method('userFailedToLogin')->with('session_missing');
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->once())->method('userFailedToLogin')->with('session_missing');
 
-        $this->oneLoginService->expects($this->never())->method('callback');
+        $oneLoginService->expects($this->never())->method('callback');
         $this->renderer->method('render')->willReturn('<html>error</html>');
 
         $sessionWithoutVerifier = self::VALID_SESSION;
         unset($sessionWithoutVerifier['code_verifier']);
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(oneLoginService: $oneLoginService, metrics: $metrics)->handle(
             $this->buildRequest('code=c&state=valid-state-abc', ['onelogin_auth' => $sessionWithoutVerifier]),
         );
 
@@ -216,13 +233,14 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testStateMismatchLogsWarningAndRendersError(): void
     {
-        $this->metrics->expects($this->once())->method('userFailedToLogin')->with('state_mismatch', ['expected_prefix' => 'valid-st']);
+        $metrics = $this->createMock(MetricsLogger::class);
+        $metrics->expects($this->once())->method('userFailedToLogin')->with('state_mismatch', ['expected_prefix' => 'valid-st']);
 
         $this->renderer->method('render')->willReturn('<html>error</html>');
         $this->session->method('unset');
 
         // State in URL differs from session
-        $response = $this->handler->handle(
+        $response = $this->createHandler(metrics: $metrics)->handle(
             $this->buildRequest(
                 'code=authcode&state=WRONG-STATE',
                 ['onelogin_auth' => self::VALID_SESSION],
@@ -235,11 +253,12 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testStateMismatchDoesNotCallApi(): void
     {
-        $this->oneLoginService->expects($this->never())->method('callback');
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService->expects($this->never())->method('callback');
         $this->renderer->method('render')->willReturn('<html>error</html>');
         $this->session->method('unset');
 
-        $this->handler->handle(
+        $this->createHandler(oneLoginService: $oneLoginService)->handle(
             $this->buildRequest(
                 'code=authcode&state=WRONG-STATE',
                 ['onelogin_auth' => self::VALID_SESSION],
@@ -251,6 +270,7 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testOneloginAuthSessionIsAlwaysUnsetOnError(): void
     {
+        $this->session = $this->createMock(SessionInterface::class);
         $this->session
             ->expects($this->once())
             ->method('unset')
@@ -268,6 +288,7 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testOneloginAuthSessionIsUnsetAfterCallbackException(): void
     {
+        $this->session = $this->createMock(SessionInterface::class);
         $this->oneLoginService->method('callback')->willThrowException(new RuntimeException('API down'));
         $this->logger->method('error');
         $this->renderer->method('render')->willReturn('<html>error</html>');
@@ -289,8 +310,9 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testApiExceptionLogsAndRendersError(): void
     {
+        $logger = $this->createMock(LoggerInterface::class);
         $this->oneLoginService->method('callback')->willThrowException(new RuntimeException('bad response'));
-        $this->logger
+        $logger
             ->expects($this->once())
             ->method('error')
             ->with('auth.onelogin.callback_failed');
@@ -299,7 +321,7 @@ class OneLoginCallbackHandlerTest extends TestCase
         $this->session->method('regenerate');
         $this->session->method('unset');
 
-        $response = $this->handler->handle(
+        $response = $this->createHandler(logger: $logger)->handle(
             $this->buildRequest(
                 'code=authcode&state=valid-state-abc',
                 ['onelogin_auth' => self::VALID_SESSION],
@@ -314,6 +336,7 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testLinkedAccountRegeneratesAndSetsIdentityAndIdTokenAndRedirectsToDashboard(): void
     {
+        $this->session = $this->createMock(SessionInterface::class);
         $this->oneLoginService->method('callback')->willReturn(self::LINKED_RESULT);
         $this->session->method('unset');
 
@@ -363,7 +386,7 @@ class OneLoginCallbackHandlerTest extends TestCase
 
         $this->session
             ->method('has')
-            ->willReturnCallback(fn(string $key) => in_array($key, ['onelogin_auth', 'pre_auth_request_url'], true));
+            ->willReturnCallback(fn(string $key): bool => in_array($key, ['onelogin_auth', 'pre_auth_request_url'], true));
 
         $request = (new ServerRequest())
             ->withUri(new Uri('https://service.example.com/auth/redirect?code=authcode&state=valid-state-abc'))
@@ -378,7 +401,8 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testLinkedAccountPassesCorrectFieldsToCallback(): void
     {
-        $this->oneLoginService
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService
             ->expects($this->once())
             ->method('callback')
             ->with(
@@ -395,7 +419,7 @@ class OneLoginCallbackHandlerTest extends TestCase
         $this->session->method('set');
         $this->session->method('unset');
 
-        $this->handler->handle(
+        $this->createHandler(oneLoginService: $oneLoginService)->handle(
             $this->buildRequest(
                 'code=authcode&state=valid-state-abc',
                 ['onelogin_auth' => self::VALID_SESSION],
@@ -407,6 +431,7 @@ class OneLoginCallbackHandlerTest extends TestCase
 
     public function testUnlinkedAccountClearsSessionSetsPendingLinkAndRedirects(): void
     {
+        $this->session = $this->createMock(SessionInterface::class);
         $this->oneLoginService->method('callback')->willReturn(self::UNLINKED_RESULT);
         $this->session->method('unset');
 

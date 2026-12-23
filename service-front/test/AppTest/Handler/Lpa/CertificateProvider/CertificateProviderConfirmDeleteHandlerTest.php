@@ -18,24 +18,36 @@ use MakeShared\DataModel\Lpa\Document\Document;
 use MakeShared\DataModel\Lpa\Lpa;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class CertificateProviderConfirmDeleteHandlerTest extends TestCase
+final class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private TemplateRendererInterface&MockObject $renderer;
-    private UrlHelper&MockObject $urlHelper;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private TemplateRendererInterface&Stub $renderer;
+    private UrlHelper&Stub $urlHelper;
     private CertificateProviderConfirmDeleteHandler $handler;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->lpaApplicationService = in_array('lpaApplicationService', $mocks, true)
+            ? $this->createMock(LpaApplicationService::class)
+            : $this->createStub(LpaApplicationService::class);
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->urlHelper = in_array('urlHelper', $mocks, true)
+            ? $this->createMock(UrlHelper::class)
+            : $this->createStub(UrlHelper::class);
 
         $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
@@ -90,6 +102,7 @@ class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 
     public function testRendersConfirmDeletePage(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->renderer
             ->expects($this->once())
             ->method('render')
@@ -112,6 +125,7 @@ class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 
     public function testRendersAsPopupWhenXhr(): void
     {
+        $this->buildFixtures(['renderer']);
         $this->urlHelper->method('generate')->willReturn('/some-url');
 
         $this->renderer
@@ -135,6 +149,7 @@ class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 
     public function testDeletesCertificateProviderAndRedirects(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpa();
 
         $this->lpaApplicationService->expects($this->once())
@@ -159,6 +174,7 @@ class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 
     public function testDeleteAlsoDeletesCorrespondentWhenCpIsCorrespondent(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpa(true);
 
         $this->lpaApplicationService->expects($this->once())
@@ -176,6 +192,7 @@ class CertificateProviderConfirmDeleteHandlerTest extends TestCase
 
     public function testDeleteDoesNotDeleteCorrespondentWhenDifferentWho(): void
     {
+        $this->buildFixtures(['lpaApplicationService']);
         $lpa = $this->createLpa();
         $correspondent = new Correspondence();
         $correspondent->who = Correspondence::WHO_DONOR;

@@ -12,39 +12,45 @@ use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class OneLoginSignInHandlerTest extends TestCase
+final class OneLoginSignInHandlerTest extends TestCase
 {
-    private OneLoginService&MockObject $oneLoginService;
-    private SessionInterface&MockObject $session;
+    private OneLoginService&Stub $oneLoginService;
+    private SessionInterface&Stub $session;
     private OneLoginSignInHandler $handler;
-    private RedirectUriBuilder $redirectUriBuilder;
 
     protected function setUp(): void
     {
-        $this->oneLoginService    = $this->createMock(OneLoginService::class);
-        $this->session            = $this->createMock(SessionInterface::class);
-        $this->redirectUriBuilder = new RedirectUriBuilder();
-        $this->handler            = new OneLoginSignInHandler($this->oneLoginService, $this->redirectUriBuilder);
+        $this->oneLoginService    = $this->createStub(OneLoginService::class);
+        $this->session            = $this->createStub(SessionInterface::class);
+        $redirectUriBuilder = new RedirectUriBuilder();
+        $this->handler            = new OneLoginSignInHandler($this->oneLoginService, $redirectUriBuilder);
     }
 
-    private function buildRequest(string $scheme = 'https', string $host = 'localhost:7002'): ServerRequest
-    {
+    private function buildRequest(
+        string $scheme = 'https',
+        string $host = 'localhost:7002',
+        ?SessionInterface $session = null
+    ): ServerRequest {
         return (new ServerRequest())
             ->withUri(new Uri($scheme . '://' . $host . '/auth/onelogin'))
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session ?? $this->session);
     }
 
     public function testAlreadySignedInUserIsRedirectedWithoutStartingAuthentication(): void
     {
-        $this->session->method('has')->with('identity')->willReturn(true);
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $session = $this->createMock(SessionInterface::class);
+        $handler = new OneLoginSignInHandler($oneLoginService, new RedirectUriBuilder());
 
-        $this->oneLoginService->expects($this->never())->method('start');
-        $this->session->expects($this->never())->method('set');
+        $session->expects($this->atLeastOnce())->method('has')->with('identity')->willReturn(true);
 
-        $response = $this->handler->handle($this->buildRequest());
+        $oneLoginService->expects($this->never())->method('start');
+        $session->expects($this->never())->method('set');
+
+        $response = $handler->handle($this->buildRequest(session: $session));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard', $response->getHeaderLine('Location'));
@@ -54,12 +60,16 @@ class OneLoginSignInHandlerTest extends TestCase
     {
         $authUrl = 'https://auth.example.com/authorize?state=abc&nonce=def';
 
-        $this->oneLoginService
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $session = $this->createMock(SessionInterface::class);
+        $handler = new OneLoginSignInHandler($oneLoginService, new RedirectUriBuilder());
+
+        $oneLoginService
             ->expects($this->once())
             ->method('start')
             ->willReturn(['state' => 'abc', 'nonce' => 'def', 'codeVerifier' => 'ghi', 'url' => $authUrl]);
 
-        $this->session
+        $session
             ->expects($this->once())
             ->method('set')
             ->with('onelogin_auth', $this->callback(function (array $data): bool {
@@ -68,7 +78,7 @@ class OneLoginSignInHandlerTest extends TestCase
                     && str_ends_with($data['redirect_uri'], '/auth/redirect');
             }));
 
-        $response = $this->handler->handle($this->buildRequest());
+        $response = $handler->handle($this->buildRequest(session: $session));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame(302, $response->getStatusCode());
@@ -120,7 +130,11 @@ class OneLoginSignInHandlerTest extends TestCase
         $nonce        = 'nonce-xyz-456';
         $codeVerifier = 'verifier-789';
 
-        $this->oneLoginService
+        $oneLoginService = $this->createStub(OneLoginService::class);
+        $session = $this->createMock(SessionInterface::class);
+        $handler = new OneLoginSignInHandler($oneLoginService, new RedirectUriBuilder());
+
+        $oneLoginService
             ->method('start')
             ->willReturn([
                 'state'        => $state,
@@ -129,16 +143,17 @@ class OneLoginSignInHandlerTest extends TestCase
                 'url'          => 'https://auth.example.com',
             ]);
 
-        $this->session
+        $session
             ->expects($this->once())
             ->method('set')
             ->with('onelogin_auth', $this->callback(function (array $data) use ($state, $nonce, $codeVerifier): bool {
-                return $data['state'] === $state
-                    && $data['nonce'] === $nonce
-                    && $data['code_verifier'] === $codeVerifier;
+                $this->assertSame($state, $data['state']);
+                $this->assertSame($nonce, $data['nonce']);
+                $this->assertSame($codeVerifier, $data['code_verifier']);
+                return true;
             }));
 
-        $this->handler->handle($this->buildRequest());
+        $handler->handle($this->buildRequest(session: $session));
     }
 
     public function testConfiguredBaseUrlOverridesRequestUri(): void

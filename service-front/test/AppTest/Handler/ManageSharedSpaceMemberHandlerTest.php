@@ -18,23 +18,22 @@ use MakeShared\DataModel\SharedSpace\SharedSpaceMember;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class ManageSharedSpaceMemberHandlerTest extends TestCase
+final class ManageSharedSpaceMemberHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
+    private TemplateRendererInterface&Stub $renderer;
     private SharedSpaceService&MockObject $sharedSpaceService;
-    private SharedSpaceMemberForm&MockObject $form;
+    private SharedSpaceMemberForm&Stub $form;
     private ManageSharedSpaceMemberHandler $handler;
     private SharedSpaceMember $member;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
         $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
-        $this->form = $this->createMock(SharedSpaceMemberForm::class);
+        $this->form = $this->createStub(SharedSpaceMemberForm::class);
         $this->member = new SharedSpaceMember([
             'userId'      => 'member-1',
             'name'    => ['first' => 'Member', 'last' => 'One'],
@@ -46,21 +45,28 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             'sharedSpaceName' => 'Test Shared Space',
         ]);
 
-        $this->formElementManager
-            ->method('get')
-            ->with(SharedSpaceMemberForm::class)
-            ->willReturn($this->form);
+        $this->handler = $this->createHandler();
+    }
 
-        $this->handler = new ManageSharedSpaceMemberHandler(
-            $this->renderer,
-            $this->formElementManager,
+    private function createHandler(
+        ?SharedSpaceMemberForm $form = null,
+        ?TemplateRendererInterface $renderer = null,
+    ): ManageSharedSpaceMemberHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager
+            ->method('get')
+            ->willReturnMap([[SharedSpaceMemberForm::class, null, $form ?? $this->form]]);
+
+        return new ManageSharedSpaceMemberHandler(
+            $renderer ?? $this->renderer,
+            $formElementManager,
             $this->sharedSpaceService,
         );
     }
 
     private function createRequest(string $memberId = 'member-1'): ServerRequest
     {
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['member-id' => $memberId]);
 
         return (new ServerRequest())
@@ -70,7 +76,13 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
 
     public function testGetRequestDisplaysFormForExistingMember(): void
     {
-        $this->sharedSpaceService->method('getMember')->with('member-1')->willReturn($this->member);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $form = $this->createMock(SharedSpaceMemberForm::class);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('member-1')
+            ->willReturn($this->member);
 
         $permissionsElement = new Checkbox('permissions');
         $statusElement = new Radio('status')->setValueOptions([
@@ -78,32 +90,39 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             'inactive' => 'Inactive',
         ]);
 
-        $this->form
+        $form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
                 ['status', $statusElement],
             ]);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/manage-member.twig',
-                $this->callback(fn ($params) => $params['memberActive'] === true)
+                $this->callback(function ($params): bool {
+                    $this->assertTrue($params['memberActive']);
+                    return true;
+                })
             )
             ->willReturn('<html>member</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler($form, $renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertTrue($permissionsElement->isChecked());
-        $this->assertTrue($statusElement->getValue() === 'active');
+        $this->assertSame('active', $statusElement->getValue());
     }
 
     public function testGetRequestRedirectsWhenMemberNotFound(): void
     {
-        $this->sharedSpaceService->method('getMember')->with('unknown-member')->willReturn(null);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('unknown-member')
+            ->willReturn(null);
 
         $response = $this->handler->handle($this->createRequest('unknown-member'));
 
@@ -115,7 +134,11 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
     {
         // The API only returns member details to admins of the shared
         // space, so a non-admin's request results in a null response here.
-        $this->sharedSpaceService->method('getMember')->with('member-1')->willReturn(null);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('member-1')
+            ->willReturn(null);
 
         $this->sharedSpaceService->expects($this->never())->method('updateMember');
 
@@ -127,7 +150,12 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
 
     public function testPostValidDataUpdatesMemberAndRedirects(): void
     {
-        $this->sharedSpaceService->method('getMember')->with('member-1')->willReturn($this->member);
+        $form = $this->createMock(SharedSpaceMemberForm::class);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('member-1')
+            ->willReturn($this->member);
 
         $permissionsElement = new Checkbox('permissions');
         $permissionsElement->setChecked(false);
@@ -138,8 +166,8 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
         ]);
         $statusElement->setValue('active');
 
-        $this->form->method('isValid')->willReturn(true);
-        $this->form
+        $form->method('isValid')->willReturn(true);
+        $form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -156,7 +184,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             ->withMethod('POST')
             ->withParsedBody(['permissions' => '0']);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($form)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame(
@@ -167,7 +195,12 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
 
     public function testPostWithoutPermissionsKeyTreatsMemberAsNotAdmin(): void
     {
-        $this->sharedSpaceService->method('getMember')->with('member-1')->willReturn($this->member);
+        $form = $this->createMock(SharedSpaceMemberForm::class);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('member-1')
+            ->willReturn($this->member);
 
         $permissionsElement = new Checkbox('permissions');
 
@@ -177,8 +210,8 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
         ]);
         $statusElement->setValue('inactive');
 
-        $this->form->method('isValid')->willReturn(true);
-        $this->form
+        $form->method('isValid')->willReturn(true);
+        $form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -195,7 +228,7 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             ->withMethod('POST')
             ->withParsedBody([]);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($form)->handle($request);
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame(
@@ -206,7 +239,13 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
 
     public function testPostWhenUpdateFailsShowsError(): void
     {
-        $this->sharedSpaceService->method('getMember')->with('member-1')->willReturn($this->member);
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $form = $this->createMock(SharedSpaceMemberForm::class);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('member-1')
+            ->willReturn($this->member);
 
         $permissionsElement = new Checkbox('permissions');
         $permissionsElement->setChecked(false);
@@ -217,8 +256,8 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
         ]);
         $statusElement->setValue('inactive');
 
-        $this->form->method('isValid')->willReturn(true);
-        $this->form
+        $form->method('isValid')->willReturn(true);
+        $form->expects($this->atLeast(2))
             ->method('get')
             ->willReturnMap([
                 ['permissions', $permissionsElement],
@@ -227,13 +266,14 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
 
         $this->sharedSpaceService->method('updateMember')->willReturn(false);
 
-        $this->renderer
+        $renderer
             ->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/shared-space/manage-member.twig',
-                $this->callback(function ($params) {
-                    return $params['error'] === 'Failed to update member. Please try again.';
+                $this->callback(function ($params): bool {
+                    $this->assertSame('Failed to update member. Please try again.', $params['error']);
+                    return true;
                 })
             )
             ->willReturn('<html>error</html>');
@@ -242,14 +282,18 @@ class ManageSharedSpaceMemberHandlerTest extends TestCase
             ->withMethod('POST')
             ->withParsedBody(['permissions' => '0']);
 
-        $response = $this->handler->handle($request);
+        $response = $this->createHandler($form, $renderer)->handle($request);
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostInvalidDataRedisplaysFormWithoutUpdating(): void
     {
-        $this->sharedSpaceService->method('getMember')->with('member-1')->willReturn($this->member);
+        $this->sharedSpaceService
+            ->expects($this->atLeastOnce())
+            ->method('getMember')
+            ->with('member-1')
+            ->willReturn($this->member);
 
         $this->form->method('isValid')->willReturn(false);
 

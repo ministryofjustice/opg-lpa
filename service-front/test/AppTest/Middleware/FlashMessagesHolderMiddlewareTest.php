@@ -14,7 +14,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class FlashMessagesHolderMiddlewareTest extends TestCase
+final class FlashMessagesHolderMiddlewareTest extends TestCase
 {
     private FlashMessagesHolder&MockObject $holder;
 
@@ -25,7 +25,7 @@ class FlashMessagesHolderMiddlewareTest extends TestCase
 
     public function testProcessStoresFlashMessagesAndPassesThrough(): void
     {
-        $flash = $this->createMock(FlashMessagesInterface::class);
+        $flash = $this->createStub(FlashMessagesInterface::class);
         $request = (new ServerRequest())->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flash);
         $expectedResponse = new PSR7Response();
 

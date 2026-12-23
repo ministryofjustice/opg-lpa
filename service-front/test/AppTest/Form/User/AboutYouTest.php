@@ -130,6 +130,6 @@ final class AboutYouTest extends TestCase
         $this->form->setData($data);
         $this->form->isValid();
         $result = $this->form->getData();
-        $this->assertStringNotContainsString('<script>', $result['name-first']);
+        $this->assertStringNotContainsString('<script>', (string) $result['name-first']);
     }
 }

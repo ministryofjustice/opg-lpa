@@ -14,21 +14,33 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\ServerRequest;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class SessionExpiryHandlerTest extends TestCase
+final class SessionExpiryHandlerTest extends TestCase
 {
-    private LpaAuthAdapter&MockObject $authAdapter;
-    private MezzioSessionStorage&MockObject $sessionStorage;
-    private SessionInterface&MockObject $session;
+    private LpaAuthAdapter&Stub $authAdapter;
+    private MezzioSessionStorage&Stub $sessionStorage;
+    private SessionInterface&Stub $session;
     private SessionExpiryHandler $handler;
 
     protected function setUp(): void
     {
-        $this->authAdapter = $this->createMock(LpaAuthAdapter::class);
-        $this->sessionStorage = $this->createMock(MezzioSessionStorage::class);
-        $this->session = $this->createMock(SessionInterface::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->authAdapter = in_array('authAdapter', $mocks, true)
+            ? $this->createMock(LpaAuthAdapter::class)
+            : $this->createStub(LpaAuthAdapter::class);
+        $this->sessionStorage = in_array('sessionStorage', $mocks, true)
+            ? $this->createMock(MezzioSessionStorage::class)
+            : $this->createStub(MezzioSessionStorage::class);
+        $this->session = in_array('session', $mocks, true)
+            ? $this->createMock(SessionInterface::class)
+            : $this->createStub(SessionInterface::class);
 
         $this->handler = new SessionExpiryHandler(
             $this->authAdapter,
@@ -44,6 +56,7 @@ class SessionExpiryHandlerTest extends TestCase
 
     public function testReturnsRemainingSecondsWhenSessionActive(): void
     {
+        $this->buildFixtures(['authAdapter']);
         $identity = new User('user-123', 'test-token', 3600, new DateTime());
         $this->sessionStorage->method('read')->willReturn($identity);
 
@@ -56,7 +69,7 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(JsonResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
 
         $body = json_decode((string)$response->getBody(), true);
         $this->assertEquals(['remainingSeconds' => 300], $body);
@@ -64,6 +77,7 @@ class SessionExpiryHandlerTest extends TestCase
 
     public function testReturns204WhenSessionExpired(): void
     {
+        $this->buildFixtures(['authAdapter', 'sessionStorage', 'session']);
         $identity = new User('user-123', 'test-token', 3600, new DateTime());
         $this->sessionStorage->method('read')->willReturn($identity);
 
@@ -79,11 +93,12 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(EmptyResponse::class, $response);
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
     }
 
     public function testReturns204WhenSessionExpiryReturnsNull(): void
     {
+        $this->buildFixtures(['authAdapter']);
         $identity = new User('user-123', 'test-token', 3600, new DateTime());
         $this->sessionStorage->method('read')->willReturn($identity);
 
@@ -95,17 +110,18 @@ class SessionExpiryHandlerTest extends TestCase
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(EmptyResponse::class, $response);
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
     }
 
     public function testReturns204WhenNoIdentityInSession(): void
     {
+        $this->buildFixtures(['authAdapter']);
         $this->sessionStorage->method('read')->willReturn(null);
         $this->authAdapter->expects($this->never())->method('getSessionExpiry');
 
         $response = $this->handler->handle($this->createRequest());
 
         $this->assertInstanceOf(EmptyResponse::class, $response);
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
     }
 }

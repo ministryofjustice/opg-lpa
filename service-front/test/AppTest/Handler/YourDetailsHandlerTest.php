@@ -15,18 +15,22 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
 use Laminas\Form\FormElementManager;
+use LogicException;
 use MakeShared\OneLogin\UserType;
 use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 
-class YourDetailsHandlerTest extends TestCase
+use function array_keys;
+use function time;
+
+final class YourDetailsHandlerTest extends TestCase
 {
     private const array PENDING_LINK = [
         'sub'     => 'urn:fdc:gov.uk:2022:newuser',
@@ -55,32 +59,39 @@ class YourDetailsHandlerTest extends TestCase
         'sharedSpaceId'  => null,
     ];
 
-    private TemplateRendererInterface&MockObject $renderer;
-    private OneLoginService&MockObject $oneLoginService;
-    private LoggerInterface&MockObject $logger;
-    private SessionInterface&MockObject $session;
+    private TemplateRendererInterface&Stub $renderer;
+    private OneLoginService&Stub $oneLoginService;
+    private LoggerInterface&Stub $logger;
+    private SessionInterface&Stub $session;
     private AboutYou $form;
-    private YourDetailsHandler $handler;
 
     protected function setUp(): void
     {
-        $this->renderer        = $this->createMock(TemplateRendererInterface::class);
-        $this->oneLoginService = $this->createMock(OneLoginService::class);
-        $this->logger          = $this->createMock(LoggerInterface::class);
-        $this->session         = $this->createMock(SessionInterface::class);
+        $this->renderer        = $this->createStub(TemplateRendererInterface::class);
+        $this->oneLoginService = $this->createStub(OneLoginService::class);
+        $this->logger          = $this->createStub(LoggerInterface::class);
+        $this->session         = $this->createStub(SessionInterface::class);
 
         $this->form = new AboutYou();
         $this->form->init();
+    }
 
-        $formElementManager = $this->createMock(FormElementManager::class);
-        $formElementManager->method('get')->with(AboutYou::class)->willReturn($this->form);
+    private function createHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?OneLoginService $oneLoginService = null,
+        ?LoggerInterface $logger = null,
+    ): YourDetailsHandler {
+        $formElementManager = $this->createStub(FormElementManager::class);
+        $formElementManager->method('get')->willReturnCallback(
+            fn(string $name) => $name === AboutYou::class ? $this->form : throw new LogicException($name)
+        );
 
-        $this->handler = new YourDetailsHandler(
-            $this->renderer,
+        return new YourDetailsHandler(
+            $renderer ?? $this->renderer,
             $formElementManager,
             new OneLoginSessionManager($this->createStub(SignedOutSubjects::class), new NullLogger()),
-            $this->oneLoginService,
-            $this->logger,
+            $oneLoginService ?? $this->oneLoginService,
+            $logger ?? $this->logger,
         );
     }
 
@@ -93,8 +104,10 @@ class YourDetailsHandlerTest extends TestCase
         array $postData = [],
         ?array $pendingLink = self::PENDING_LINK,
         ?array $onboarding = self::NEW_USER,
+        ?SessionInterface $session = null,
     ): ServerRequest {
-        $this->session
+        $session ??= $this->session;
+        $session
             ->method('get')
             ->willReturnCallback(fn (string $key) => match ($key) {
                 // Signed in just now, so the pending link has not expired
@@ -107,18 +120,19 @@ class YourDetailsHandlerTest extends TestCase
             ->withMethod($method)
             ->withUri(new Uri('/your-details'))
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token')
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
         return $method === 'POST' ? $request->withParsedBody($postData) : $request;
     }
 
     public function testWithoutAPendingOneLoginLinkTheUserIsSentToSignIn(): void
     {
-        $this->logger->expects($this->once())
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
             ->method('warning')
             ->with('auth.onelogin.onboarding_missing_pending_link');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], null));
+        $response = $this->createHandler(logger: $logger)->handle($this->createRequest('GET', [], null));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/home', $response->getHeaderLine('Location'));
@@ -145,10 +159,12 @@ class YourDetailsHandlerTest extends TestCase
     #[DataProvider('unansweredProvider')]
     public function testTheUserMustBeCreatingANewAccountToSeeThisPage(?array $onboarding, string $expected): void
     {
-        $this->renderer->expects($this->never())->method('render');
-        $this->oneLoginService->expects($this->never())->method('createAndLinkAccount');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->never())->method('render');
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService->expects($this->never())->method('createAndLinkAccount');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], self::PENDING_LINK, $onboarding));
+        $response = $this->createHandler(renderer: $renderer, oneLoginService: $oneLoginService)->handle($this->createRequest('GET', [], self::PENDING_LINK, $onboarding));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame($expected, $response->getHeaderLine('Location'));
@@ -156,15 +172,20 @@ class YourDetailsHandlerTest extends TestCase
 
     public function testGetShowsTheEmptyDetailsForm(): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
             ->with(
                 'application/authenticated/onboarding/your-details.twig',
-                $this->callback(fn (array $vars) => $vars['form'] === $this->form && $vars['error'] === null),
+                $this->callback(function (array $vars): bool {
+                    $this->assertSame($this->form, $vars['form']);
+                    $this->assertNull($vars['error']);
+                    return true;
+                }),
             )
             ->willReturn('<html>details</html>');
 
-        $response = $this->handler->handle($this->createRequest());
+        $response = $this->createHandler(renderer: $renderer)->handle($this->createRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -175,7 +196,7 @@ class YourDetailsHandlerTest extends TestCase
     public static function backLinkProvider(): array
     {
         return [
-            'new to Make'                 => [self::NEW_USER, 'existing-account'],
+            'new to Make'                  => [self::NEW_USER, 'existing-account'],
             'chose not to keep an account' => [
                 ['userType' => 'lay', 'hasExistingAccount' => true, 'keepExistingAccount' => false],
                 'keep-your-lpas',
@@ -189,20 +210,26 @@ class YourDetailsHandlerTest extends TestCase
     #[DataProvider('backLinkProvider')]
     public function testBackGoesToThePreviousQuestion(array $onboarding, string $backRoute): void
     {
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
-            ->with($this->anything(), $this->callback(fn (array $vars) => $vars['backRoute'] === $backRoute))
+            ->with($this->anything(), $this->callback(function (array $vars) use ($backRoute): bool {
+                $this->assertSame($backRoute, $vars['backRoute']);
+                return true;
+            }))
             ->willReturn('<html>details</html>');
 
-        $this->handler->handle($this->createRequest('GET', [], self::PENDING_LINK, $onboarding));
+        $this->createHandler(renderer: $renderer)->handle($this->createRequest('GET', [], self::PENDING_LINK, $onboarding));
     }
 
     public function testPostWithMissingDetailsShowsTheFormAgainWithoutCreatingAnAccount(): void
     {
-        $this->oneLoginService->expects($this->never())->method('createAndLinkAccount');
-        $this->renderer->expects($this->once())->method('render')->willReturn('<html>errors</html>');
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService->expects($this->never())->method('createAndLinkAccount');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')->willReturn('<html>errors</html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', ['name-first' => '', 'name-last' => ''] + self::DETAILS));
+        $response = $this->createHandler(renderer: $renderer, oneLoginService: $oneLoginService)->handle($this->createRequest('POST', ['name-first' => '', 'name-last' => ''] + self::DETAILS));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertNotEmpty($this->form->getMessages());
@@ -210,22 +237,27 @@ class YourDetailsHandlerTest extends TestCase
 
     public function testSavingCreatesTheAccountWithTheOnboardingAnswersAndSignsTheUserIn(): void
     {
-        $this->oneLoginService->expects($this->once())
+        $oneLoginService = $this->createMock(OneLoginService::class);
+        $oneLoginService->expects($this->once())
             ->method('createAndLinkAccount')
             ->with(
                 self::PENDING_LINK['sub'],
                 self::PENDING_LINK['email'],
                 UserType::Professional,
-                $this->callback(fn (array $profile) => array_keys($profile) === ['name', 'dob', 'address']
-                    && $profile['name']['first'] === 'Joe'
-                    && $profile['address']['postcode'] === 'AB1 2CD'),
+                $this->callback(function (array $profile): bool {
+                    $this->assertSame(['name', 'dob', 'address'], array_keys($profile));
+                    $this->assertSame('Joe', $profile['name']['first']);
+                    $this->assertSame('AB1 2CD', $profile['address']['postcode']);
+                    return true;
+                }),
             )
             ->willReturn(self::IDENTITY);
 
-        $this->session->expects($this->once())->method('clear');
-        $this->session->expects($this->once())->method('regenerate');
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->once())->method('clear');
+        $session->expects($this->once())->method('regenerate');
 
-        $response = $this->handler->handle($this->createRequest('POST', self::DETAILS));
+        $response = $this->createHandler(oneLoginService: $oneLoginService)->handle($this->createRequest('POST', self::DETAILS, session: $session));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('/user/dashboard?account=created', $response->getHeaderLine('Location'));
@@ -234,15 +266,21 @@ class YourDetailsHandlerTest extends TestCase
     public function testAnApiFailureKeepsTheUserOnThePageWithAnError(): void
     {
         $this->oneLoginService->method('createAndLinkAccount')->willThrowException(new RuntimeException('api down'));
-        $this->session->expects($this->never())->method('clear');
-        $this->logger->expects($this->once())->method('error')->with('auth.onelogin.create_error');
+        $session = $this->createMock(SessionInterface::class);
+        $session->expects($this->never())->method('clear');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with('auth.onelogin.create_error');
 
-        $this->renderer->expects($this->once())
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())
             ->method('render')
-            ->with('application/authenticated/onboarding/your-details.twig', $this->callback(fn (array $vars) => $vars['error'] === 'api-error'))
+            ->with('application/authenticated/onboarding/your-details.twig', $this->callback(function (array $vars): bool {
+                $this->assertSame('api-error', $vars['error']);
+                return true;
+            }))
             ->willReturn('<html>error</html>');
 
-        $response = $this->handler->handle($this->createRequest('POST', self::DETAILS));
+        $response = $this->createHandler(renderer: $renderer, logger: $logger)->handle($this->createRequest('POST', self::DETAILS, session: $session));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }

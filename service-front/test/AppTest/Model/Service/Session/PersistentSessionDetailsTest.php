@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class PersistentSessionDetailsTest extends TestCase
+final class PersistentSessionDetailsTest extends TestCase
 {
     private SessionInterface&MockObject $session;
     private PersistentSessionDetails $details;
@@ -45,9 +45,10 @@ class PersistentSessionDetailsTest extends TestCase
         $this->session->method('get')->with('SessionDetails', [])->willReturn([]);
         $this->session->expects($this->once())
             ->method('set')
-            ->with('SessionDetails', $this->callback(function ($data) {
-                return $data['currentRoute'] === 'lpa/applicant'
-                    && $data['routeStore'] === 'lpa/applicant';
+            ->with('SessionDetails', $this->callback(function ($data): bool {
+                $this->assertSame('lpa/applicant', $data['currentRoute']);
+                $this->assertSame('lpa/applicant', $data['routeStore']);
+                return true;
             }));
 
         $this->details->refresh($routeResult, $this->session);
@@ -65,10 +66,12 @@ class PersistentSessionDetailsTest extends TestCase
         $this->session->method('get')->with('SessionDetails', [])->willReturn($existingData);
         $this->session->expects($this->once())
             ->method('set')
-            ->with('SessionDetails', $this->callback(function ($data) {
-                return $data['currentRoute'] === 'lpa/applicant'
-                    && $data['routeStore'] === 'lpa/applicant'
-                    && $data['previousRoute'] === 'lpa/type'; // routeStore becomes previousRoute
+            ->with('SessionDetails', $this->callback(function ($data): bool {
+                // routeStore becomes previousRoute
+                    $this->assertSame('lpa/applicant', $data['currentRoute']);
+                    $this->assertSame('lpa/applicant', $data['routeStore']);
+                    $this->assertSame('lpa/type', $data['previousRoute']);
+                    return true;
             }));
 
         $this->details->refresh($routeResult, $this->session);
@@ -99,8 +102,10 @@ class PersistentSessionDetailsTest extends TestCase
         $this->session->method('get')->with('SessionDetails', [])->willReturn([]);
         $this->session->expects($this->once())
             ->method('set')
-            ->with('SessionDetails', $this->callback(function ($data) {
-                return $data['currentRoute'] === '' && $data['routeStore'] === '';
+            ->with('SessionDetails', $this->callback(function ($data): bool {
+                $this->assertSame('', $data['currentRoute']);
+                $this->assertSame('', $data['routeStore']);
+                return true;
             }));
 
         $this->details->refresh(null, $this->session);
@@ -119,21 +124,17 @@ class PersistentSessionDetailsTest extends TestCase
         $this->session->method('set');
 
         $this->details->refresh($routeResult, $this->session);
-        $this->assertEquals('lpa/donor', $this->details->getCurrentRoute());
+        $this->assertSame('lpa/donor', $this->details->getCurrentRoute());
     }
 
     public function testGetPreviousRouteReturnsHomeWhenNotSet(): void
     {
         $this->session->method('get')
-            ->with('SessionDetails', [])
-            ->willReturnOnConsecutiveCalls(
-                [], // first call in refresh()
-                [], // second call in getPreviousRoute()
-            );
+            ->with('SessionDetails', [])->willReturn([]);
         $this->session->method('set');
 
         $this->details->refresh(null, $this->session);
 
-        $this->assertEquals('home', $this->details->getPreviousRoute());
+        $this->assertSame('home', $this->details->getPreviousRoute());
     }
 }

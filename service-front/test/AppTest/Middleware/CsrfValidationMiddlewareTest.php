@@ -13,29 +13,30 @@ use Mezzio\Csrf\CsrfGuardInterface;
 use Mezzio\Csrf\CsrfMiddleware;
 use Mezzio\Flash\FlashMessageMiddleware;
 use Mezzio\Flash\FlashMessages;
-use Mezzio\Session\SessionInterface;
 use Mezzio\Router\Route;
 use Mezzio\Router\RouteResult;
+use Mezzio\Session\SessionInterface;
 use Mezzio\Session\SessionMiddleware;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class CsrfValidationMiddlewareTest extends TestCase
+final class CsrfValidationMiddlewareTest extends TestCase
 {
-    private CsrfGuardInterface&MockObject $guard;
-    private SessionInterface&MockObject $session;
-    private FlashMessages&MockObject $flashMessage;
+    private CsrfGuardInterface&Stub $guard;
+    private SessionInterface&Stub $session;
+    private FlashMessages&Stub $flashMessage;
     private CsrfValidationMiddleware $middleware;
 
     protected function setUp(): void
     {
-        $this->guard   = $this->createMock(CsrfGuardInterface::class);
-        $this->session = $this->createMock(SessionInterface::class);
-        $this->flashMessage = $this->createMock(FlashMessages::class);
-        $this->middleware = new CsrfValidationMiddleware();
+        $this->guard        = $this->createStub(CsrfGuardInterface::class);
+        $this->session      = $this->createStub(SessionInterface::class);
+        $this->flashMessage = $this->createStub(FlashMessages::class);
+        $this->middleware   = new CsrfValidationMiddleware();
     }
 
     private function makeRequest(
@@ -68,10 +69,21 @@ class CsrfValidationMiddlewareTest extends TestCase
      */
     private function withRoute(ServerRequest $request, array $options): ServerRequest
     {
-        $route = new Route('/anything', $this->createMock(MiddlewareInterface::class), ['GET', 'POST'], 'a-route');
+        $route = new Route('/anything', $this->createStub(MiddlewareInterface::class), ['GET', 'POST'], 'a-route');
         $route->setOptions($options);
 
         return $request->withAttribute(RouteResult::class, RouteResult::fromRoute($route));
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function mockProperty(string $property, string $class): MockObject
+    {
+        $mock              = $this->createMock($class);
+        $this->{$property} = $mock;
+
+        return $mock;
     }
 
     public function testUnauthenticatedRouteWithoutOptInSkipsValidationEntirely(): void
@@ -86,24 +98,24 @@ class CsrfValidationMiddlewareTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->once())
             ->method('handle')
-            ->with($this->callback(
-                static fn(ServerRequest $r): bool
-                => $r->getAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE) === null
-            ))
-            ->willReturn(new EmptyResponse());
+            ->willReturnCallback(function (ServerRequest $r): EmptyResponse {
+                $this->assertNull($r->getAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE));
+                return new EmptyResponse();
+            });
 
         $this->middleware->process($request, $handler);
     }
 
     public function testUnauthenticatedRouteThatOptsInIsValidated(): void
     {
-        $request = $this->withRoute(
+        $flashMessage = $this->mockProperty('flashMessage', FlashMessages::class);
+        $request      = $this->withRoute(
             $this->makeRequest('POST', ['__csrf' => 'a-forged-token'], true, true),
             ['unauthenticated_route' => true, 'csrf' => true],
         );
 
         $this->session->method('get')->willReturn('the-real-token');
-        $this->flashMessage->expects($this->once())->method('flash');
+        $flashMessage->expects($this->once())->method('flash');
 
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($this->never())->method('handle');
@@ -128,16 +140,18 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     private function handlerReturning(ResponseInterface $response): RequestHandlerInterface
     {
-        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturn($response);
         return $handler;
     }
 
     public function testGetWithNoExistingTokenGeneratesNewToken(): void
     {
+        $guard   = $this->mockProperty('guard', CsrfGuardInterface::class);
+        $session = $this->mockProperty('session', SessionInterface::class);
         // No existing token in session
-        $this->session->method('has')->with('__csrf')->willReturn(false);
-        $this->guard->expects($this->once())->method('generateToken')->willReturn('fresh-token');
+        $session->expects($this->atLeastOnce())->method('has')->with('__csrf')->willReturn(false);
+        $guard->expects($this->once())->method('generateToken')->willReturn('fresh-token');
 
         $expected = new EmptyResponse();
         $handler  = $this->createMock(RequestHandlerInterface::class);
@@ -155,10 +169,12 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testGetWithExistingTokenReusesItWithoutRegenerating(): void
     {
+        $guard   = $this->mockProperty('guard', CsrfGuardInterface::class);
+        $session = $this->mockProperty('session', SessionInterface::class);
         // Existing token in session — must be reused, guard must NOT be called
-        $this->session->method('has')->with('__csrf')->willReturn(true);
-        $this->session->method('get')->with('__csrf')->willReturn('existing-token');
-        $this->guard->expects($this->never())->method('generateToken');
+        $session->expects($this->atLeastOnce())->method('has')->with('__csrf')->willReturn(true);
+        $session->expects($this->atLeastOnce())->method('get')->with('__csrf')->willReturn('existing-token');
+        $guard->expects($this->never())->method('generateToken');
 
         $expected = new EmptyResponse();
         $handler  = $this->createMock(RequestHandlerInterface::class);
@@ -176,12 +192,14 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testPostWithValidTokenPassesThrough(): void
     {
+        $guard   = $this->mockProperty('guard', CsrfGuardInterface::class);
+        $session = $this->mockProperty('session', SessionInterface::class);
         // Session contains the matching token
-        $this->session->method('has')->with('__csrf')->willReturn(true);
+        $session->expects($this->atLeastOnce())->method('has')->with('__csrf')->willReturn(true);
         // Called both for validation (with default '') and for reuse (without default)
-        $this->session->method('get')->willReturn('valid-token');
-        $this->guard->expects($this->never())->method('validateToken');
-        $this->guard->expects($this->never())->method('generateToken');
+        $session->method('get')->willReturn('valid-token');
+        $guard->expects($this->never())->method('validateToken');
+        $guard->expects($this->never())->method('generateToken');
 
         $expected = new EmptyResponse();
 
@@ -195,19 +213,22 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testPostWithInvalidTokenRedirectsToSamePath(): void
     {
+        $guard        = $this->mockProperty('guard', CsrfGuardInterface::class);
+        $session      = $this->mockProperty('session', SessionInterface::class);
+        $flashMessage = $this->mockProperty('flashMessage', FlashMessages::class);
         // Session contains a different token
-        $this->session->method('get')->with('__csrf', '')->willReturn('session-token');
-        $this->guard->expects($this->never())->method('validateToken');
-        $this->guard->expects($this->never())->method('generateToken');
-        $this->flashMessage
+        $session->expects($this->atLeastOnce())->method('get')->with('__csrf', '')->willReturn('session-token');
+        $guard->expects($this->never())->method('validateToken');
+        $guard->expects($this->never())->method('generateToken');
+        $flashMessage
             ->expects($this->once())->method('flash')
             ->with(FlashMessenger::ERROR, ['Invalid CSRF token. Please try submitting the form again.']);
 
         $request = (new ServerRequest(uri: 'https://example.com/lpa/123/type'))
             ->withMethod('POST')
-            ->withAttribute(CsrfMiddleware::GUARD_ATTRIBUTE, $this->guard)
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session)
-            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->flashMessage)
+            ->withAttribute(CsrfMiddleware::GUARD_ATTRIBUTE, $guard)
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session)
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flashMessage)
             ->withParsedBody(['__csrf' => 'bad-token']);
 
         $handler = $this->createMock(RequestHandlerInterface::class);
@@ -216,20 +237,22 @@ class CsrfValidationMiddlewareTest extends TestCase
         $result = $this->middleware->process($request, $handler);
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
-        $this->assertEquals('/lpa/123/type', $result->getHeaderLine('Location'));
+        $this->assertSame('/lpa/123/type', $result->getHeaderLine('Location'));
     }
 
     public function testPostWithMissingCsrfFieldRedirects(): void
     {
+        $session      = $this->mockProperty('session', SessionInterface::class);
+        $flashMessage = $this->mockProperty('flashMessage', FlashMessages::class);
         // Session has a token but POST body doesn't include __csrf
-        $this->session->method('get')->with('__csrf', '')->willReturn('some-token');
-        $this->flashMessage
+        $session->expects($this->atLeastOnce())->method('get')->with('__csrf', '')->willReturn('some-token');
+        $flashMessage
             ->expects($this->once())->method('flash')
             ->with(FlashMessenger::ERROR, ['Invalid CSRF token. Please try submitting the form again.']);
 
         $result = $this->middleware->process(
             $this->makeRequest('POST', ['other' => 'data'], withFlash: true),
-            $this->createMock(RequestHandlerInterface::class)
+            $this->createStub(RequestHandlerInterface::class)
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
@@ -237,14 +260,16 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testPostWithEmptyCsrfFieldRedirects(): void
     {
-        $this->session->method('get')->with('__csrf', '')->willReturn('some-token');
-        $this->flashMessage
+        $session      = $this->mockProperty('session', SessionInterface::class);
+        $flashMessage = $this->mockProperty('flashMessage', FlashMessages::class);
+        $session->expects($this->atLeastOnce())->method('get')->with('__csrf', '')->willReturn('some-token');
+        $flashMessage
             ->expects($this->once())->method('flash')
             ->with(FlashMessenger::ERROR, ['Invalid CSRF token. Please try submitting the form again.']);
 
         $result = $this->middleware->process(
             $this->makeRequest('POST', ['__csrf' => ''], withFlash: true),
-            $this->createMock(RequestHandlerInterface::class)
+            $this->createStub(RequestHandlerInterface::class)
         );
 
         $this->assertInstanceOf(RedirectResponse::class, $result);
@@ -252,13 +277,14 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testTokenAttributeNameIsCorrect(): void
     {
-        $this->assertEquals('csrfToken', CsrfValidationMiddleware::TOKEN_ATTRIBUTE);
+        $this->assertSame('csrfToken', CsrfValidationMiddleware::TOKEN_ATTRIBUTE);
     }
 
     public function testJsonPostBypassesCsrfValidationAndPassesThrough(): void
     {
+        $session = $this->mockProperty('session', SessionInterface::class);
         // No __csrf in session or body, but it's a JSON request — should pass through
-        $this->session->method('has')->with('__csrf')->willReturn(false);
+        $session->expects($this->atLeastOnce())->method('has')->with('__csrf')->willReturn(false);
         $this->guard->method('generateToken')->willReturn('new-token');
 
         $expected = new EmptyResponse();
@@ -267,7 +293,7 @@ class CsrfValidationMiddlewareTest extends TestCase
             ->withMethod('POST')
             ->withHeader('Content-Type', 'application/json')
             ->withAttribute(CsrfMiddleware::GUARD_ATTRIBUTE, $this->guard)
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
         $result = $this->middleware->process($request, $this->handlerReturning($expected));
 
@@ -276,7 +302,8 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testJsonPostWithCharsetBypassesCsrfValidation(): void
     {
-        $this->session->method('has')->with('__csrf')->willReturn(false);
+        $session = $this->mockProperty('session', SessionInterface::class);
+        $session->expects($this->atLeastOnce())->method('has')->with('__csrf')->willReturn(false);
         $this->guard->method('generateToken')->willReturn('new-token');
 
         $expected = new EmptyResponse();
@@ -285,7 +312,7 @@ class CsrfValidationMiddlewareTest extends TestCase
             ->withMethod('POST')
             ->withHeader('Content-Type', 'application/json; charset=utf-8')
             ->withAttribute(CsrfMiddleware::GUARD_ATTRIBUTE, $this->guard)
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session);
 
         $result = $this->middleware->process($request, $this->handlerReturning($expected));
 
@@ -294,9 +321,11 @@ class CsrfValidationMiddlewareTest extends TestCase
 
     public function testFormPostWithoutCsrfStillRedirects(): void
     {
+        $session      = $this->mockProperty('session', SessionInterface::class);
+        $flashMessage = $this->mockProperty('flashMessage', FlashMessages::class);
         // Confirm that form/urlencoded POST without __csrf is still rejected
-        $this->session->method('get')->with('__csrf', '')->willReturn('some-token');
-        $this->flashMessage
+        $session->expects($this->atLeastOnce())->method('get')->with('__csrf', '')->willReturn('some-token');
+        $flashMessage
             ->expects($this->once())->method('flash')
             ->with(FlashMessenger::ERROR, ['Invalid CSRF token. Please try submitting the form again.']);
 
@@ -304,9 +333,9 @@ class CsrfValidationMiddlewareTest extends TestCase
             ->withMethod('POST')
             ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
             ->withAttribute(CsrfMiddleware::GUARD_ATTRIBUTE, $this->guard)
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session)
-            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session)
-            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->flashMessage)
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session)
+            ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $session)
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $flashMessage)
             ->withParsedBody(['other' => 'data']);
 
         $handler = $this->createMock(RequestHandlerInterface::class);

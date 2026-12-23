@@ -6,22 +6,22 @@ namespace AppTest\Service\OneLogin;
 
 use App\Service\OneLogin\SignedOutSubjects;
 use App\Service\Redis\RedisClient;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class SignedOutSubjectsTest extends TestCase
+final class SignedOutSubjectsTest extends TestCase
 {
     private const string SUB = 'urn:fdc:gov.uk:2022:abc';
 
     private const int SIGNED_IN_AT = 1791280000;
 
-    private RedisClient&MockObject $redis;
+    private RedisClient&Stub $redis;
     private SignedOutSubjects $signedOutSubjects;
 
     protected function setUp(): void
     {
-        $this->redis = $this->createMock(RedisClient::class);
+        $this->redis = $this->createStub(RedisClient::class);
         $this->redis->method('open')->willReturn(true);
 
         $this->signedOutSubjects = new SignedOutSubjects($this->redis);
@@ -34,24 +34,28 @@ class SignedOutSubjectsTest extends TestCase
 
     public function testRecordSignOutStoresTheTimeKeyedOnAHashOfTheSub(): void
     {
-        $this->redis->method('read')->willReturn('');
-        $this->redis->expects($this->once())
+        $redis = $this->createMock(RedisClient::class);
+        $redis->method('open')->willReturn(true);
+        $redis->method('read')->willReturn('');
+        $redis->expects($this->once())
             ->method('write')
             ->with($this->key(), '1791283600')
             ->willReturn(true);
 
-        $this->signedOutSubjects->recordSignOut(self::SUB, 1791283600);
+        (new SignedOutSubjects($redis))->recordSignOut(self::SUB, 1791283600);
     }
 
     public function testRecordSignOutKeepsTheLatestWhenNotificationsArriveOutOfOrder(): void
     {
-        $this->redis->method('read')->willReturn('1791283600');
-        $this->redis->expects($this->once())
+        $redis = $this->createMock(RedisClient::class);
+        $redis->method('open')->willReturn(true);
+        $redis->method('read')->willReturn('1791283600');
+        $redis->expects($this->once())
             ->method('write')
             ->with($this->key(), '1791283600')
             ->willReturn(true);
 
-        $this->signedOutSubjects->recordSignOut(self::SUB, 1791281000);
+        (new SignedOutSubjects($redis))->recordSignOut(self::SUB, 1791281000);
     }
 
     public function testRecordSignOutThrowsWhenItCannotBeStored(): void
@@ -66,7 +70,7 @@ class SignedOutSubjectsTest extends TestCase
 
     public function testSignedOutAfterTheSignInBlocksThePendingLink(): void
     {
-        $this->redis->method('read')->with($this->key())->willReturn((string) (self::SIGNED_IN_AT + 600));
+        $this->redis->method('read')->willReturnMap([[$this->key(), (string) (self::SIGNED_IN_AT + 600)]]);
 
         $this->assertTrue($this->signedOutSubjects->signedOutSince(self::SUB, self::SIGNED_IN_AT));
     }
@@ -105,7 +109,7 @@ class SignedOutSubjectsTest extends TestCase
 
     public function testThrowsWhenRedisIsUnreachable(): void
     {
-        $redis = $this->createMock(RedisClient::class);
+        $redis = $this->createStub(RedisClient::class);
         $redis->method('open')->willReturn(false);
 
         $this->expectException(RuntimeException::class);

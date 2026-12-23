@@ -19,23 +19,23 @@ use MakeShared\DataModel\Lpa\Document\Donor;
 use MakeShared\DataModel\Lpa\Lpa;
 use MakeShared\DataModel\User\User;
 use Mezzio\Helper\UrlHelper;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class CorrespondenceSetServiceTest extends TestCase
+final class CorrespondenceSetServiceTest extends TestCase
 {
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private FormFlowChecker $flowChecker;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private FormFlowChecker&Stub $flowChecker;
+    private UrlHelper&Stub $urlHelper;
     private CorrespondenceSetService $service;
 
     protected function setUp(): void
     {
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->urlHelper = $this->createStub(UrlHelper::class);
 
-        $this->flowChecker = $this->createMock(FormFlowChecker::class);
+        $this->flowChecker = $this->createStub(FormFlowChecker::class);
         $this->flowChecker->method('nextRoute')->willReturn('lpa/date-check');
         $this->flowChecker->method('getRouteOptions')->willReturn([]);
 
@@ -119,12 +119,15 @@ class CorrespondenceSetServiceTest extends TestCase
     {
         $lpa = $this->createLpa();
 
-        $this->lpaApplicationService
+        $lpaApplicationService = $this->createMock(LpaApplicationService::class);
+        $lpaApplicationService
             ->expects($this->once())
             ->method('setCorrespondent')
             ->willReturn(true);
 
-        $response = $this->service->setCorrespondent($lpa, [
+        $service = new CorrespondenceSetService($lpaApplicationService, $this->urlHelper);
+
+        $response = $service->setCorrespondent($lpa, [
             'who' => 'donor',
             'name' => ['title' => 'Mr', 'first' => 'John', 'last' => 'Doe'],
         ], $this->flowChecker, false, 5);

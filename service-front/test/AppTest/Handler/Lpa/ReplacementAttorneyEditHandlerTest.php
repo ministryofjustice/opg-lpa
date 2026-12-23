@@ -19,17 +19,16 @@ use MakeSharedTest\DataModel\FixturesData;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-class ReplacementAttorneyEditHandlerTest extends TestCase
+final class ReplacementAttorneyEditHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private FormElementManager&MockObject $formElementManager;
-    private LpaApplicationService&MockObject $lpaApplicationService;
-    private UrlHelper&MockObject $urlHelper;
-    private ActorReuseDetailsService&MockObject $actorReuseDetailsService;
+    private TemplateRendererInterface&Stub $renderer;
+    private FormElementManager&Stub $formElementManager;
+    private LpaApplicationService&Stub $lpaApplicationService;
+    private ActorReuseDetailsService&Stub $actorReuseDetailsService;
     private ReplacementAttorneyEditHandler $handler;
 
     private array $postDataHuman = [
@@ -60,25 +59,32 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->formElementManager = $this->createMock(FormElementManager::class);
-        $this->lpaApplicationService = $this->createMock(LpaApplicationService::class);
-        $this->urlHelper = $this->createMock(UrlHelper::class);
-        $this->actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $this->renderer = $this->createStub(TemplateRendererInterface::class);
+        $this->formElementManager = $this->createStub(FormElementManager::class);
+        $this->lpaApplicationService = $this->createStub(LpaApplicationService::class);
+        $this->actorReuseDetailsService = $this->createStub(ActorReuseDetailsService::class);
 
         $this->actorReuseDetailsService->method('getActorsList')->willReturn([]);
 
-        $this->urlHelper->method('generate')->willReturnCallback(
-            fn(string $route, array $params = [], array $options = []) =>
+        $this->handler = $this->buildHandler();
+    }
+
+    private function buildHandler(
+        ?TemplateRendererInterface $renderer = null,
+        ?ActorReuseDetailsService $actorReuseDetailsService = null
+    ): ReplacementAttorneyEditHandler {
+        $urlHelper = $this->createStub(UrlHelper::class);
+        $urlHelper->method('generate')->willReturnCallback(
+            fn(string $route, array $params = [], array $options = []): string =>
                 '/lpa/' . ($params['lpa-id'] ?? '') . '/' . $route
         );
 
-        $this->handler = new ReplacementAttorneyEditHandler(
-            $this->renderer,
+        return new ReplacementAttorneyEditHandler(
+            $renderer ?? $this->renderer,
             $this->formElementManager,
             $this->lpaApplicationService,
-            $this->urlHelper,
-            $this->actorReuseDetailsService,
+            $urlHelper,
+            $actorReuseDetailsService ?? $this->actorReuseDetailsService,
         );
     }
 
@@ -102,11 +108,11 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
         bool $isXhr = false,
     ): ServerRequest {
         $lpa = $lpa ?? $this->createLpa();
-        $flowChecker = $this->createMock(FormFlowChecker::class);
+        $flowChecker = $this->createStub(FormFlowChecker::class);
         $flowChecker->method('nextRoute')->willReturn('lpa/replacement-attorney');
         $flowChecker->method('getRouteOptions')->willReturn([]);
 
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $routeResult->method('getMatchedParams')->willReturn(['lpa-id' => $lpa->id, 'idx' => $idx]);
 
         $request = (new ServerRequest())
@@ -131,7 +137,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
     {
         $response = $this->handler->handle($this->createRequest('GET', [], null, -1));
 
-        $this->assertEquals(404, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function testGetHumanAttorneyRendersPersonForm(): void
@@ -141,14 +147,21 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
         $this->formElementManager->method('get')->willReturn($form);
         $form->expects($this->once())->method('bind');
 
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with(
                 'application/authenticated/lpa/replacement-attorney/person-form.twig',
-                $this->callback(fn(array $vars) => isset($vars['form']) && isset($vars['cancelUrl']))
+                $this->callback(function (array $vars): bool {
+                    $this->assertArrayHasKey('form', $vars);
+                    $this->assertNotNull($vars['form']);
+                    $this->assertArrayHasKey('cancelUrl', $vars);
+                    $this->assertNotNull($vars['cancelUrl']);
+                    return true;
+                })
             )
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa, 0));
+        $response = $this->buildHandler($renderer)->handle($this->createRequest('GET', [], $lpa, 0));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
@@ -157,17 +170,18 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
     {
         $lpa = $this->createLpa();
         $idx = 0;
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $this->formElementManager->method('get')->willReturn($form);
 
-        $this->actorReuseDetailsService->expects($this->once())
+        $actorReuseDetailsService = $this->createMock(ActorReuseDetailsService::class);
+        $actorReuseDetailsService->expects($this->once())
             ->method('getActorsList')
             ->with($lpa, false, $idx)
             ->willReturn([]);
 
         $this->renderer->method('render')->willReturn('html');
 
-        $this->handler->handle($this->createRequest('GET', [], $lpa, $idx));
+        $this->buildHandler(actorReuseDetailsService: $actorReuseDetailsService)->handle($this->createRequest('GET', [], $lpa, $idx));
     }
 
     public function testGetTrustAttorneyRendersTrustForm(): void
@@ -179,45 +193,51 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
         $this->formElementManager->method('get')->willReturn($form);
         $form->expects($this->once())->method('bind');
 
-        $this->renderer->expects($this->once())->method('render')
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
             ->with('application/authenticated/lpa/replacement-attorney/trust-form.twig', $this->anything())
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], $lpa, $trustIdx));
+        $response = $this->buildHandler($renderer)->handle($this->createRequest('GET', [], $lpa, $trustIdx));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testGetPopupAddsIsPopupParam(): void
     {
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $this->formElementManager->method('get')->willReturn($form);
 
-        $this->renderer->expects($this->once())->method('render')
-            ->with($this->anything(), $this->callback(fn(array $vars) => ($vars['isPopup'] ?? false) === true))
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')
+            ->with($this->anything(), $this->callback(function (array $vars): bool {
+                $this->assertTrue($vars['isPopup'] ?? false);
+                return true;
+            }))
             ->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest('GET', [], null, 0, true));
+        $response = $this->buildHandler($renderer)->handle($this->createRequest('GET', [], null, 0, true));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostInvalidRendersForm(): void
     {
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $form->method('isValid')->willReturn(false);
         $this->formElementManager->method('get')->willReturn($form);
 
-        $this->renderer->expects($this->once())->method('render')->willReturn('html');
+        $renderer = $this->createMock(TemplateRendererInterface::class);
+        $renderer->expects($this->once())->method('render')->willReturn('html');
 
-        $response = $this->handler->handle($this->createRequest('POST', $this->postDataHuman, null, 0));
+        $response = $this->buildHandler($renderer)->handle($this->createRequest('POST', $this->postDataHuman, null, 0));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
     public function testPostValidThrowsExceptionWhenApiCallFails(): void
     {
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn($this->postDataHuman);
         $this->formElementManager->method('get')->willReturn($form);
@@ -231,7 +251,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
 
     public function testPostValidRedirectsOnSuccess(): void
     {
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn($this->postDataHuman);
         $this->formElementManager->method('get')->willReturn($form);
@@ -244,7 +264,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
 
     public function testPostValidReturnsJsonForPopup(): void
     {
-        $form = $this->createMock(\App\Form\Lpa\AttorneyForm::class);
+        $form = $this->createStub(\App\Form\Lpa\AttorneyForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn($this->postDataHuman);
         $this->formElementManager->method('get')->willReturn($form);
@@ -261,7 +281,7 @@ class ReplacementAttorneyEditHandlerTest extends TestCase
         $lpa = $this->createLpa(true);
         $trustIdx = count($lpa->document->replacementAttorneys) - 1;
 
-        $form = $this->createMock(\App\Form\Lpa\TrustCorporationForm::class);
+        $form = $this->createStub(\App\Form\Lpa\TrustCorporationForm::class);
         $form->method('isValid')->willReturn(true);
         $form->method('getModelDataFromValidatedForm')->willReturn($this->postDataTrust);
         $this->formElementManager->method('get')->willReturn($form);

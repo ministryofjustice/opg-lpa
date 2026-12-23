@@ -21,30 +21,40 @@ use MakeShared\DataModel\SharedSpace\SharedSpaceMember;
 use Mezzio\Router\RouteResult;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class DeleteAccountHandlerTest extends TestCase
+final class DeleteAccountHandlerTest extends TestCase
 {
-    private TemplateRendererInterface&MockObject $renderer;
-    private AuthenticationService&MockObject $authenticationService;
-    private SharedSpaceService&MockObject $sharedSpaceService;
-    private UserDetails&MockObject $userService;
+    private TemplateRendererInterface&Stub $renderer;
+    private AuthenticationService&\PHPUnit\Framework\MockObject\Stub $authenticationService;
+    private SharedSpaceService&Stub $sharedSpaceService;
+    private UserDetails&Stub $userService;
 
     protected function setUp(): void
     {
-        $this->renderer = $this->createMock(TemplateRendererInterface::class);
-        $this->authenticationService = $this->createMock(AuthenticationService::class);
-        $this->sharedSpaceService = $this->createMock(SharedSpaceService::class);
-        $this->userService = $this->createMock(UserDetails::class);
+        $this->buildFixtures();
+    }
+
+    /** @param list<string> $mocks properties that need expectations in the calling test */
+    private function buildFixtures(array $mocks = []): void
+    {
+        $this->renderer = in_array('renderer', $mocks, true)
+            ? $this->createMock(TemplateRendererInterface::class)
+            : $this->createStub(TemplateRendererInterface::class);
+        $this->authenticationService = $this->createStub(AuthenticationService::class);
+        $this->sharedSpaceService = in_array('sharedSpaceService', $mocks, true)
+            ? $this->createMock(SharedSpaceService::class)
+            : $this->createStub(SharedSpaceService::class);
+        $this->userService = in_array('userService', $mocks, true)
+            ? $this->createMock(UserDetails::class)
+            : $this->createStub(UserDetails::class);
     }
 
     private function createRequest(): ServerRequest
     {
-        $routeResult = $this->createMock(RouteResult::class);
-
         return new ServerRequest()
-            ->withAttribute(RouteResult::class, $routeResult)
+            ->withAttribute(RouteResult::class, $this->createStub(RouteResult::class))
             ->withAttribute(CsrfValidationMiddleware::TOKEN_ATTRIBUTE, 'test-token');
     }
 
@@ -63,6 +73,7 @@ class DeleteAccountHandlerTest extends TestCase
         ?int $memberCount,
         ?string $sharedSpaceName,
     ): void {
+        $this->buildFixtures(['renderer', 'sharedSpaceService']);
         if ($sharedSpacesEnabled) {
             $this->sharedSpaceService->expects($this->once())
                 ->method('getMemberCount')
@@ -103,11 +114,12 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest()->withAttribute(RequestAttribute::IDENTITY, $identity));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
+        $this->assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
     }
 
     public function testPostDeletesAccountAndRedirectsToDeletedPage(): void
     {
+        $this->buildFixtures(['userService']);
         $this->userService->expects($this->once())
             ->method('delete')
             ->willReturn(true);
@@ -122,12 +134,13 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest()->withMethod(RequestMethodInterface::METHOD_POST));
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_FOUND, $response->getStatusCode());
-        $this->assertEquals("/deleted", $response->getHeaderLine('Location'));
+        $this->assertSame(StatusCodeInterface::STATUS_FOUND, $response->getStatusCode());
+        $this->assertSame("/deleted", $response->getHeaderLine('Location'));
     }
 
     public function testPostRendersCannotDeletePageWhenApiSaysThereIsNoOtherAdmin(): void
     {
+        $this->buildFixtures(['renderer', 'sharedSpaceService', 'userService']);
         $this->userService->expects($this->once())
             ->method('delete')
             ->willReturn('no-other-admin');
@@ -164,7 +177,7 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createSharedSpacePostRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
+        $this->assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
     }
 
     private function createSharedSpacePostRequest(): ServerRequest
@@ -178,6 +191,7 @@ class DeleteAccountHandlerTest extends TestCase
 
     public function testPostRendersErrorOnDeleteFailure(): void
     {
+        $this->buildFixtures(['renderer', 'userService']);
         $this->userService->expects($this->once())
             ->method('delete')
             ->willReturn(false);
@@ -207,6 +221,6 @@ class DeleteAccountHandlerTest extends TestCase
         $response = $handler->handle($this->createRequest()->withMethod(RequestMethodInterface::METHOD_POST));
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR, $response->getStatusCode());
+        $this->assertSame(StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR, $response->getStatusCode());
     }
 }

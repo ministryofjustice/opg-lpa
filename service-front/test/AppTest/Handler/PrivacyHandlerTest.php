@@ -10,7 +10,7 @@ use Laminas\Diactoros\ServerRequest;
 use Mezzio\Template\TemplateRendererInterface;
 use PHPUnit\Framework\TestCase;
 
-class PrivacyHandlerTest extends TestCase
+final class PrivacyHandlerTest extends TestCase
 {
     public function testRendersPrivacyPage(): void
     {
@@ -24,6 +24,6 @@ class PrivacyHandlerTest extends TestCase
         $response = (new PrivacyHandler($renderer))->handle(new ServerRequest());
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
     }
 }

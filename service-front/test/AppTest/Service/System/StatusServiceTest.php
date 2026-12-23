@@ -12,46 +12,47 @@ use App\Service\System\StatusService;
 use Aws\DynamoDb\DynamoDbClient;
 use Aws\Result;
 use Exception;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Redis;
 use ReflectionMethod;
 use SessionHandlerInterface;
 
 use function json_encode;
 use function time;
 
-class StatusServiceTest extends TestCase
+final class StatusServiceTest extends TestCase
 {
-    private MockObject&ApiClient $apiClient;
-    private MockObject&ClientInterface $httpClient;
-    private MockObject&DynamoDbClient $dynamoDbClient;
-    private MockObject&SessionHandlerInterface $sessionSaveHandler;
-    private MockObject&MailTransportInterface $mailTransport;
-    private MockObject&OrdnanceSurvey $ordnanceSurveyClient;
-    private MockObject&RedisClient $redisClient;
+    private Stub&ApiClient $apiClient;
+    private Stub&ClientInterface $httpClient;
+    private Stub&DynamoDbClient $dynamoDbClient;
+    private Stub&SessionHandlerInterface $sessionSaveHandler;
+    private Stub&MailTransportInterface $mailTransport;
+    private Stub&OrdnanceSurvey $ordnanceSurveyClient;
+    private Stub&RedisClient $redisClient;
     private array $config;
 
     protected function setUp(): void
     {
-        $this->apiClient            = $this->createMock(ApiClient::class);
-        $this->httpClient           = $this->createMock(ClientInterface::class);
-        $this->dynamoDbClient       = $this->createMock(DynamoDbClient::class);
-        $this->sessionSaveHandler   = $this->createMock(SessionHandlerInterface::class);
-        $this->mailTransport        = $this->createMock(MailTransportInterface::class);
-        $this->ordnanceSurveyClient = $this->createMock(OrdnanceSurvey::class);
-        $this->redisClient          = $this->createMock(RedisClient::class);
+        $this->apiClient            = $this->createStub(ApiClient::class);
+        $this->httpClient           = $this->createStub(ClientInterface::class);
+        $this->dynamoDbClient       = $this->createStub(DynamoDbClient::class);
+        $this->sessionSaveHandler   = $this->createStub(SessionHandlerInterface::class);
+        $this->mailTransport        = $this->createStub(MailTransportInterface::class);
+        $this->ordnanceSurveyClient = $this->createStub(OrdnanceSurvey::class);
+        $this->redisClient          = $this->createStub(RedisClient::class);
         $this->config               = [
-            'admin' => [
+            'admin'    => [
                 'dynamodb' => [
                     'settings' => [
                         'table_name' => 'status-table',
                     ],
                 ],
             ],
-            'redis' => [
+            'redis'    => [
                 'ordnance_survey' => [
                     'max_call_per_min' => 6,
                 ],
@@ -71,6 +72,8 @@ class StatusServiceTest extends TestCase
 
     public function testCheckApiReturnsPassResultOnSuccessfulPing(): void
     {
+        $this->apiClient = $this->createMock(ApiClient::class);
+
         $this->apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/ping')
@@ -92,6 +95,8 @@ class StatusServiceTest extends TestCase
 
     public function testCheckApiReturnsFailResultOnException(): void
     {
+        $this->apiClient = $this->createMock(ApiClient::class);
+
         $this->apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/ping')
@@ -105,6 +110,8 @@ class StatusServiceTest extends TestCase
 
     public function testCheckSessionReturnsPassWithoutHandlerAndFailWhenOpenFails(): void
     {
+        $this->sessionSaveHandler = $this->createMock(SessionHandlerInterface::class);
+
         $serviceWithoutHandler     = new StatusService($this->apiClient, $this->httpClient);
         $serviceWithFailingHandler = new StatusService(
             $this->apiClient,
@@ -130,6 +137,8 @@ class StatusServiceTest extends TestCase
 
     public function testCheckMailReturnsTransportHealthcheckOrPassWhenMissing(): void
     {
+        $this->mailTransport = $this->createMock(MailTransportInterface::class);
+
         $this->mailTransport->expects($this->once())
             ->method('healthcheck')
             ->willReturn(['ok' => false]);
@@ -155,24 +164,25 @@ class StatusServiceTest extends TestCase
 
     public function testCheckPayReturnsPassResultOnSuccessfulPing(): void
     {
-        $response = $this->createMock(ResponseInterface::class);
+        $this->httpClient = $this->createMock(ClientInterface::class);
+
+        $response = $this->createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn(200);
 
         $this->httpClient->expects($this->once())
             ->method('sendRequest')
-            ->with($this->callback(function (RequestInterface $r): bool {
-                $this->assertEquals('GET', $r->getMethod());
-                $this->assertEquals('http://pay.example.com/healthcheck', (string) $r->getUri());
-                return true;
-            }))
-            ->willReturn($response);
+            ->willReturnCallback(function (RequestInterface $r) use ($response): Stub&ResponseInterface {
+                $this->assertSame('GET', $r->getMethod());
+                $this->assertSame('http://pay.example.com/healthcheck', (string) $r->getUri());
+                return $response;
+            });
 
         $result = $this->createService()->checkPay();
 
         $this->assertSame([
             'ok'      => true,
             'details' => [
-                'url' => 'http://pay.example.com/healthcheck',
+                'url'           => 'http://pay.example.com/healthcheck',
                 'response_code' => 200,
             ],
         ], $result);
@@ -180,12 +190,14 @@ class StatusServiceTest extends TestCase
 
     public function testCheckApiDependenciesReturnsPassResultOnSuccessfulPing(): void
     {
+        $this->apiClient = $this->createMock(ApiClient::class);
+
         $this->apiClient->expects($this->once())
             ->method('httpGet')
             ->with('/health-check/dependencies')
             ->willReturn([
-                'ok'     => true,
-                'other'  => 'data',
+                'ok'    => true,
+                'other' => 'data',
             ]);
 
         $result = $this->createService()->checkApiDependencies();
@@ -200,7 +212,9 @@ class StatusServiceTest extends TestCase
 
     public function testCheckDynamoReturnsPassForActiveTable(): void
     {
-        $result = $this->createMock(Result::class);
+        $this->dynamoDbClient = $this->createMock(DynamoDbClient::class);
+
+        $result = $this->createStub(Result::class);
         $result->method('toArray')->willReturn([
             '@metadata' => ['statusCode' => 200],
             'Table'     => ['TableStatus' => 'UPDATING'],
@@ -219,6 +233,8 @@ class StatusServiceTest extends TestCase
 
     public function testCheckDynamoReturnsFailWhenDescribeTableThrows(): void
     {
+        $this->dynamoDbClient = $this->createMock(DynamoDbClient::class);
+
         $this->dynamoDbClient->expects($this->once())
             ->method('__call')
             ->with('describeTable', [['TableName' => 'status-table']])
@@ -232,10 +248,13 @@ class StatusServiceTest extends TestCase
 
     public function testCheckOrdnanceSurveyReturnsCachedResultWithinRateLimit(): void
     {
+        $this->ordnanceSurveyClient = $this->createMock(OrdnanceSurvey::class);
+        $this->redisClient          = $this->createMock(RedisClient::class);
+
         $this->redisClient->expects($this->once())->method('open');
         $this->redisClient->expects($this->exactly(3))
             ->method('read')
-            ->willReturnCallback(fn (string $key) => match ($key) {
+            ->willReturnCallback(fn (string $key): string|Redis => match ($key) {
                 'os_last_call' => (string) time(),
                 'os_last_status' => '1',
                 'os_last_details' => json_encode(['postcode' => 'SW1A 1AA']),
@@ -252,6 +271,9 @@ class StatusServiceTest extends TestCase
 
     public function testCallOrdnanceSurveyCachesSuccessfulLookup(): void
     {
+        $this->ordnanceSurveyClient = $this->createMock(OrdnanceSurvey::class);
+        $this->redisClient          = $this->createMock(RedisClient::class);
+
         $lookupResult = [
             [
                 'line1'    => '10 Downing Street',
@@ -297,6 +319,9 @@ class StatusServiceTest extends TestCase
 
     public function testCallOrdnanceSurveyReturnsFailWhenLookupThrows(): void
     {
+        $this->ordnanceSurveyClient = $this->createMock(OrdnanceSurvey::class);
+        $this->redisClient          = $this->createMock(RedisClient::class);
+
         $this->ordnanceSurveyClient->expects($this->once())
             ->method('lookupPostcode')
             ->with('SW1A 1AA')

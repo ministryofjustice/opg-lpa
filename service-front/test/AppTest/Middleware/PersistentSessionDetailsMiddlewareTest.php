@@ -15,20 +15,20 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 
-class PersistentSessionDetailsMiddlewareTest extends TestCase
+final class PersistentSessionDetailsMiddlewareTest extends TestCase
 {
     private PersistentSessionDetails&MockObject $persistentSessionDetails;
-    private SessionInterface&MockObject $session;
+    private SessionInterface&\PHPUnit\Framework\MockObject\Stub $session;
 
     protected function setUp(): void
     {
         $this->persistentSessionDetails = $this->createMock(PersistentSessionDetails::class);
-        $this->session = $this->createMock(SessionInterface::class);
+        $this->session = $this->createStub(SessionInterface::class);
     }
 
     public function testProcessRefreshesSessionDetailsAndPassesThrough(): void
     {
-        $routeResult = $this->createMock(RouteResult::class);
+        $routeResult = $this->createStub(RouteResult::class);
         $request = (new ServerRequest())
             ->withAttribute(RouteResult::class, $routeResult)
             ->withAttribute(SessionMiddleware::SESSION_ATTRIBUTE, $this->session);

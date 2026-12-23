@@ -9,7 +9,7 @@ use Laminas\Diactoros\Response\RedirectResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class SafeRedirectPathTest extends TestCase
+final class SafeRedirectPathTest extends TestCase
 {
     #[DataProvider('acceptedDataProvider')]
     public function testAcceptsSameSiteTargets(string $candidate, string $expected): void

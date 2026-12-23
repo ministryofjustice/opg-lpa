@@ -11,7 +11,7 @@ use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class HealthCheckServiceHandlerTest extends TestCase
+final class HealthCheckServiceHandlerTest extends TestCase
 {
     private StatusService&MockObject $statusService;
 
