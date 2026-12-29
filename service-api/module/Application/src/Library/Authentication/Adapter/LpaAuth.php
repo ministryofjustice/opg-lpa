@@ -55,6 +55,12 @@ class LpaAuth implements AdapterInterface, LoggerAwareInterface
             return new Result(Result::FAILURE, null);
         }
 
+        if (is_string($data)) {
+            $this->getLogger()->warning('Token authentication returned error', [
+                'error' => $data
+            ]);
+        }
+
         $user = null;
 
         //  Clear up the token

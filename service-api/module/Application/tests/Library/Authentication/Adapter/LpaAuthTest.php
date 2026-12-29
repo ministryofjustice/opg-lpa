@@ -70,6 +70,11 @@ class LpaAuthTest extends MockeryTestCase
 
         $lpaAuth = new LpaAuth($this->authenticationService, 'Token');
         $lpaAuth->setLogger($this->logger);
+
+        $this->logger->shouldReceive('warning')
+            ->once()
+            ->with('Token authentication returned error', ['error' => 'Invalid token']);
+
         $result = $lpaAuth->authenticate();
 
         $this->assertNotNull($result);
