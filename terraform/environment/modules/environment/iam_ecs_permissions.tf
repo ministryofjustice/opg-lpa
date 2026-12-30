@@ -109,4 +109,17 @@ data "aws_iam_policy_document" "execution_role" {
       "kms:DescribeKey",
     ]
   }
+  statement {
+    sid    = "AllowGuardDutyAgentPull"
+    effect = "Allow"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:BatchGetImage"
+    ]
+    resources = [
+      "arn:aws:ecr:eu-west-1:694911143906:repository/aws-guardduty-agent-fargate",
+      "arn:aws:ecr:eu-west-2:892757235363:repository/aws-guardduty-agent-fargate"
+    ]
+  }
 }
