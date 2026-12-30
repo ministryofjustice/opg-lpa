@@ -546,7 +546,7 @@ resource "aws_cloudwatch_alarm_mute_rule" "rds_throughput_anomaly_10am_scheduled
   name  = "mute for account cleanup and deletion log cleanup"
   rule {
     schedule {
-      duration   = "PT5M"
+      duration   = "PT7M"
       expression = "cron(00 10 * * *)"
     }
   }
