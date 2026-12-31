@@ -31,7 +31,7 @@ module "eu-west-1" {
     cloudwatch_events = aws_iam_role.cloudwatch_events_ecs_role
   }
   rds_proxy_iam_role      = aws_iam_role.rds_proxy
-  rds_monitoring_role_arn = aws_iam_role.rds_monitoring.arn
+  rds_monitoring_role_arn = data.aws_iam_role.rds_enhanced_monitoring.arn
   tags                    = local.default_tags
   providers = {
     aws            = aws.eu_west_1
@@ -73,7 +73,7 @@ module "eu-west-2" {
     cloudwatch_events = aws_iam_role.cloudwatch_events_ecs_role
   }
   rds_proxy_iam_role      = aws_iam_role.rds_proxy
-  rds_monitoring_role_arn = aws_iam_role.rds_monitoring.arn
+  rds_monitoring_role_arn = data.aws_iam_role.rds_enhanced_monitoring.arn
   tags                    = local.default_tags
   providers = {
     aws            = aws.eu_west_2

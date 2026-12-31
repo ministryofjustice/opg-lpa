@@ -66,16 +66,20 @@ resource "aws_rds_cluster_instance" "cluster_instances" {
 }
 
 resource "aws_rds_cluster" "cluster_serverless" {
-  count                                 = var.aurora_serverless ? 1 : 0
-  cluster_identifier                    = "${var.cluster_identifier}-${var.environment}-cluster"
-  apply_immediately                     = var.apply_immediately
-  availability_zones                    = var.availability_zones
-  backup_retention_period               = var.backup_retention_period
-  copy_tags_to_snapshot                 = var.copy_tags_to_snapshot
-  database_name                         = "api2"
-  database_insights_mode                = var.database_insights_mode
-  db_subnet_group_name                  = var.db_subnet_group_name
-  deletion_protection                   = var.deletion_protection
+  count                   = var.aurora_serverless ? 1 : 0
+  cluster_identifier      = "${var.cluster_identifier}-${var.environment}-cluster"
+  apply_immediately       = var.apply_immediately
+  availability_zones      = var.availability_zones
+  backup_retention_period = var.backup_retention_period
+  copy_tags_to_snapshot   = var.copy_tags_to_snapshot
+  database_name           = "api2"
+  database_insights_mode  = var.database_insights_mode
+  db_subnet_group_name    = var.db_subnet_group_name
+  deletion_protection     = var.deletion_protection
+  enabled_cloudwatch_logs_exports = [
+    "iam-db-auth-error",
+    "postgresql",
+  ]
   monitoring_interval                   = var.monitoring_interval
   monitoring_role_arn                   = var.monitoring_role_arn
   performance_insights_enabled          = var.performance_insights_enabled
