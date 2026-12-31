@@ -163,9 +163,9 @@ variable "monitoring_role_arn" {
 
 variable "performance_insights_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 variable "performance_insights_retention_period" {
   type    = number
-  default = 0
+  default = 7
 }
